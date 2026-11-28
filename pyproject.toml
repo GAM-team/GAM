@@ -65,6 +65,11 @@ packages = [
     "src/gam",
 ]
 
+[tool.uv]
+exclude-newer = "14 days"
+# Maintainer-owned / trusted packages exempt from the 14-day cooldown
+exclude-newer-package = { modern-httplib2 = false }
+
 [build-system]
 requires = [
     "hatchling<1.30.0",
