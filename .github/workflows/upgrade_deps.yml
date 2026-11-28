@@ -75,12 +75,11 @@ jobs:
 
           print("Resolving dependencies using [tool.uv] exclude-newer policy in pyproject.toml...")
 
-          # 2. Use uv to resolve the CLEAN list using [tool.uv] settings, allowing free upgrades/downgrades
+          # 2. Use uv to resolve the CLEAN list (auto-discovers [tool.uv] in pyproject.toml)
           try:
               subprocess.run([
                   "uv", "pip", "compile", 
                   str(temp_in), 
-                  "--config-file", str(toml_path),
                   "--quiet",
                   "-o", "resolved.txt"
               ], check=True)
