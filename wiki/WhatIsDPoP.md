@@ -9,9 +9,9 @@
 > environment with non-critical credentials.
 
 ----
-The latest alpha DPoP build (Alpha 8) is at:
+The latest alpha DPoP build (Alpha 9) is at:
 
-[https://github.com/GAM-team/GAM/releases/tag/20261121.024548](https://github.com/GAM-team/GAM/releases/tag/20261121.024548)
+[https://github.com/GAM-team/GAM/releases/tag/20261129.194927](https://github.com/GAM-team/GAM/releases/tag/20261129.194927)
 ----
 
 ## What is DPoP?
@@ -73,6 +73,7 @@ Choose a backend based on your operating system and security requirements:
 | [`windows_certstore`](#windows--certificate-store--tpm-recommended-for-windows-with-tpm) | Windows | Windows Cert Store (TPM via CNG) | Yes (with TPM) | Windows admins with TPM |
 | [`linux_tpm`](#linux--tpm-20-recommended-for-linux-servers) | Linux | TPM 2.0 | Yes | Linux servers with TPM |
 | [`yubikey`](#yubikey--piv-cross-platform) | Any | YubiKey PIV | Yes | Cross-platform, portable key |
+| [`fido2_previewsign`](#fido2-previewsign--security-key-experimental-cross-platform) | Any | YubiKey 5.8+ / CTAP 2.3 (`previewSign`) | Yes | Certificate-free FIDO2 hardware key (experimental) |
 | [`pkcs11`](#pkcs11--hsm--smart-card-cross-platform) | Any | PKCS#11 token (HSM, smart card) | Yes (with HSM/smart card) | Hardware security modules (HSMs), smart cards |
 | [`software`](#software-key-testing-only) | Any | PEM file on disk | No (`WARN` in GAM) | Testing or low-security environments |
 
@@ -295,7 +296,7 @@ echo "Using free handle: $TPM_HANDLE"
 tpm2_createprimary -C o -g sha256 -G ecc256 -c primary.ctx
 
 # Create an ECDSA P-256 signing child key with explicit scheme
-# (Add -p "<key_password>" if you want per-key auth, then configure "$TPM_HANDLE,,<key_password>")
+# (Add -p "<key_password>" if you want per-key auth, then configure "$TPM_HANDLE,,prompt" or "$TPM_HANDLE,,<key_password>")
 tpm2_create -C primary.ctx -g sha256 -G ecc:ecdsa-sha256 \
     -u key.pub -r key.priv \
     -a "fixedtpm|fixedparent|sensitivedataorigin|userwithauth|sign"
@@ -331,7 +332,7 @@ YubiKey PIV stores a non-exportable private key in the YubiKey's secure element.
 **Requirements & Real-World Hardware Notes:**
 - **[YubiKey 5 series](https://www.yubico.com/products/yubikey-5-overview/)** (or PIV-capable YubiKey) and [`ykman`](https://docs.yubico.com/software/yubikey/tools/ykman/).
 - **Check slot occupancy first (`ykman piv info`):** Generating a key into slot `9c` **permanently overwrites** any key/cert already in `9c`. If `9c` is already used (for SSH/GPG/code signing), pick a free PIV slot (`9a`, `9d`, `9e`) and specify it in `dpop_backend_config`.
-- **Touch & PIN policy for automation:** Slot `9c` works well for automation, provided touch is not enforced (`--touch-policy=never`, the default when omitted). If you set `--touch-policy=always` or `--touch-policy=cached`, unattended cron/SSH jobs will time out waiting for a physical touch. **Never** test wrong PINs repeatedly — 3 failed attempts lock the PIV PIN (requiring PUK reset); change the default `123456` PIN and remember `dpop_backend_config` stores the PIN in `gam.cfg` (`chmod 600 ~/.gam/gam.cfg`).
+- **Touch & PIN policy for automation:** Slot `9c` works well for automation, provided touch is not enforced (`--touch-policy=never`, the default when omitted). If you set `--touch-policy=always` or `--touch-policy=cached`, unattended cron/SSH jobs will time out waiting for a physical touch. **Never** test wrong PINs repeatedly — 3 failed attempts lock the PIV PIN (requiring PUK reset); change the default `123456` PIN. Use `prompt` as the PIN value (`,,prompt`) to have GAM prompt once per command when needed instead of storing the PIN in `gam.cfg` (`chmod 600 ~/.gam/gam.cfg`), or set `GAM_DPOP_PIN` in the environment for scripted runs.
 - **Linux `pcscd` & GPG `scdaemon` conflicts:** On Linux, ensure `pcscd` is running (`sudo apt install pcscd && sudo systemctl enable --now pcscd`). On Linux/macOS, if `gpg-agent`/`scdaemon` holds an exclusive lock on the smart card reader, GAM cannot open the YubiKey — either add `disable-ccid` to `~/.gnupg/scdaemon.conf` (and restart `gpgconf --kill scdaemon`) or ensure other smartcard daemons aren't locking CCID.
 - **Multiple YubiKeys:** Run `ykman list --serials` and include the YubiKey serial number in `dpop_backend_config` so GAM targets the exact device.
 
@@ -361,12 +362,43 @@ ykman piv info
 The `dpop_backend_config` format is `serial,slot,pin` (blank `serial` = first YubiKey; blank `slot` = `9c`):
 
 ```bash
-# Default serial and slot 9c, custom PIN:
-gam config dpop true dpop_backend yubikey dpop_backend_config ",,<PIN>" save
+# Prompt interactively once per command when a token refresh needs the PIV PIN (recommended for interactive use):
+gam config dpop true dpop_backend yubikey dpop_backend_config ",,prompt" save
+
+# Or store a static PIN (default serial and slot 9c):
+# gam config dpop true dpop_backend yubikey dpop_backend_config ",,<PIN>" save
 
 # Or pinned to a specific YubiKey serial and slot:
-# gam config dpop true dpop_backend yubikey dpop_backend_config "<SERIAL>,9c,<PIN>" save
+# gam config dpop true dpop_backend yubikey dpop_backend_config "<SERIAL>,9c,prompt" save
 ```
+
+Proceed to **[Stage 2: Confirm Local Signing with `gam check dpop`](#stage-2-confirm-local-signing-with-gam-check-dpop)**.
+
+---
+
+### FIDO2 `previewSign` — Security Key (Experimental, Cross-Platform)
+
+The `fido2_previewsign` backend uses the experimental FIDO2 / CTAP 2.3 [`previewSign`](https://github.com/yubicolabs/webauthn-sign-extension) extension to generate and use an on-chip ECDSA P-256 (`ES256`) key over USB HID without PIV management keys or X.509 certificates.
+
+> [!WARNING]
+> **`previewSign` is an experimental draft extension** and may change in future
+> firmware or library releases. Tested on YubiKey 5 Series firmware **5.8+**.
+
+**Requirements & Real-World Hardware Notes:**
+- **Compatible CTAP 2.3 authenticator over USB HID:** Requires firmware with `previewSign` support (such as YubiKey 5 Series / Yubico Security Key **5.8+**; `ykman info`). Bluetooth and NFC are not supported for CTAP HID.
+- **Unattended by default:** Key creation requires **one physical touch**, after which DPoP signatures run silently without prompts (`require_up=False` default; pass `require_up=True` or `require_uv=True` if you want touch or PIN/biometric per sign).
+- **Provisioning Python dependency:** Because GAM does not provision keys, run the one-time key creation command using Python with `dpop-signer-fido2-previewsign` installed (`pip install dpop-signer-fido2-previewsign`), saving the public/wrapped credential descriptor into `dpop_backend_config` (no private key leaves the YubiKey). Once configured, standard GAM builds run `gam check dpop` and `gam` natively.
+- **Windows WebAuthn caveat:** Windows may intercept direct FIDO2 USB HID access in some sessions (if HID fails with permission errors, run from an elevated shell or check Windows WebAuthn restrictions).
+
+#### 1. Create the Key (One-Time Touch) & 2. Configure GAM
+
+```bash
+# Plug in your YubiKey 5.8+ and touch it once when prompted:
+CRED=$(python3 -c 'import json; from dpop_signer_fido2_previewsign import generate_signing_credential; print(json.dumps(generate_signing_credential().to_dict(), separators=(",", ":")))')
+gam config dpop true dpop_backend fido2_previewsign dpop_backend_config "$CRED" save
+```
+
+*(If your YubiKey uses a FIDO2 PIN and `require_uv=True`, append `,prompt` to prompt once per command when needed — e.g., `"$CRED,prompt"` — or `,<PIN>` / `GAM_DPOP_PIN`.)*
 
 Proceed to **[Stage 2: Confirm Local Signing with `gam check dpop`](#stage-2-confirm-local-signing-with-gam-check-dpop)**.
 
@@ -384,7 +416,7 @@ The `pkcs11` backend works with PKCS#11 (Cryptoki) hardware security modules and
   ```
   - Percent-encode special characters in URI path fields (for example `id=%01` for `CKA_ID` `01`, `#` → `%23`, space → `%20`).
   - Verify your token key is an unrestricted EC P-256/P-384 or RSA signing key (`CKA_SIGN = true`).
-- **Protect your PIN & avoid lockouts:** Many HSMs/smart cards permanently lock the User PIN after 3–5 bad attempts. Test your URI/PIN with `pkcs11-tool --login --test` first, and prefer `pin-source=file:/path/to/pin` (`chmod 600`) over storing `pin-value=` directly in `gam.cfg`.
+- **Protect your PIN & avoid lockouts:** Many HSMs/smart cards permanently lock the User PIN after 3–5 bad attempts. Test your URI/PIN with `pkcs11-tool --login --test` first, and prefer `pin-value=prompt` (interactive prompt once per command), `GAM_DPOP_PIN`, or `pin-source=file:/path/to/pin` (`chmod 600`) over storing a literal `pin-value=` in `gam.cfg`.
 - **Smartcard reader locks:** On USB smart cards/HSMs, ensure `pcscd` is running (Linux) and conflicting daemons such as `gpg-agent`/`scdaemon` aren't holding exclusive CCID access.
 - **Note on SoftHSM2:** Software PKCS#11 tokens such as SoftHSM2 work for testing, but GAM detects `SoftHSM` and prints `WARN`.
 
@@ -468,7 +500,7 @@ What each line checks:
 | Check | `OK` | `WARN` | `ERROR` |
 |-------|------|--------|---------|
 | `Signer Initialization` | Backend loaded & key found | — | Missing key, wrong config/PIN, locked card, or permission error (exits non-zero) |
-| `Key Storage` | Key resides in hardware (`Secure Enclave`, `Microsoft Platform Crypto Provider`, `TPM 2.0 (...)`, `YubiKey PIV`, `PKCS#11 (...)`) | Key is software-backed (`Software TPM`, `Microsoft Software Key Storage Provider`, non-token macOS Keychain, `SoftHSM`, PEM file) or unverified (`ecp`) | — |
+| `Key Storage` | Key resides in hardware (`Secure Enclave`, `Microsoft Platform Crypto Provider`, `TPM 2.0 (...)`, `YubiKey PIV`, `FIDO2 previewSign`, `PKCS#11 (...)`) | Key is software-backed (`Software TPM`, `Microsoft Software Key Storage Provider`, non-token macOS Keychain, `SoftHSM`, PEM file) or unverified (`ecp`) | — |
 | `Public JWK & Thumbprint` | Valid public key, no private fields exposed, valid thumbprint | — | Invalid/corrupt JWK |
 | `Local Test Signature` | Payload signed & signature verified against `public_jwk` | — | Signing failed or verification failed |
 | `DPoP Proof & Signature Verification` | RFC 9449 `dpop+jwt` proof created & cryptographically verified | — | Proof creation or verification failed |
@@ -483,6 +515,7 @@ Common `Signer Initialization` errors:
 | `DPoP Windows Certificate Store error` | Verify the cert exists (`Cert:\CurrentUser\My` or `Cert:\LocalMachine\My` with `,local_machine`), check `certutil` for `Missing stored keyset`, and use `thumbprint:<HEX>` if multiple certs match. |
 | `DPoP Linux TPM error` | Check `ls -l /dev/tpmrm0`, `id` (`tss` group), `tpm2_getcap handles-persistent`, and `tpm2_readpublic -c <handle>`. |
 | `DPoP YubiKey error` | Ensure the YubiKey is plugged in, `pcscd` is running / `scdaemon` isn't locking it, and `serial,slot,pin` is valid. |
+| `DPoP FIDO2 previewSign error` | Ensure a FIDO2 key with firmware 5.8+ (`previewSign`) is plugged in over USB HID and `dpop_backend_config` holds valid `to_dict()` JSON. |
 | `DPoP PKCS#11 error` | Verify `module-path=`/`module-name=`, `token=`/`object=`/`id=`, and `pin-source=`/`pin-value=` with `pkcs11-tool`. |
 | `DPoP software key error` | Verify the PEM file path and permissions (`chmod 600`). |
 
@@ -568,7 +601,7 @@ All DPoP settings are stored in `gam.cfg`:
 | Setting | Values | Default | Description |
 |---------|--------|---------|-------------|
 | `dpop` | `true` / `false` | `false` | Enable or disable DPoP |
-| `dpop_backend` | `software`, `macos_secureenclave`, `windows_certstore`, `linux_tpm`, `yubikey`, `pkcs11`, `ecp`, `ephemeral` | `software` | Which signer backend to use |
+| `dpop_backend` | `software`, `macos_secureenclave`, `windows_certstore`, `linux_tpm`, `yubikey`, `fido2_previewsign`, `pkcs11`, `ecp`, `ephemeral` | `software` | Which signer backend to use |
 | `dpop_backend_config` | *(varies by backend)* | *(empty)* | Backend-specific configuration |
 
 ### `dpop_backend_config` Format by Backend
@@ -578,9 +611,12 @@ All DPoP settings are stored in `gam.cfg`:
 | `software` | Path to PEM private key file | `dpop_key.pem` |
 | `macos_secureenclave` | `label[,application_tag]` | `gam-dpop` |
 | `windows_certstore` | `<subject\|thumbprint:HEX>[,current_user\|local_machine]` | `thumbprint:A1B2C3...` |
-| `linux_tpm` | `handle[,tcti[,auth]]` | `0x81000003` |
-| `yubikey` | `serial,slot,pin` | `,,mypin` |
-| `pkcs11` | RFC 7512 `pkcs11:` URI | `pkcs11:token=hsm-slot;object=dpop-key?module-path=/path/to/libpkcs11.so` |
+| `linux_tpm` | `handle[,tcti[,auth]]` | `0x81000003` or `0x81000003,,prompt` |
+| `yubikey` | `serial,slot,pin` | `,,prompt` or `,,mypin` |
+| `fido2_previewsign` | `<credential_json>[,pin]` | `{"credential_id":...}` or `{"credential_id":...},prompt` |
+| `pkcs11` | RFC 7512 `pkcs11:` URI | `pkcs11:token=hsm-slot;object=dpop-key?module-path=/path/to/libpkcs11.so&pin-value=prompt` |
+
+For any PIN/auth-capable backend (`linux_tpm`, `yubikey`, `fido2_previewsign`, `pkcs11`), setting the PIN/auth field to `prompt` causes GAM to prompt interactively once per command when signing is needed (including propagating across `csv`/`batch` workers). For non-interactive scripts, you can supply the PIN via the `GAM_DPOP_PIN` environment variable.
 
 ---
 
