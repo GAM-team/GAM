@@ -23,9 +23,7 @@ jobs:
           python-version: '3.14'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
-        with:
-          version: "latest"
+        run: python -m pip install --upgrade uv
 
       - name: Calculate and pin two-week old stable versions
         shell: python
@@ -137,11 +135,39 @@ jobs:
               print("\nNo updates required.")
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: upgrade PyPi deps"
-          title: "Upgrade PyPi deps"
-          body: "Automated scan checking PyPI for mutually compatible package versions at least 2 weeks old. Handles both upgrades and conflict-driven downgrades."
-          branch: sys-deps-upgrade
-          force: false # Standard push, plays nice with rulesets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet pyproject.toml; then
+            echo "No dependency updates to submit."
+            exit 0
+          fi
+          cp pyproject.toml "${RUNNER_TEMP}/pyproject.toml.updated"
+          git checkout -- pyproject.toml
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin sys-deps-upgrade >/dev/null 2>&1; then
+            git fetch origin sys-deps-upgrade
+            git checkout -B sys-deps-upgrade origin/sys-deps-upgrade
+            git merge --no-edit origin/main -X ours || true
+          else
+            git checkout -B sys-deps-upgrade
+          fi
+          cp "${RUNNER_TEMP}/pyproject.toml.updated" pyproject.toml
+          if git diff --quiet pyproject.toml; then
+            echo "sys-deps-upgrade already has the latest resolved pyproject.toml."
+            exit 0
+          fi
+          git add pyproject.toml
+          git commit -m "chore: upgrade PyPi deps"
+          git push -u origin sys-deps-upgrade
+          existing_pr=$(gh pr list --head sys-deps-upgrade --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -n "${existing_pr}" ]]; then
+            echo "Updated existing PR #${existing_pr}"
+          else
+            gh pr create \
+              --base main \
+              --head sys-deps-upgrade \
+              --title "Upgrade PyPi deps" \
+              --body "Automated scan checking PyPI for mutually compatible package versions respecting [tool.uv] exclude-newer settings in pyproject.toml. Handles both upgrades and conflict-driven downgrades."
+          fi

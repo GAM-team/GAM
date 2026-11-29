@@ -648,11 +648,30 @@ jobs:
           skip-decompress: true
 
       - name: VirusTotal Scan
-        uses: crazy-max/ghaction-virustotal@d34968c958ae283fe976efed637081b9f9dcf74f # 4.2.0
-        with:
-          vt_api_key: ${{ secrets.VT_API_KEY }}
-          files: |
-            gam-binaries/*
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          shopt -s nullglob
+          files=(gam-binaries/*)
+          if (( ${#files[@]} == 0 )); then
+            echo "::warning::No files found in gam-binaries/ for VirusTotal upload"
+            exit 0
+          fi
+          echo "${#files[@]} file(s) will be sent to VirusTotal for analysis"
+          for f in "${files[@]}"; do
+            size=$(stat -c%s "$f")
+            if (( size < 33554432 )); then
+              upload_url="https://www.virustotal.com/api/v3/files"
+            else
+              upload_url=$(curl -fsSL --retry 3 --retry-all-errors \
+                -H "x-apikey: ${VT_API_KEY}" \
+                "https://www.virustotal.com/api/v3/files/upload_url" | jq -er '.data')
+            fi
+            analysis_id=$(curl -fsSL --retry 3 --retry-all-errors \
+              -H "x-apikey: ${VT_API_KEY}" \
+              -F "file=@${f}" "${upload_url}" | jq -er '.data.id')
+            echo "${f} successfully uploaded. Check detection analysis at https://www.virustotal.com/gui/file-analysis/${analysis_id}/detection"
+          done
 
       - name: Set datetime version string
         id: dateversion
@@ -662,12 +681,19 @@ jobs:
           echo "dateversion=${dateversion}" >> $GITHUB_OUTPUT
 
       - name: Publish draft release
-        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
-        with:
-          draft: true
-          prerelease: false
-          tag_name: "${{ steps.dateversion.outputs.dateversion }}"
-          fail_on_unmatched_files: true
-          files: |
-            gam-binaries/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(gam-binaries/*)
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No release files matched gam-binaries/*" >&2
+            exit 1
+          fi
+          gh release create "${{ steps.dateversion.outputs.dateversion }}" \
+            --target "${GITHUB_SHA}" \
+            --draft \
+            --title "${{ steps.dateversion.outputs.dateversion }}" \
+            --notes "" \
+            "${files[@]}"
 
