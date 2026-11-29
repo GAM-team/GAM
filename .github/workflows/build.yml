@@ -655,6 +655,10 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     needs: build
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
     permissions:
       contents: write
       packages: write
