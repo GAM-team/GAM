@@ -9,9 +9,9 @@
 > environment with non-critical credentials.
 
 ----
-The latest alpha DPoP build (Alpha 8) is at:
+The latest alpha DPoP build (Alpha 9) is at:
 
-[https://github.com/GAM-team/GAM/releases/tag/20261121.024548](https://github.com/GAM-team/GAM/releases/tag/20261121.024548)
+[https://github.com/GAM-team/GAM/releases/tag/20261129.194927](https://github.com/GAM-team/GAM/releases/tag/20261129.194927)
 ----
 
 ## What is DPoP?
@@ -296,7 +296,7 @@ echo "Using free handle: $TPM_HANDLE"
 tpm2_createprimary -C o -g sha256 -G ecc256 -c primary.ctx
 
 # Create an ECDSA P-256 signing child key with explicit scheme
-# (Add -p "<key_password>" if you want per-key auth, then configure "$TPM_HANDLE,,<key_password>")
+# (Add -p "<key_password>" if you want per-key auth, then configure "$TPM_HANDLE,,prompt" or "$TPM_HANDLE,,<key_password>")
 tpm2_create -C primary.ctx -g sha256 -G ecc:ecdsa-sha256 \
     -u key.pub -r key.priv \
     -a "fixedtpm|fixedparent|sensitivedataorigin|userwithauth|sign"
@@ -332,7 +332,7 @@ YubiKey PIV stores a non-exportable private key in the YubiKey's secure element.
 **Requirements & Real-World Hardware Notes:**
 - **[YubiKey 5 series](https://www.yubico.com/products/yubikey-5-overview/)** (or PIV-capable YubiKey) and [`ykman`](https://docs.yubico.com/software/yubikey/tools/ykman/).
 - **Check slot occupancy first (`ykman piv info`):** Generating a key into slot `9c` **permanently overwrites** any key/cert already in `9c`. If `9c` is already used (for SSH/GPG/code signing), pick a free PIV slot (`9a`, `9d`, `9e`) and specify it in `dpop_backend_config`.
-- **Touch & PIN policy for automation:** Slot `9c` works well for automation, provided touch is not enforced (`--touch-policy=never`, the default when omitted). If you set `--touch-policy=always` or `--touch-policy=cached`, unattended cron/SSH jobs will time out waiting for a physical touch. **Never** test wrong PINs repeatedly — 3 failed attempts lock the PIV PIN (requiring PUK reset); change the default `123456` PIN and remember `dpop_backend_config` stores the PIN in `gam.cfg` (`chmod 600 ~/.gam/gam.cfg`).
+- **Touch & PIN policy for automation:** Slot `9c` works well for automation, provided touch is not enforced (`--touch-policy=never`, the default when omitted). If you set `--touch-policy=always` or `--touch-policy=cached`, unattended cron/SSH jobs will time out waiting for a physical touch. **Never** test wrong PINs repeatedly — 3 failed attempts lock the PIV PIN (requiring PUK reset); change the default `123456` PIN. Use `prompt` as the PIN value (`,,prompt`) to have GAM prompt once per command when needed instead of storing the PIN in `gam.cfg` (`chmod 600 ~/.gam/gam.cfg`), or set `GAM_DPOP_PIN` in the environment for scripted runs.
 - **Linux `pcscd` & GPG `scdaemon` conflicts:** On Linux, ensure `pcscd` is running (`sudo apt install pcscd && sudo systemctl enable --now pcscd`). On Linux/macOS, if `gpg-agent`/`scdaemon` holds an exclusive lock on the smart card reader, GAM cannot open the YubiKey — either add `disable-ccid` to `~/.gnupg/scdaemon.conf` (and restart `gpgconf --kill scdaemon`) or ensure other smartcard daemons aren't locking CCID.
 - **Multiple YubiKeys:** Run `ykman list --serials` and include the YubiKey serial number in `dpop_backend_config` so GAM targets the exact device.
 
@@ -362,11 +362,14 @@ ykman piv info
 The `dpop_backend_config` format is `serial,slot,pin` (blank `serial` = first YubiKey; blank `slot` = `9c`):
 
 ```bash
-# Default serial and slot 9c, custom PIN:
-gam config dpop true dpop_backend yubikey dpop_backend_config ",,<PIN>" save
+# Prompt interactively once per command when a token refresh needs the PIV PIN (recommended for interactive use):
+gam config dpop true dpop_backend yubikey dpop_backend_config ",,prompt" save
+
+# Or store a static PIN (default serial and slot 9c):
+# gam config dpop true dpop_backend yubikey dpop_backend_config ",,<PIN>" save
 
 # Or pinned to a specific YubiKey serial and slot:
-# gam config dpop true dpop_backend yubikey dpop_backend_config "<SERIAL>,9c,<PIN>" save
+# gam config dpop true dpop_backend yubikey dpop_backend_config "<SERIAL>,9c,prompt" save
 ```
 
 Proceed to **[Stage 2: Confirm Local Signing with `gam check dpop`](#stage-2-confirm-local-signing-with-gam-check-dpop)**.
@@ -395,7 +398,7 @@ CRED=$(python3 -c 'import json; from dpop_signer_fido2_previewsign import genera
 gam config dpop true dpop_backend fido2_previewsign dpop_backend_config "$CRED" save
 ```
 
-*(If your YubiKey uses a FIDO2 PIN and `require_uv=True`, append `,<PIN>` after `$CRED`, e.g., `"$CRED,<PIN>"`.)*
+*(If your YubiKey uses a FIDO2 PIN and `require_uv=True`, append `,prompt` to prompt once per command when needed — e.g., `"$CRED,prompt"` — or `,<PIN>` / `GAM_DPOP_PIN`.)*
 
 Proceed to **[Stage 2: Confirm Local Signing with `gam check dpop`](#stage-2-confirm-local-signing-with-gam-check-dpop)**.
 
@@ -413,7 +416,7 @@ The `pkcs11` backend works with PKCS#11 (Cryptoki) hardware security modules and
   ```
   - Percent-encode special characters in URI path fields (for example `id=%01` for `CKA_ID` `01`, `#` → `%23`, space → `%20`).
   - Verify your token key is an unrestricted EC P-256/P-384 or RSA signing key (`CKA_SIGN = true`).
-- **Protect your PIN & avoid lockouts:** Many HSMs/smart cards permanently lock the User PIN after 3–5 bad attempts. Test your URI/PIN with `pkcs11-tool --login --test` first, and prefer `pin-source=file:/path/to/pin` (`chmod 600`) over storing `pin-value=` directly in `gam.cfg`.
+- **Protect your PIN & avoid lockouts:** Many HSMs/smart cards permanently lock the User PIN after 3–5 bad attempts. Test your URI/PIN with `pkcs11-tool --login --test` first, and prefer `pin-value=prompt` (interactive prompt once per command), `GAM_DPOP_PIN`, or `pin-source=file:/path/to/pin` (`chmod 600`) over storing a literal `pin-value=` in `gam.cfg`.
 - **Smartcard reader locks:** On USB smart cards/HSMs, ensure `pcscd` is running (Linux) and conflicting daemons such as `gpg-agent`/`scdaemon` aren't holding exclusive CCID access.
 - **Note on SoftHSM2:** Software PKCS#11 tokens such as SoftHSM2 work for testing, but GAM detects `SoftHSM` and prints `WARN`.
 
@@ -608,10 +611,12 @@ All DPoP settings are stored in `gam.cfg`:
 | `software` | Path to PEM private key file | `dpop_key.pem` |
 | `macos_secureenclave` | `label[,application_tag]` | `gam-dpop` |
 | `windows_certstore` | `<subject\|thumbprint:HEX>[,current_user\|local_machine]` | `thumbprint:A1B2C3...` |
-| `linux_tpm` | `handle[,tcti[,auth]]` | `0x81000003` |
-| `yubikey` | `serial,slot,pin` | `,,mypin` |
-| `fido2_previewsign` | `<credential_json>[,pin]` | `{"credential_id":...}` |
-| `pkcs11` | RFC 7512 `pkcs11:` URI | `pkcs11:token=hsm-slot;object=dpop-key?module-path=/path/to/libpkcs11.so` |
+| `linux_tpm` | `handle[,tcti[,auth]]` | `0x81000003` or `0x81000003,,prompt` |
+| `yubikey` | `serial,slot,pin` | `,,prompt` or `,,mypin` |
+| `fido2_previewsign` | `<credential_json>[,pin]` | `{"credential_id":...}` or `{"credential_id":...},prompt` |
+| `pkcs11` | RFC 7512 `pkcs11:` URI | `pkcs11:token=hsm-slot;object=dpop-key?module-path=/path/to/libpkcs11.so&pin-value=prompt` |
+
+For any PIN/auth-capable backend (`linux_tpm`, `yubikey`, `fido2_previewsign`, `pkcs11`), setting the PIN/auth field to `prompt` causes GAM to prompt interactively once per command when signing is needed (including propagating across `csv`/`batch` workers). For non-interactive scripts, you can supply the PIN via the `GAM_DPOP_PIN` environment variable.
 
 ---
 
