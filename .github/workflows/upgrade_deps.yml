@@ -34,7 +34,6 @@ jobs:
           import re
           import tomllib
           import os
-          from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
           toml_path = Path("pyproject.toml")
@@ -74,17 +73,13 @@ jobs:
           temp_in = Path("temp_reqs.in")
           temp_in.write_text("\n".join(clean_reqs), encoding="utf-8")
 
-          # 2. Calculate Cutoff Date
-          two_weeks_ago = datetime.now(timezone.utc) - timedelta(days=14)
-          cutoff_str = two_weeks_ago.strftime("%Y-%m-%dT%H:%M:%SZ")
-          print(f"Resolving dependencies against cutoff date: {cutoff_str}")
+          print("Resolving dependencies using [tool.uv] exclude-newer policy in pyproject.toml...")
 
-          # 3. Use uv to resolve the CLEAN list, allowing free upgrades/downgrades
+          # 2. Use uv to resolve the CLEAN list (auto-discovers [tool.uv] in pyproject.toml)
           try:
               subprocess.run([
                   "uv", "pip", "compile", 
                   str(temp_in), 
-                  "--exclude-newer", cutoff_str,
                   "--quiet",
                   "-o", "resolved.txt"
               ], check=True)
