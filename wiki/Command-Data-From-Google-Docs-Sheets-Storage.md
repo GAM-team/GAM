@@ -21,7 +21,6 @@ Google Docs and Sheets can be used to specify collections of data.
 * [Collections of Users](Collections-of-Users)
 
 Google Docs and Drive Files can be used to specify notes, messages and signatures.
-* [Domain Shared Contacts - Global Address List](Contacts-GAL)
 * [Send Email](Send-Email)
 * [Users](Users)
 * [Users - Contacts](Users-Contacts)
