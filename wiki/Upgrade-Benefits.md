@@ -120,13 +120,13 @@ GAM can add, update, delete and show calendar ACLs; GAM7 can also get ACLs for a
 
 See: [Calendars - Access](Calendars-Access), [Calendars - Events](Calendars-Events)
 
-See: [Users - Calendars - List](Users-Calendars-List)
+See: [Users - Calendars - List](https://github.com/GAM-Team/GAM/wiki/Users-Calendars#manage-calendar-lists)
 
 See: [Users - Calendars](Users-Calendars)
 
 See: [Users - Calendars - Events](Users-Calendars-Events)
 
-See: [Users - Calendars - Transfer](Users-Calendars-Transfer)
+See: [Users - Calendars - Transfer](https://github.com/GAM-Team/GAM/wiki/Calendars-Access#transfer-calendar-ownership)
 
 ## Contacts
 
@@ -239,7 +239,7 @@ See: [Organizational Units](Organizational-Units)
 
 GAM7 supports managing resource calendar ACLs.
 
-See: [Resource Calendars](Resource-Calendars)
+See: [Manage Resource Calendars ACLS](https://github.com/GAM-Team/GAM/wiki/Resources#manage-resource-calendar-acls)
 
 ## Shared Drives
 
