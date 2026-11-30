@@ -510,7 +510,7 @@ people_max_results
         When retrieving lists of People from API,
         how many should be retrieved in each API call
         Default: 100
-        Range: 1 - 1000
+        Range: 0 - 1000
 print_agu_domains
         A comma separated list of domain names that are used in these commands:
           gam print aliases
