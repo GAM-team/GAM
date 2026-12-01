@@ -2288,7 +2288,10 @@ def getCalendarReminder(allowClearNone=False):
 
 def getCharacter():
   if Cmd.ArgumentsRemaining():
-    argstr = codecs.escape_decode(bytes(Cmd.Current(), UTF8))[0].decode(UTF8)
+    try:
+      argstr = codecs.escape_decode(bytes(Cmd.Current(), UTF8))[0].decode(UTF8)
+    except (ValueError, UnicodeDecodeError) as e:
+      usageErrorExit(f'{str(e)}: {Cmd.Current()}')
     if argstr:
       if len(argstr) == 1:
         Cmd.Advance()
@@ -3551,7 +3554,12 @@ def SetGlobalVariables():
     return False
 
   def _getCfgCharacter(sectionName, itemName):
-    value = codecs.escape_decode(bytes(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, itemName)), UTF8))[0].decode(UTF8)
+    rawValue = _stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, itemName))
+    try:
+      value = codecs.escape_decode(bytes(rawValue, UTF8))[0].decode(UTF8)
+    except (ValueError, UnicodeDecodeError) as e:
+      _printValueError(sectionName, itemName, f'"{rawValue}"', str(e))
+      return ''
     if not value and (itemName == 'csv_output_field_delimiter'):
       return ' '
     if not value and (itemName in {'csv_input_escape_char', 'csv_output_escape_char'}):
@@ -3652,13 +3660,19 @@ def SetGlobalVariables():
           continue
         try:
           filterTokens = shlexSplitList(filterVal, ':')
-          column = filterTokens[0]
-          filterStr = ':'.join(filterTokens[1:])
         except ValueError:
           _printValueError(sectionName, itemName, f'"{filterVal}"', f'{Msg.EXPECTED}: column:filter')
           continue
+        if not filterTokens:
+          _printValueError(sectionName, itemName, f'"{filterVal}"', f'{Msg.EXPECTED}: column:filter')
+          continue
+        column = filterTokens[0]
+        filterStr = ':'.join(filterTokens[1:])
         filterDict[column] = filterStr
     for column, filterStr in filterDict.items():
+      if not isinstance(filterStr, str):
+        _printValueError(sectionName, itemName, f'"{column}"', f'{Msg.EXPECTED}: column:filter')
+        continue
       for c in REGEX_CHARS:
         if c in column:
           columnPat = column
@@ -3804,8 +3818,12 @@ def SetGlobalVariables():
         productId, sku = SKU.getProductAndSKU(sku)
         if not productId:
           _printValueError(sectionName, itemName, sku, f'{Msg.EXPECTED}: {",".join(SKU.getSortedSKUList())}')
-      else:
+          continue
+      elif sku.count('/') == 1:
         (productId, sku) = sku.split('/')
+      else:
+        _printValueError(sectionName, itemName, sku, f'{Msg.EXPECTED}: <ProductID>/<SKUID>')
+        continue
       if (productId, sku) not in GM.Globals[GM.LICENSE_SKUS]:
         GM.Globals[GM.LICENSE_SKUS].append((productId, sku))
 
@@ -3859,7 +3877,7 @@ def SetGlobalVariables():
       return arrow.now(value).tzinfo
     try:
       return arrow.now(value).tzinfo
-    except (arrow.parser.ParserError, OverflowError):
+    except (arrow.parser.ParserError, OverflowError, ValueError):
       _printValueError(sectionName, itemName, value, f'{Msg.EXPECTED}: {TIMEZONE_FORMAT_REQUIRED}')
       GM.Globals[GM.CONVERT_TO_LOCAL_TIME] = False
       return arrow.now('utc').tzinfo
@@ -17583,7 +17601,7 @@ def doUpdateCustomer():
                customerKey=customerId, body=body, fields='')
       entityActionPerformed([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID]])
     except GAPI.domainNotVerifiedSecondary:
-      entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID], Ent.DOMAIN, body['customerDomain']], Msg.DOMAIN_NOT_VERIFIED_SECONDARY)
+      entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID], Ent.DOMAIN, body.get('customerDomain', '')], Msg.DOMAIN_NOT_VERIFIED_SECONDARY)
     except (GAPI.invalid, GAPI.invalidInput) as e:
       entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID]], str(e))
     except (GAPI.badRequest, GAPI.resourceNotFound):
@@ -18014,6 +18032,7 @@ def doInfoPrintShowAdminRoles():
                         customer=GC.Values[GC.CUSTOMER_ID], roleId=roleId, fields=fields)]
   except (GAPI.notFound, GAPI.failedPrecondition) as e:
     entityActionFailedWarning([Ent.ADMIN_ROLE, roleId], str(e))
+    return
   except (GAPI.badRequest, GAPI.customerNotFound):
     accessErrorExit(cd)
   except (GAPI.forbidden, GAPI.permissionDenied) as e:
@@ -18281,11 +18300,14 @@ def doPrintShowAdmins():
                                          GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED],
                            retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                            customer=GC.Values[GC.CUSTOMER_ID], fields=fields, **kwargs)
-  except (GAPI.invalid, GAPI.userNotFound):
-    entityUnknownWarning(Ent.ADMINISTRATOR, userKey)
+  except (GAPI.invalid, GAPI.userNotFound) as e:
+    if userKey:
+      entityUnknownWarning(Ent.ADMINISTRATOR, userKey)
+    else:
+      entityActionFailedWarning([Ent.ADMINISTRATOR, None], str(e))
     return
   except GAPI.notFound as e:
-    entityActionFailedExit([Ent.ADMIN_ROLE, kwargs['roleId']], str(e))
+    entityActionFailedExit([Ent.ADMIN_ROLE, kwargs.get('roleId')], str(e))
   except GAPI.serviceNotAvailable as e:
     entityActionFailedExit([Ent.ADMINISTRATOR, userKey], str(e))
   except (GAPI.badRequest, GAPI.customerNotFound):
@@ -18977,7 +18999,7 @@ def _doUpdateOrgs(entityList):
       except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError):
         entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], Msg.DOES_NOT_EXIST, i, count)
       except GAPI.invalidOrgunitName as e:
-        entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.NAME, body['name']], str(e), i, count)
+        entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.NAME, body.get('name', '')], str(e), i, count)
       except GAPI.conditionNotMet as e:
         entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], str(e), i, count)
       except (GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
@@ -19261,7 +19283,7 @@ def getOrgUnitIdToPathMap(cd=None):
   if cd is None:
     cd = buildGAPIObject(API.DIRECTORY)
   orgUnits = _getOrgUnits(cd, '/', ['orgUnitPath', 'orgUnitId'], 'all', True, False)
-  return {ou['orgUnitId']:ou['orgUnitPath'] for ou in orgUnits}
+  return {ou['orgUnitId']:ou['orgUnitPath'] for ou in orgUnits or []}
 
 # gam print orgs|ous [todrive <ToDriveAttribute>*]
 #	[fromparent <OrgUnitItem>] [showparent] [toplevelonly]
@@ -20254,7 +20276,7 @@ def doPrintAliases():
         entityActionFailedWarning([Ent.ALIAS, None], invalidQuery(query))
         continue
       except GAPI.domainNotFound as e:
-        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs['domain']], str(e))
+        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], str(e))
         continue
       except (GAPI.unknownError, GAPI.failedPrecondition) as e:
         entityActionFailedExit([Ent.USER, None], str(e))
@@ -20294,7 +20316,7 @@ def doPrintAliases():
         if not invalidMember(query):
           entityActionFailedExit([Ent.GROUP, None], str(e))
       except GAPI.domainNotFound as e:
-        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs['domain']], str(e))
+        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], str(e))
         continue
       except (GAPI.resourceNotFound, GAPI.forbidden, GAPI.badRequest):
         accessErrorExit(cd)
@@ -36436,7 +36458,7 @@ def doDeleteGroups(ciGroupsAPI=False):
                  name=groupKey)
       entityActionPerformed([entityType, groupKey], i, count)
     except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.invalid):
-      entityUnknownWarning(entityType, groupKey, i, count)
+      entityUnknownWarning(entityType, group, i, count)
 
 def getGroupRoles(myarg, rolesSet):
   if myarg in {'role', 'roles'}:
@@ -41377,7 +41399,7 @@ def doUpdateBuilding():
              customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body)
     entityActionPerformed([Ent.BUILDING_ID, buildingId])
   except GAPI.duplicate:
-    entityDuplicateWarning([Ent.BUILDING, body['buildingName']])
+    entityDuplicateWarning([Ent.BUILDING, body.get('buildingName', buildingId)])
   except GAPI.resourceNotFound:
     entityUnknownWarning(Ent.BUILDING_ID, buildingId)
   except GAPI.invalidInput as e:
@@ -43119,6 +43141,7 @@ def _validateCalendarGetEvents(origUser, user, origCal, calId, j, jcount, calend
     return (calId, cal, [], 0)
   eventIdsSet = set()
   eventsList = []
+  eventId = None
   fields = getFieldsFromFieldsList(fieldsList)
   ifields = getItemFieldsFromFieldsList('items', fieldsList)
   try:
@@ -48171,7 +48194,7 @@ def updateUsers(entityList):
     except GAPI.invalidSchemaValue:
       entityActionFailedWarning([Ent.USER, user], Msg.INVALID_SCHEMA_VALUE, i, count)
     except GAPI.duplicate as e:
-      entityActionFailedWarning([Ent.USER, user, Ent.USER, body['primaryEmail']], str(e), i, count)
+      entityActionFailedWarning([Ent.USER, user, Ent.USER, body.get('primaryEmail', userKey)], str(e), i, count)
     except GAPI.invalidOrgunit:
       entityActionFailedWarning([Ent.USER, user], Msg.INVALID_ORGUNIT, i, count)
     except (GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
@@ -49751,7 +49774,7 @@ def doPrintUsers(entityList=None):
                 if orgUnitPathLower == user.get('orgUnitPath', '').lower():
                   _updateDomainCounts(user['primaryEmail'])
       except GAPI.domainNotFound:
-        entityActionFailedWarning([Ent.USER, None, Ent.DOMAIN, kwargs['domain']], Msg.NOT_FOUND)
+        entityActionFailedWarning([Ent.USER, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], Msg.NOT_FOUND)
         continue
       except (GAPI.invalidOrgunit, GAPI.invalidInput) as e:
         if query and not schemaParms['customFieldMask']:
@@ -54402,6 +54425,7 @@ def syncGuardians(users):
       continue
     except GAPI.serviceNotAvailable as e:
       entityActionFailedWarning([Ent.STUDENT, studentId], str(e), i, count)
+      continue
     except (GAPI.invalidArgument, GAPI.badRequest, GAPI.forbidden, GAPI.permissionDenied) as e:
       studentUnknownWarning(studentId, str(e), i, count)
       continue
@@ -57757,7 +57781,7 @@ def doDriveSearch(drive, user, i, count, query=None, parentQuery=False, emptyQue
     if emptyQueryOK:
       return []
   except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-    entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, kwargs['driveId']], str(e), i, count)
+    entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, kwargs.get('driveId', '')], str(e), i, count)
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
     userDriveServiceNotEnabledWarning(user, str(e), i, count)
   return None
@@ -61770,7 +61794,7 @@ def printFileList(users):
         if not showParentsIdsAsList and DFF.parentsSubFields['isRoot']:
           DFF.parentsSubFields['rootFolderId'] = rootFolderId
       except (GAPI.fileNotFound, GAPI.notFound) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -61837,7 +61861,7 @@ def printFileList(users):
         printGotEntityItemsForWhom(0)
         continue
       except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -63333,7 +63357,7 @@ def printShowFileTree(users):
         extendFileTreeParents(drive, fileTree, fields)
         DLP.GetLocationFileIdsFromTree(fileTree, fileIdEntity)
       except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -75512,10 +75536,15 @@ def updateLabels(users):
               jcount = len(messagesToRelabel)
               Ind.Increment()
               if jcount > 0:
+                body = None
                 for new_label in labels['labels']:
                   if new_label['name'].lower() == newLabelNameLower:
                     body = {'addLabelIds': [new_label['id']]}
                     break
+                if body is None:
+                  Ind.Decrement()
+                  entityActionNotPerformedWarning([Ent.USER, user, Ent.LABEL, newLabelName], Msg.NOT_FOUND, i, count)
+                  continue
                 j = 0
                 for message in messagesToRelabel:
                   j += 1
@@ -81926,7 +81955,7 @@ def printShowTagManagerObjects(users, entityType):
                                  throwReasons=GAPI.TAGMANAGER_THROW_REASONS,
                                  **kwargs)
       except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
-        entityActionFailedWarning([Ent.USER, user, entityType, kwargs['parent']], str(e), j, jcount)
+        entityActionFailedWarning([Ent.USER, user, entityType, kwargs.get('parent')], str(e), j, jcount)
         continue
       if not csvPF:
         kcount = len(results)
@@ -84307,6 +84336,10 @@ def ProcessGAMCommand(args, processGamCfg=True, inLoop=False, closeSTD=True):
     adjustRedirectedSTDFilesIfNotMultiprocessing()
   except (GAPI.permissionDenied, GAPI.accessNotConfigured):
     SvcAcctAPIDisabledExit()
+  except GAPI.gapiException as e:
+    printErrorMessage(GOOGLE_API_ERROR_RC, f'{type(e).__name__}: {str(e)}')
+    showAPICallsRetryData()
+    adjustRedirectedSTDFilesIfNotMultiprocessing()
   except SystemExit as e:
     GM.Globals[GM.SYSEXITRC] = e.code
     if GM.Globals[GM.SYSEXITRC] != STDOUT_STDERR_ERROR_RC and not inLoop:

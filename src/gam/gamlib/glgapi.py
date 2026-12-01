@@ -364,335 +364,337 @@ REASON_MESSAGE_MAP = {
     ],
   }
 
-class aborted(Exception):
+class gapiException(Exception):
   pass
-class abusiveContentRestriction(Exception):
+class aborted(gapiException):
   pass
-class accessNotConfigured(Exception):
+class abusiveContentRestriction(gapiException):
   pass
-class adminCannotUnsuspend(Exception):
+class accessNotConfigured(gapiException):
   pass
-class alreadyExists(Exception):
+class adminCannotUnsuspend(gapiException):
   pass
-class applyLabelForbidden(Exception):
+class alreadyExists(gapiException):
   pass
-class authError(Exception):
+class applyLabelForbidden(gapiException):
   pass
-class backendError(Exception):
+class authError(gapiException):
   pass
-class badRequest(Exception):
+class backendError(gapiException):
   pass
-class cannotAddParent(Exception):
+class badRequest(gapiException):
   pass
-class cannotChangeOrganizer(Exception):
+class cannotAddParent(gapiException):
   pass
-class cannotChangeOrganizerOfInstance(Exception):
+class cannotChangeOrganizer(gapiException):
   pass
-class cannotChangeOwnAcl(Exception):
+class cannotChangeOrganizerOfInstance(gapiException):
   pass
-class cannotChangeOwnerAcl(Exception):
+class cannotChangeOwnAcl(gapiException):
   pass
-class cannotChangeOwnPrimarySubscription(Exception):
+class cannotChangeOwnerAcl(gapiException):
   pass
-class cannotCopyFile(Exception):
+class cannotChangeOwnPrimarySubscription(gapiException):
   pass
-class cannotDeleteOnlyRevision(Exception):
+class cannotCopyFile(gapiException):
   pass
-class cannotDeletePermission(Exception):
+class cannotDeleteOnlyRevision(gapiException):
   pass
-class cannotDeletePrimaryCalendar(Exception):
+class cannotDeletePermission(gapiException):
   pass
-class cannotDeletePrimarySendAs(Exception):
+class cannotDeletePrimaryCalendar(gapiException):
   pass
-class cannotDeleteResourceWithChildren(Exception):
+class cannotDeletePrimarySendAs(gapiException):
   pass
-class cannotModifyAclOfCalendarOwner(Exception):
+class cannotDeleteResourceWithChildren(gapiException):
   pass
-class cannotModifyInheritedPermission(Exception):
+class cannotModifyAclOfCalendarOwner(gapiException):
   pass
-class cannotModifyInheritedTeamDrivePermission(Exception):
+class cannotModifyInheritedPermission(gapiException):
   pass
-class cannotModifyRestrictedLabel(Exception):
+class cannotModifyInheritedTeamDrivePermission(gapiException):
   pass
-class cannotModifyViewersCanCopyContent(Exception):
+class cannotModifyRestrictedLabel(gapiException):
   pass
-class cannotMoveTrashedItemIntoTeamDrive(Exception):
+class cannotModifyViewersCanCopyContent(gapiException):
   pass
-class cannotMoveTrashedItemOutOfTeamDrive(Exception):
+class cannotMoveTrashedItemIntoTeamDrive(gapiException):
   pass
-class cannotRemoveOwner(Exception):
+class cannotMoveTrashedItemOutOfTeamDrive(gapiException):
   pass
-class cannotSetExpiration(Exception):
+class cannotRemoveOwner(gapiException):
   pass
-class cannotSetExpirationOnAnyoneOrDomain(Exception):
+class cannotSetExpiration(gapiException):
   pass
-class cannotShareGroupsWithLink(Exception):
+class cannotSetExpirationOnAnyoneOrDomain(gapiException):
   pass
-class cannotShareUsersWithLink(Exception):
+class cannotShareGroupsWithLink(gapiException):
   pass
-class cannotShareTeamDriveTopFolderWithAnyoneOrDomains(Exception):
+class cannotShareUsersWithLink(gapiException):
   pass
-class cannotShareTeamDriveWithNonGoogleAccounts(Exception):
+class cannotShareTeamDriveTopFolderWithAnyoneOrDomains(gapiException):
   pass
-class cannotUnsubscribeFromOwnedCalendar(Exception):
+class cannotShareTeamDriveWithNonGoogleAccounts(gapiException):
   pass
-class cannotUpdatePermission(Exception):
+class cannotUnsubscribeFromOwnedCalendar(gapiException):
   pass
-class conditionNotMet(Exception):
+class cannotUpdatePermission(gapiException):
   pass
-class conflict(Exception):
+class conditionNotMet(gapiException):
   pass
-class contentOwnerAccountNotFound(Exception):
+class conflict(gapiException):
   pass
-class crossDomainMoveRestriction(Exception):
+class contentOwnerAccountNotFound(gapiException):
   pass
-class customerExceededRoleAssignmentsLimit(Exception):
+class crossDomainMoveRestriction(gapiException):
   pass
-class customerNotFound(Exception):
+class customerExceededRoleAssignmentsLimit(gapiException):
   pass
-class cyclicMembershipsNotAllowed(Exception):
+class customerNotFound(gapiException):
   pass
-class deleted(Exception):
+class cyclicMembershipsNotAllowed(gapiException):
   pass
-class deletedUserNotFound(Exception):
+class deleted(gapiException):
   pass
-class domainAliasNotFound(Exception):
+class deletedUserNotFound(gapiException):
   pass
-class domainCannotUseApis(Exception):
+class domainAliasNotFound(gapiException):
   pass
-class domainNotFound(Exception):
+class domainCannotUseApis(gapiException):
   pass
-class domainNotVerifiedSecondary(Exception):
+class domainNotFound(gapiException):
   pass
-class domainPolicy(Exception):
+class domainNotVerifiedSecondary(gapiException):
   pass
-class downloadQuotaExceeded(Exception):
+class domainPolicy(gapiException):
   pass
-class duplicate(Exception):
+class downloadQuotaExceeded(gapiException):
   pass
-class eventDurationExceedsLimit(Exception):
+class duplicate(gapiException):
   pass
-class eventTypeRestriction(Exception):
+class eventDurationExceedsLimit(gapiException):
   pass
-class expirationDatesMustBeInTheFuture(Exception):
+class eventTypeRestriction(gapiException):
   pass
-class expirationDateNotAllowedForSharedDriveMembers(Exception):
+class expirationDatesMustBeInTheFuture(gapiException):
   pass
-class failedPrecondition(Exception):
+class expirationDateNotAllowedForSharedDriveMembers(gapiException):
   pass
-class fieldInUse(Exception):
+class failedPrecondition(gapiException):
   pass
-class fieldNotWritable(Exception):
+class fieldInUse(gapiException):
   pass
-class fileNeverWritable(Exception):
+class fieldNotWritable(gapiException):
   pass
-class fileNotFound(Exception):
+class fileNeverWritable(gapiException):
   pass
-class fileOrganizerNotYetEnabledForThisTeamDrive(Exception):
+class fileNotFound(gapiException):
   pass
-class fileOrganizerOnFoldersInSharedDriveOnly(Exception):
+class fileOrganizerNotYetEnabledForThisTeamDrive(gapiException):
   pass
-class fileOrganizerOnNonTeamDriveNotSupported(Exception):
+class fileOrganizerOnFoldersInSharedDriveOnly(gapiException):
   pass
-class fileOwnerNotMemberOfTeamDrive(Exception):
+class fileOrganizerOnNonTeamDriveNotSupported(gapiException):
   pass
-class fileOwnerNotMemberOfWriterDomain(Exception):
+class fileOwnerNotMemberOfTeamDrive(gapiException):
   pass
-class fileWriterTeamDriveMoveInDisabled(Exception):
+class fileOwnerNotMemberOfWriterDomain(gapiException):
   pass
-class forbidden(Exception):
+class fileWriterTeamDriveMoveInDisabled(gapiException):
   pass
-class groupNotFound(Exception):
+class forbidden(gapiException):
   pass
-class illegalAccessRoleForDefault(Exception):
+class groupNotFound(gapiException):
   pass
-class insufficientAdministratorPrivileges(Exception):
+class illegalAccessRoleForDefault(gapiException):
   pass
-class insufficientArchivedUserLicenses(Exception):
+class insufficientAdministratorPrivileges(gapiException):
   pass
-class insufficientFilePermissions(Exception):
+class insufficientArchivedUserLicenses(gapiException):
   pass
-class insufficientParentPermissions(Exception):
+class insufficientFilePermissions(gapiException):
   pass
-class insufficientPermissions(Exception):
+class insufficientParentPermissions(gapiException):
   pass
-class internalError(Exception):
+class insufficientPermissions(gapiException):
   pass
-class invalid(Exception):
+class internalError(gapiException):
   pass
-class invalidArgument(Exception):
+class invalid(gapiException):
   pass
-class invalidAttributeValue(Exception):
+class invalidArgument(gapiException):
   pass
-class invalidCustomerId(Exception):
+class invalidAttributeValue(gapiException):
   pass
-class invalidInput(Exception):
+class invalidCustomerId(gapiException):
   pass
-class invalidLinkVisibility(Exception):
+class invalidInput(gapiException):
   pass
-class invalidMember(Exception):
+class invalidLinkVisibility(gapiException):
   pass
-class invalidMessageId(Exception):
+class invalidMember(gapiException):
   pass
-class invalidOrgunit(Exception):
+class invalidMessageId(gapiException):
   pass
-class invalidOrgunitName(Exception):
+class invalidOrgunit(gapiException):
   pass
-class invalidOwnershipTransfer(Exception):
+class invalidOrgunitName(gapiException):
   pass
-class invalidParameter(Exception):
+class invalidOwnershipTransfer(gapiException):
   pass
-class invalidParentOrgunit(Exception):
+class invalidParameter(gapiException):
   pass
-class invalidQuery(Exception):
+class invalidParentOrgunit(gapiException):
   pass
-class invalidResource(Exception):
+class invalidQuery(gapiException):
   pass
-class invalidSchemaValue(Exception):
+class invalidResource(gapiException):
   pass
-class invalidScopeValue(Exception):
+class invalidSchemaValue(gapiException):
   pass
-class invalidSharingRequest(Exception):
+class invalidScopeValue(gapiException):
   pass
-class labelMultipleValuesForSingularField(Exception):
+class invalidSharingRequest(gapiException):
   pass
-class labelMutationForbidden(Exception):
+class labelMultipleValuesForSingularField(gapiException):
   pass
-class labelMutationIllegalSelection(Exception):
+class labelMutationForbidden(gapiException):
   pass
-class labelMutationUnknownField(Exception):
+class labelMutationIllegalSelection(gapiException):
   pass
-class limitExceeded(Exception):
+class labelMutationUnknownField(gapiException):
   pass
-class loginRequired(Exception):
+class limitExceeded(gapiException):
   pass
-class malformedWorkingLocationEvent(Exception):
+class loginRequired(gapiException):
   pass
-class memberNotFound(Exception):
+class malformedWorkingLocationEvent(gapiException):
   pass
-class noListTeamDrivesAdministratorPrivilege(Exception):
+class memberNotFound(gapiException):
   pass
-class noManageTeamDriveAdministratorPrivilege(Exception):
+class noListTeamDrivesAdministratorPrivilege(gapiException):
   pass
-class notACalendarUser(Exception):
+class noManageTeamDriveAdministratorPrivilege(gapiException):
   pass
-class notFound(Exception):
+class notACalendarUser(gapiException):
   pass
-class notImplemented(Exception):
+class notFound(gapiException):
   pass
-class operationNotSupported(Exception):
+class notImplemented(gapiException):
   pass
-class organizerOnNonTeamDriveNotSupported(Exception):
+class operationNotSupported(gapiException):
   pass
-class organizerOnNonTeamDriveItemNotSupported(Exception):
+class organizerOnNonTeamDriveNotSupported(gapiException):
   pass
-class orgunitNotFound(Exception):
+class organizerOnNonTeamDriveItemNotSupported(gapiException):
   pass
-class outsideDomainMemberCannotChangeTeamDriveRestrictions(Exception):
+class orgunitNotFound(gapiException):
   pass
-class ownerOnTeamDriveItemNotSupported(Exception):
+class outsideDomainMemberCannotChangeTeamDriveRestrictions(gapiException):
   pass
-class ownershipChangeAcrossDomainNotPermitted(Exception):
+class ownerOnTeamDriveItemNotSupported(gapiException):
   pass
-class participantIsNeitherOrganizerNorAttendee(Exception):
+class ownershipChangeAcrossDomainNotPermitted(gapiException):
   pass
-class permissionDenied(Exception):
+class participantIsNeitherOrganizerNorAttendee(gapiException):
   pass
-class permissionNotFound(Exception):
+class permissionDenied(gapiException):
   pass
-class photoNotFound(Exception):
+class permissionNotFound(gapiException):
   pass
-class publishOutNotPermitted(Exception):
+class photoNotFound(gapiException):
   pass
-class queryRequiresAdminCredentials(Exception):
+class publishOutNotPermitted(gapiException):
   pass
-class quotaExceeded(Exception):
+class queryRequiresAdminCredentials(gapiException):
   pass
-class rateLimitExceeded(Exception):
+class quotaExceeded(gapiException):
   pass
-class required(Exception):
+class rateLimitExceeded(gapiException):
   pass
-class requiredAccessLevel(Exception):
+class required(gapiException):
   pass
-class resourceExhausted(Exception):
+class requiredAccessLevel(gapiException):
   pass
-class resourceIdNotFound(Exception):
+class resourceExhausted(gapiException):
   pass
-class resourceNotFound(Exception):
+class resourceIdNotFound(gapiException):
   pass
-class responsePreparationFailure(Exception):
+class resourceNotFound(gapiException):
   pass
-class revisionDeletionNotSupported(Exception):
+class responsePreparationFailure(gapiException):
   pass
-class revisionNotFound(Exception):
+class revisionDeletionNotSupported(gapiException):
   pass
-class revisionsNotSupported(Exception):
+class revisionNotFound(gapiException):
   pass
-class serviceLimit(Exception):
+class revisionsNotSupported(gapiException):
   pass
-class serviceNotAvailable(Exception):
+class serviceLimit(gapiException):
   pass
-class shareInNotPermitted(Exception):
+class serviceNotAvailable(gapiException):
   pass
-class shareOutNotPermitted(Exception):
+class shareInNotPermitted(gapiException):
   pass
-class shareOutNotPermittedToUser(Exception):
+class shareOutNotPermitted(gapiException):
   pass
-class shareOutWarning(Exception):
+class shareOutNotPermittedToUser(gapiException):
   pass
-class sharingRateLimitExceeded(Exception):
+class shareOutWarning(gapiException):
   pass
-class shortcutTargetInvalid(Exception):
+class sharingRateLimitExceeded(gapiException):
   pass
-class storageQuotaExceeded(Exception):
+class shortcutTargetInvalid(gapiException):
   pass
-class systemError(Exception):
+class storageQuotaExceeded(gapiException):
   pass
-class targetUserRoleLimitedByLicenseRestriction(Exception):
+class systemError(gapiException):
   pass
-class teamDriveAlreadyExists(Exception):
+class targetUserRoleLimitedByLicenseRestriction(gapiException):
   pass
-class teamDriveDomainUsersOnlyRestriction(Exception):
+class teamDriveAlreadyExists(gapiException):
   pass
-class teamDriveTeamMembersOnlyRestriction(Exception):
+class teamDriveDomainUsersOnlyRestriction(gapiException):
   pass
-class teamDriveFileLimitExceeded(Exception):
+class teamDriveTeamMembersOnlyRestriction(gapiException):
   pass
-class teamDriveHierarchyTooDeep(Exception):
+class teamDriveFileLimitExceeded(gapiException):
   pass
-class teamDriveMembershipRequired(Exception):
+class teamDriveHierarchyTooDeep(gapiException):
   pass
-class teamDrivesFolderMoveInNotSupported(Exception):
+class teamDriveMembershipRequired(gapiException):
   pass
-class teamDrivesFolderSharingNotSupported(Exception):
+class teamDrivesFolderMoveInNotSupported(gapiException):
   pass
-class teamDrivesParentLimit(Exception):
+class teamDrivesFolderSharingNotSupported(gapiException):
   pass
-class teamDrivesSharingRestrictionNotAllowed(Exception):
+class teamDrivesParentLimit(gapiException):
   pass
-class teamDrivesShortcutFileNotSupported(Exception):
+class teamDrivesSharingRestrictionNotAllowed(gapiException):
   pass
-class timeRangeEmpty(Exception):
+class teamDrivesShortcutFileNotSupported(gapiException):
   pass
-class transientError(Exception):
+class timeRangeEmpty(gapiException):
   pass
-class unimplementedError(Exception):
+class transientError(gapiException):
   pass
-class unknownError(Exception):
+class unimplementedError(gapiException):
   pass
-class unsupportedLanguageCode(Exception):
+class unknownError(gapiException):
   pass
-class unsupportedSupervisedAccount(Exception):
+class unsupportedLanguageCode(gapiException):
   pass
-class uploadTooLarge(Exception):
+class unsupportedSupervisedAccount(gapiException):
   pass
-class userCannotCreateTeamDrives(Exception):
+class uploadTooLarge(gapiException):
   pass
-class userAccess(Exception):
+class userCannotCreateTeamDrives(gapiException):
   pass
-class userNotFound(Exception):
+class userAccess(gapiException):
   pass
-class userRateLimitExceeded(Exception):
+class userNotFound(gapiException):
+  pass
+class userRateLimitExceeded(gapiException):
   pass
 
 REASON_EXCEPTION_MAP = {
