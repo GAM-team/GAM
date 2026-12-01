@@ -1,3 +1,7 @@
+7.53.02
+
+Many bug fixes thanks to @gurugabe.
+
 7.53.01
 
 Fixed `gam enable apis problem` #2012.

@@ -401,7 +401,6 @@ _CLIENT_SCOPES = [
    'scope': 'https://www.googleapis.com/auth/classroom.rosters'},
   {'name': 'Cloud Channel API',
    'api': CLOUDCHANNEL,
-   'subscopes': READONLY,
    'offByDefault': True,
    'scope': 'https://www.googleapis.com/auth/apps.order'},
   {'name': 'Cloud Identity API - Allowlisted Domains',

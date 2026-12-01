@@ -2255,7 +2255,6 @@ gam revoke browsertoken <TokenPermanentID>
         createtime|
         creatorid|
         customerid|
-        expiretime|
         org|
         orgunit|
         orgunitpath|
@@ -7389,6 +7388,8 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
 
 <CommentsFieldName> ::=
         action|
+        anchor|
+        assigneeemailaddress|
         author|
         content|
         <CommentsAuthorSubfieldName>|
@@ -8860,7 +8861,7 @@ gam <UserTypeEntity> show profile
 gam <UserTypeEntity> show tagmanageraccounts
         [includegoogletags [<Boolean>]]
         [formatjson]
-gam <UserTypeEntity> print tagmanagerccounts [todrive <ToDriveAttribute>*]
+gam <UserTypeEntity> print tagmanageraccounts [todrive <ToDriveAttribute>*]
         [includegoogletags [<Boolean>]]
         [formatjson [quotechar <Character>]]
 
