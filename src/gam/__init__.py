@@ -7417,7 +7417,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             if deviceId not in entitySet:
               entitySet.add(deviceId)
               entityList.append(deviceId)
-      except GAPI.invalidArgument as e:
+      except (GAPI.invalidArgument, GAPI.resourceNotFound) as e:
         entityActionFailedWarning([Ent.CHROME_BROWSER, query], str(e))
         _incrEntityDoesNotExist(Ent.CHROME_BROWSER)
         continue
@@ -45718,7 +45718,8 @@ def _cleanVaultHold(hold, cd):
     if 'accounts' in hold:
       accountType = 'group' if hold.get('corpus') == 'GROUPS' else 'user'
       for i in range(0, len(hold['accounts'])):
-        hold['accounts'][i]['email'] = convertUIDtoEmailAddress(f'uid:{hold["accounts"][i]["accountId"]}', cd, accountType)
+        if 'accountId' in hold['accounts'][i]:
+          hold['accounts'][i]['email'] = convertUIDtoEmailAddress(f'uid:{hold["accounts"][i]["accountId"]}', cd, accountType)
     if 'orgUnitId' in hold.get('orgUnit', {}):
       hold['orgUnit']['orgUnitPath'] = convertOrgUnitIDtoPath(cd, hold['orgUnit']['orgUnitId'])
   query = hold.get('query')
@@ -46092,6 +46093,8 @@ def doInfoVaultHold():
       FJQC.GetFormatJSON(myarg)
   if not matterId:
     missingArgumentExit('matter')
+  if cd and fieldsList and 'corpus' not in fieldsList and any(f == 'accounts' or f.startswith('accounts.') for f in fieldsList):
+    fieldsList.append('corpus')
   fields = getFieldsFromFieldsList(fieldsList)
   try:
     hold = callGAPI(v.matters().holds(), 'get',
@@ -46141,6 +46144,8 @@ def doPrintShowVaultHolds():
       oneItemPerRow = True
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
+  if cd and fieldsList and 'corpus' not in fieldsList and any(f == 'accounts' or f.startswith('accounts.') for f in fieldsList):
+    fieldsList.append('corpus')
   fields = getItemFieldsFromFieldsList('holds', fieldsList)
   if csvPF and FJQC.formatJSON:
     csvPF.SetJSONTitles(PRINT_VAULT_HOLDS_TITLES+['JSON'])
@@ -46452,6 +46457,7 @@ def doInfoVaultQuery():
     queryId, queryName, queryNameId, _ = convertQueryNameToID(v, getString(Cmd.OB_QUERY_ITEM), matterId, matterNameId)
   else:
     queryName = getString(Cmd.OB_QUERY_ITEM)
+    matterId = None
   cd = drive = None
   fieldsList = []
   FJQC = FormatJSONQuoteChar()
@@ -46469,6 +46475,8 @@ def doInfoVaultQuery():
       pass
     else:
       FJQC.GetFormatJSON(myarg)
+  if not matterId:
+    missingArgumentExit('matter')
   fields = getFieldsFromFieldsList(fieldsList)
   try:
     query = callGAPI(v.matters().savedQueries(), 'get',
@@ -62091,10 +62099,8 @@ def printShowFileComments(users):
     if 'id' not in fieldsList:
       fieldsList.append('id')
     if 'replies' not in fieldsList:
-      for field in fieldsList.copy():
-        if field.startswith('replies.'):
-          fieldsList.append('replies.id')
-          break
+      if countsOnly or any(field.startswith('replies.') for field in fieldsList):
+        fieldsList.append('replies.id')
     fields = getItemFieldsFromFieldsList('comments', fieldsList)
   else:
     fields = '*'
@@ -70128,9 +70134,9 @@ def printShowDriveFileACLs(users, useDomainAdminAccess=False):
       pass
     elif myarg == 'includepermissionsforview':
       _getIncludePermissionsForView(includePermissionsForView)
-    elif myarg == 'addcsvdata':
+    elif csvPF and myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
-    elif myarg == 'includecsvdatainjson':
+    elif csvPF and myarg == 'includecsvdatainjson':
       includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
@@ -74745,9 +74751,9 @@ def _printShowTokens(entityType, users):
 
   def get_gcp_info(results):
     for result in results:
-      match = re.search(r'^\d+', result.get('clientId'))
+      match = re.search(r'^\d+', result.get('clientId') or '')
       if match is None:
-        pass
+        continue
       result['project'] = match.group()
       if result['project'] in internal_projects:
         result['internal'] = True
@@ -75457,8 +75463,6 @@ def updateLabels(users):
       keepOldLabel = True
     else:
       unknownArgumentExit()
-    if replaceLocation is None:
-      missingArgumentExit('replace')
 # Validate that number of substitions in replace matches the number of groups in pattern
   useRegexSub = replace.find('%s') == -1
   if useRegexSub:
@@ -75466,6 +75470,8 @@ def updateLabels(users):
     validateREPatternSubstitution(pattern, replace)
   else:
     if pattern.groups != replace.count('%s'):
+      if replaceLocation is None:
+        missingArgumentExit('replace')
       Cmd.SetLocation(replaceLocation)
       usageErrorExit(Msg.MISMATCH_SEARCH_REPLACE_SUBFIELDS.format(pattern.groups, search, replace.count('%s'), replace))
   i, count, users = getEntityArgument(users)
