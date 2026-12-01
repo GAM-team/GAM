@@ -13123,7 +13123,8 @@ def checkServiceAccount(users):
                 f'&clientIdToAdd={service_account}&overwriteClientId=true')
     if GC.Values[GC.DOMAIN]:
       long_url += f'&dn={GC.Values[GC.DOMAIN]}'
-    long_url += f'&authuser={_getAdminEmail()}'
+    if GC.Values[GC.ADMIN_EMAIL] or not GC.Values[GC.USER_SERVICE_ACCOUNT_ACCESS_ONLY]:
+      long_url += f'&authuser={_getAdminEmail()}'
     short_url = shortenURL(long_url)
     printLine(message.format('', short_url))
 
@@ -13138,7 +13139,7 @@ def checkServiceAccount(users):
     if myarg in {'scope', 'scopes'}:
       checkDeprecatedScopes = False
       for scope in getString(Cmd.OB_API_SCOPE_URL_LIST).lower().replace(',', ' ').split():
-        api = API.getSvcAcctScopeAPI(scope)
+        api = API.getSvcAcctScopeAPI(scope, GC.Values[GC.USER_SERVICE_ACCOUNT_ACCESS_ONLY], Act.Get() == Act.UPDATE)
         if api is not None:
           saScopes.setdefault(api, [])
           saScopes[api].append(scope)
@@ -13206,7 +13207,7 @@ def checkServiceAccount(users):
   Ind.Increment()
   printPassFail(Msg.YOUR_SYSTEM_TIME_DIFFERS_FROM_GOOGLE.format(GOOGLE_TIMECHECK_LOCATION, offsetFormatted), timeStatus)
   Ind.Decrement()
-  oa2 = buildGAPIObject(API.OAUTH2)
+  oa2 = buildGAPIObjectNoAuthentication(API.OAUTH2)
   printMessage(Msg.SERVICE_ACCOUNT_PRIVATE_KEY_AUTHENTICATION)
   # We are explicitly not doing DwD here, just confirming service account can auth
   auth_error = ''

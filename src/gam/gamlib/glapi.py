@@ -832,9 +832,15 @@ def getClientScopesURLs(commanddataClientAccess, todriveClientAccess):
     caScopes.extend(_TODRIVE_CLIENT_SCOPES)
   return sorted({scope['scope'] for scope in _CLIENT_SCOPES})
 
-def getSvcAcctScopeAPI(uscope):
-  for scope in _SVCACCT_SCOPES:
-    if uscope == scope['scope'] or (uscope.endswith('.readonly') and 'readonly' in scope.get('subscopes', [])):
+def getSvcAcctScopeAPI(uscope, userServiceAccountAccessOnly=False, svcAcctSpecialScopes=False):
+  for scope in getSvcAcctScopesList(userServiceAccountAccessOnly, svcAcctSpecialScopes):
+    scope_val = scope['scope']
+    if isinstance(scope_val, list):
+      if uscope in scope_val:
+        return scope['api']
+    elif (uscope == scope_val or
+          uscope == scope.get('roscope') or
+          (uscope.endswith('.readonly') and 'readonly' in scope.get('subscopes', []))):
       return scope['api']
   return None
 
