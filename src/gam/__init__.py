@@ -5249,11 +5249,14 @@ def shortenURL(long_url):
   except:
     return long_url
 
-def runSqliteQuery(db_file, query):
+def runSqliteQuery(db_file, query, params=()):
   conn = sqlite3.connect(db_file)
-  curr = conn.cursor()
-  curr.execute(query)
-  return curr.fetchone()[0]
+  try:
+    curr = conn.cursor()
+    curr.execute(query, params)
+    return curr.fetchone()[0]
+  finally:
+    conn.close()
 
 def refreshCredentialsWithReauth(credentials):
   def gcloudError():
@@ -5293,8 +5296,9 @@ def refreshCredentialsWithReauth(credentials):
   token_file = f'{token_path}/access_tokens.db'
   try:
     credentials._rapt_token = runSqliteQuery(token_file,
-            f'SELECT rapt_token FROM access_tokens WHERE account_id = "{admin_email}"')
-  except TypeError:
+            'SELECT rapt_token FROM access_tokens WHERE account_id = ?',
+            (admin_email,))
+  except (TypeError, sqlite3.Error):
     gcloudError()
   if not credentials._rapt_token:
     systemErrorExit(SYSTEM_ERROR_RC,
@@ -53601,6 +53605,7 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
                           retryReasons=[GAPI.NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE], triesLimit=0 if reason != GAPI.NOT_FOUND else 3,
                           courseId=addCourseIdScope(ri[RI_ENTITY]), body=rbody, fields=returnFields)
         riItem = _addIdToResponse(result, riItem)
+        entityActionPerformed([Ent.COURSE, ri[RI_ENTITY], addType, riItem], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except (GAPI.notFound, GAPI.backendError, GAPI.forbidden):
         entityActionFailedWarning([Ent.COURSE, ri[RI_ENTITY], addType, riItem], getPhraseDNEorSNA(riItem), int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.alreadyExists:
@@ -53689,6 +53694,7 @@ def _batchRemoveItemsFromCourse(croom, courseId, i, count, removeItems, removeTy
                                GAPI.QUOTA_EXCEEDED, GAPI.SERVICE_NOT_AVAILABLE, GAPI.FAILED_PRECONDITION],
                  retryReasons=[GAPI.NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE], triesLimit=0 if reason != GAPI.NOT_FOUND else 3,
                  courseId=addCourseIdScope(ri[RI_ENTITY]), fields='', **rbody)
+        entityActionPerformed([Ent.COURSE, ri[RI_ENTITY], removeType, riItem], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.notFound:
         entityActionFailedWarning([Ent.COURSE, ri[RI_ENTITY], removeType, riItem], Msg.DOES_NOT_EXIST, int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.forbidden:
