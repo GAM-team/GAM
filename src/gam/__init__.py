@@ -2302,15 +2302,18 @@ def getDelimiter():
     return None
   return getCharacter()
 
-def getJSON(deleteFields):
+def getJSON(deleteFields, allowList=False):
+  def _validJSONType(data):
+    if isinstance(data, dict):
+      return True
+    return allowList and isinstance(data, list) and all(isinstance(item, dict) for item in data)
+
   if not checkArgumentPresent('file'):
     encoding = getCharSet()
     if not Cmd.ArgumentsRemaining():
       missingArgumentExit(Cmd.OB_JSON_DATA)
     argstr = Cmd.Current()
 #    argstr = Cmd.Current().replace(r'\\"', r'\"')
-    if not isinstance(argstr, dict):
-      usageErrorExit(Msg.FAILED_TO_PARSE_AS_JSON)
     Cmd.Advance()
     try:
       if encoding == UTF8:
@@ -2320,16 +2323,24 @@ def getJSON(deleteFields):
     except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
       usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+    if not _validJSONType(jsonData):
+      Cmd.Backup()
+      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
   else:
+    fileLocation = Cmd.Location()
     filename = getString(Cmd.OB_FILE_NAME)
     encoding = getCharSet()
     try:
       jsonData = json.loads(readFile(setFilePath(filename, GC.INPUT_DIR), encoding=encoding))
     except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
-      Cmd.Backup()
+      Cmd.SetLocation(fileLocation)
       usageErrorExit(Msg.JSON_ERROR.format(str(e), filename))
-  for field in deleteFields:
-    jsonData.pop(field, None)
+    if not _validJSONType(jsonData):
+      Cmd.SetLocation(fileLocation)
+      usageErrorExit(Msg.JSON_ERROR.format(Msg.FAILED_TO_PARSE_AS_JSON, filename))
+  if isinstance(jsonData, dict):
+    for field in deleteFields:
+      jsonData.pop(field, None)
   return jsonData
 
 def getMatchSkipFields(fieldNames):
@@ -74381,7 +74392,7 @@ def _getSpreadsheetRangesValues(append):
     if myarg == 'json':
       if append and spreadsheetRangesValues:
         usageErrorExit(Msg.ONLY_ONE_JSON_RANGE_ALLOWED)
-      spreadsheetRangeValue = getJSON([])
+      spreadsheetRangeValue = getJSON([], allowList=True)
       if isinstance(spreadsheetRangeValue, dict) and 'valueRanges' in spreadsheetRangeValue:
         spreadsheetRangesValues.extend(spreadsheetRangeValue['valueRanges'])
       elif isinstance(spreadsheetRangeValue, list):
