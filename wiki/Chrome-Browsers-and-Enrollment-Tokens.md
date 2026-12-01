@@ -124,7 +124,6 @@ has been replaced by these scopes:
         createtime |
         creatorid |
         customerid |
-        expiretime |
         name |
         orgunitid | orgunitpath | org | orgunit | ou |
         revokerid |

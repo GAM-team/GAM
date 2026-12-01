@@ -37,6 +37,8 @@
 
 <CommentsFieldName> ::=
         action|
+        anchor|
+        assigneeemailaddress|
         author|
         content|
         <CommentsAuthorSubfieldName>|
