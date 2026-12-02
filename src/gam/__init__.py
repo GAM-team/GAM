@@ -119,6 +119,8 @@ from pathvalidate import sanitize_filename, sanitize_filepath
 import google.oauth2.credentials
 import google.oauth2.id_token
 import google.auth
+import google.auth.crypt
+import google.auth.iam
 import google.auth.transport.requests
 from google.auth.compute_engine import _metadata as gce_metadata
 from google.auth.jwt import Credentials as JWTCredentials
@@ -4986,45 +4988,6 @@ def doVersion(checkForArgs=True):
         pass
     printKeyValueList([f'{testLocation} connects using {proto} and {tls_ver} {cipher_name}'])
 
-_DEFAULT_TOKEN_LIFETIME_SECS = 3600  # 1 hour in seconds
-
-class signjwtJWTCredentials(google.auth.jwt.Credentials):
-  ''' Class used for DASA '''
-  def _make_jwt(self):
-    now = arrow.utcnow()
-    expiry = now.shift(seconds=self._token_lifetime)
-    payload = {
-      "iat": now.int_timestamp,
-      "exp": expiry.int_timestamp,
-      "iss": self._issuer,
-      "sub": self._subject,
-    }
-    if self._audience:
-      payload["aud"] = self._audience
-    payload.update(self._additional_claims)
-    jwt = self._signer.sign(payload)
-    return jwt, expiry.naive
-
-class signjwtCredentials(google.oauth2.service_account.Credentials):
-  ''' Class used for DwD '''
-
-  def _make_authorization_grant_assertion(self):
-    now = arrow.utcnow()
-    expiry = now.shift(seconds=_DEFAULT_TOKEN_LIFETIME_SECS)
-    payload = {
-      "iat": now.int_timestamp,
-      "exp": expiry.int_timestamp,
-      "iss": self._service_account_email,
-      "aud": API.GOOGLE_OAUTH2_TOKEN_ENDPOINT,
-      "scope": google.auth._helpers.scopes_to_string(self._scopes or ()),
-    }
-    payload.update(self._additional_claims)
-    # The subject can be a user email for domain-wide delegation.
-    if self._subject:
-      payload.setdefault("sub", self._subject)
-    token = self._signer(payload)
-    return token
-
 _ADC_LOCK = threading.RLock()
 
 def _has_local_adc_file():
@@ -5074,45 +5037,24 @@ def get_adc_credentials_and_project(scopes):
       project_id = getattr(credentials, 'quota_project_id', None)
   return credentials, project_id, request
 
-class signjwtSignJwt(google.auth.crypt.Signer):
-  ''' Signer class for SignJWT '''
-  def __init__(self, service_account_info):
-    self.service_account_email = service_account_info['client_email']
-    self.name = f'projects/-/serviceAccounts/{self.service_account_email}'
-    self._key_id = None
-
-  @property  # type: ignore
-  def key_id(self):
-    return self._key_id
-
-  def sign(self, message):
-    ''' Call IAM Credentials SignJWT API to get our signed JWT '''
-    with _ADC_LOCK:
-      credentials = GM.Globals[GM.ADC_CREDENTIALS]
-      if credentials is None:
-        try:
-          credentials, _, request = get_adc_credentials_and_project([API.IAM_SCOPE])
-        except (google.auth.exceptions.DefaultCredentialsError, google.auth.exceptions.RefreshError) as e:
-          systemErrorExit(API_ACCESS_DENIED_RC, str(e))
-        GM.Globals[GM.ADC_CREDENTIALS] = credentials
-      else:
-        request = get_adc_request()
-      # refresh here so we can use the proper request from above
-      if not credentials.valid:
-        try:
-          credentials.refresh(request)
-        except google.auth.exceptions.RefreshError as e:
-          systemErrorExit(API_ACCESS_DENIED_RC, str(e))
-    # Fetch iamcredentials discovery unauthenticated first; ADC with a quota_project_id
-    # sends x-goog-user-project which $discovery/rest rejects with 403 USER_PROJECT_DENIED.
-    # See https://github.com/GAM-team/GAM/issues/2018
-    httpObj = getHttpObj(cache=GM.Globals[GM.CACHE_DIR])
-    iamc = getService(API.IAM_CREDENTIALS, httpObj)
-    iamc._http = transportAuthorizedHttp(credentials, http=httpObj)
-    response = callGAPI(iamc.projects().serviceAccounts(), 'signJwt',
-                        name=self.name, body={'payload': json.dumps(message)})
-    signed_jwt = response.get('signedJwt')
-    return signed_jwt
+def _getIAMSigner(service_account_email):
+  ''' Build a google.auth.iam.Signer backed by cached Application Default Credentials. '''
+  with _ADC_LOCK:
+    credentials = GM.Globals[GM.ADC_CREDENTIALS]
+    if credentials is None:
+      try:
+        credentials, _, request = get_adc_credentials_and_project([API.IAM_SCOPE])
+      except (google.auth.exceptions.DefaultCredentialsError, google.auth.exceptions.RefreshError) as e:
+        systemErrorExit(API_ACCESS_DENIED_RC, str(e))
+      GM.Globals[GM.ADC_CREDENTIALS] = credentials
+    else:
+      request = get_adc_request()
+    if not credentials.valid:
+      try:
+        credentials.refresh(request)
+      except (google.auth.exceptions.RefreshError, google.auth.exceptions.TransportError) as e:
+        systemErrorExit(API_ACCESS_DENIED_RC, str(e))
+  return google.auth.iam.Signer(transportCreateRequest(), credentials, service_account_email)
 
 def handleOAuthTokenError(e, softErrors, displayError=False, i=0, count=0):
   errMsg = str(e).replace('.', '')
@@ -5146,28 +5088,15 @@ def handleOAuthTokenError(e, softErrors, displayError=False, i=0, count=0):
   APIAccessDeniedExit()
 
 def getOauth2TxtCredentials(exitOnError=True, api=None, noDASA=False, refreshOnly=False, noScopes=False):
-  if not noDASA and GC.Values[GC.ENABLE_DASA]:
-    jsonData = readFile(GC.Values[GC.OAUTH2SERVICE_JSON], continueOnError=True, displayError=False)
-    if jsonData:
-      try:
-        writeCreds = True
-        jsonDict = json.loads(jsonData)
-        api, _, _ = API.getVersion(api)
-        audience = f'https://{api}.googleapis.com/'
-        key_type = jsonDict.get('key_type', 'default')
-        if key_type == 'default':
-          credentials = JWTCredentials.from_service_account_info(jsonDict, audience=audience)
-        if key_type == 'yubikey':
-          yksigner = yubikey.YubiKey(jsonDict)
-          credentials = JWTCredentials._from_signer_and_info(yksigner, jsonDict, audience=audience)
-        if key_type == 'signjwt':
-          sjsigner = signjwtSignJwt(jsonDict)
-          credentials = signjwtJWTCredentials._from_signer_and_info(sjsigner, jsonDict, audience=audience)
-        _disableRegionalAccessBoundary(credentials)
-        return (writeCreds, credentials)
-      except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
-        invalidOauth2serviceJsonExit(str(e))
-    invalidOauth2serviceJsonExit(Msg.NO_DATA)
+  if not noDASA and GC.Values[GC.ENABLE_DASA] and api is not None:
+    _getSvcAcctData()
+    api_name, _, _ = API.getVersion(api)
+    audience = f'https://{api_name}.googleapis.com/'
+    try:
+      credentials = _buildSvcAcctJWTCredentials(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA], audience)
+      return (False, credentials)
+    except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
+      invalidOauth2serviceJsonExit(str(e))
   jsonData = readFile(GC.Values[GC.OAUTH2_TXT], continueOnError=True, displayError=False)
   if jsonData:
     try:
@@ -5513,6 +5442,29 @@ def _disableRegionalAccessBoundary(credentials):
   if hasattr(credentials, '_is_regional_access_boundary_lookup_required'):
     credentials._is_regional_access_boundary_lookup_required = lambda: False
 
+def _getSvcAcctSigner(info):
+  key_type = info.get('key_type', 'default')
+  if key_type == 'default':
+    return google.auth.crypt.RSASigner.from_service_account_info(info)
+  if key_type == 'yubikey':
+    return yubikey.YubiKey(info)
+  if key_type == 'signjwt':
+    return _getIAMSigner(info['client_email'])
+  raise ValueError(f'Unsupported key_type: {key_type}')
+
+def _buildSvcAcctJWTCredentials(info, audience, subject=None):
+  signer = _getSvcAcctSigner(info)
+  client_email = info['client_email']
+  credentials = JWTCredentials(
+    signer,
+    issuer=client_email,
+    subject=subject or client_email,
+    audience=audience,
+  )
+  credentials.project_id = info.get('project_id')
+  _disableRegionalAccessBoundary(credentials)
+  return credentials
+
 def getSvcAcctCredentials(scopesOrAPI, userEmail, softErrors=False, forceOauth=False):
   _getSvcAcctData()
   if isinstance(scopesOrAPI, str):
@@ -5535,51 +5487,29 @@ def getSvcAcctCredentials(scopesOrAPI, userEmail, softErrors=False, forceOauth=F
   else:
     GM.Globals[GM.CURRENT_SVCACCT_API] = ''
     GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES] = scopesOrAPI
-  key_type = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA].get('key_type', 'default')
-  if not GM.Globals[GM.CURRENT_SVCACCT_API] or scopesOrAPI not in API.JWT_APIS or forceOauth:
-    try:
-      if key_type == 'default':
-        credentials = google.oauth2.service_account.Credentials.from_service_account_info(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-      elif key_type == 'yubikey':
-        yksigner = yubikey.YubiKey(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = google.oauth2.service_account.Credentials._from_signer_and_info(yksigner,
-                                                                                      GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-      elif key_type == 'signjwt':
-        sjsigner = signjwtSignJwt(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = signjwtCredentials._from_signer_and_info(sjsigner.sign,
-                                                               GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-    except (ValueError, IndexError, KeyError) as e:
-      if softErrors:
-        return None
-      invalidOauth2serviceJsonExit(str(e))
-    credentials = credentials.with_scopes(GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES])
-  else:
-    audience = f'https://{scopesOrAPI}.googleapis.com/'
-    try:
-      if key_type == 'default':
-        credentials = JWTCredentials.from_service_account_info(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                               audience=audience)
-      elif key_type == 'yubikey':
-        yksigner = yubikey.YubiKey(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = JWTCredentials._from_signer_and_info(yksigner,
-                                                           GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                           audience=audience)
-      elif key_type == 'signjwt':
-        sjsigner = signjwtSignJwt(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = signjwtJWTCredentials._from_signer_and_info(sjsigner,
-                                                                  GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                                  audience=audience)
-      credentials.project_id = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['project_id']
-    except (ValueError, IndexError, KeyError) as e:
-      if softErrors:
-        return None
-      invalidOauth2serviceJsonExit(str(e))
+  info = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]
+  try:
+    if not GM.Globals[GM.CURRENT_SVCACCT_API] or scopesOrAPI not in API.JWT_APIS or forceOauth:
+      signer = _getSvcAcctSigner(info)
+      credentials = google.oauth2.service_account.Credentials(
+        signer,
+        service_account_email=info['client_email'],
+        token_uri=info['token_uri'],
+        scopes=GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES],
+        subject=userEmail or None,
+        project_id=info.get('project_id'),
+      )
+      _disableRegionalAccessBoundary(credentials)
+    else:
+      audience = f'https://{scopesOrAPI}.googleapis.com/'
+      credentials = _buildSvcAcctJWTCredentials(info, audience, subject=userEmail)
+  except (ValueError, IndexError, KeyError) as e:
+    if softErrors:
+      return None
+    invalidOauth2serviceJsonExit(str(e))
   GM.Globals[GM.CURRENT_SVCACCT_USER] = userEmail
-  if userEmail:
-    credentials = credentials.with_subject(userEmail)
-  _disableRegionalAccessBoundary(credentials)
-  GM.Globals[GM.ADMIN] = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_email']
-  GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_id']
+  GM.Globals[GM.ADMIN] = info['client_email']
+  GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = info['client_id']
   return credentials
 
 def getGDataOAuthToken(gdataObj, credentials=None):
@@ -13865,12 +13795,17 @@ def doCreateGCPServiceAccount():
     sa_access_token = credentials.token
   else:
     GM.Globals[GM.ADC_CREDENTIALS] = credentials
-    sjsigner = signjwtSignJwt({'client_email': client_email})
-    sa_creds = signjwtCredentials(sjsigner, service_account_email=client_email,
-                                  token_uri=API.GOOGLE_OAUTH2_TOKEN_ENDPOINT, scopes=[API.IAM_SCOPE])
+    sa_creds = google.oauth2.service_account.Credentials(
+      _getIAMSigner(client_email),
+      service_account_email=client_email,
+      token_uri=API.GOOGLE_OAUTH2_TOKEN_ENDPOINT,
+      scopes=[API.IAM_SCOPE],
+      project_id=project_id,
+    )
+    _disableRegionalAccessBoundary(sa_creds)
     try:
       sa_creds.refresh(transportCreateRequest())
-    except google.auth.exceptions.RefreshError as e:
+    except (google.auth.exceptions.RefreshError, google.auth.exceptions.TransportError) as e:
       systemErrorExit(API_ACCESS_DENIED_RC, str(e))
     sa_access_token = sa_creds.token
   oa2 = buildGAPIObjectNoAuthentication(API.OAUTH2)
