@@ -9,9 +9,9 @@
 > environment with non-critical credentials.
 
 ----
-The latest alpha DPoP build (Alpha 9) is at:
+The latest alpha DPoP build (Alpha 10) is at:
 
-[https://github.com/GAM-team/GAM/releases/tag/20261129.194927](https://github.com/GAM-team/GAM/releases/tag/20261129.194927)
+[https://github.com/GAM-team/GAM/releases/tag/20261202.144136](https://github.com/GAM-team/GAM/releases/tag/20261202.144136)
 ----
 
 ## What is DPoP?
