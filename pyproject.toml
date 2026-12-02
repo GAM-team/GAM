@@ -72,6 +72,6 @@ exclude-newer-package = { modern-httplib2 = false }
 
 [build-system]
 requires = [
-    "hatchling<1.30.0",
+    "hatchling",
 ]
 build-backend = "hatchling.build"
