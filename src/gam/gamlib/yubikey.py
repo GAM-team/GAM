@@ -36,6 +36,7 @@ from gam.gamlib import glmsgs as Msg
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
+import google.auth.crypt
 from smartcard.Exceptions import CardConnectionException
 from ykman.device import list_all_devices
 from ykman.piv import generate_self_signed_certificate, generate_chuid
@@ -60,14 +61,14 @@ YUBIKEY_NOT_FOUND_RC = 87
 
 PIN_PUK_CHARS = string.ascii_letters+string.digits+string.punctuation
 
-class YubiKey():
+class YubiKey(google.auth.crypt.Signer):
 
   def __init__(self, service_account_info=None):
     self.key_type = None
     self.slot = None
     self.serial_number = None
     self.pin = None
-    self.key_id = None
+    self._key_id = None
     if service_account_info:
       key_type = service_account_info.get('yubikey_key_type', 'RSA2048')
       try:
@@ -81,7 +82,11 @@ class YubiKey():
         systemErrorExit(YUBIKEY_INVALID_SLOT_RC, f'{slot} is not a valid value for yubikey_slot')
       self.serial_number = service_account_info.get('yubikey_serial_number')
       self.pin = service_account_info.get('yubikey_pin')
-      self.key_id = service_account_info.get('private_key_id')
+      self._key_id = service_account_info.get('private_key_id')
+
+  @property
+  def key_id(self):
+    return self._key_id
 
   def _connect(self):
     try:

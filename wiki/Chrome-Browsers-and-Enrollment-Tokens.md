@@ -1,4 +1,4 @@
-# Chrome Browsers and Enrollment Tokens
+'# Chrome Browsers and Enrollment Tokens
 - [Notes](#notes)
 - [API documentation](#api-documentation)
 - [Definitions](#definitions)
@@ -54,8 +54,8 @@ has been replaced by these scopes:
 <TokenPermanmentIDList> ::= "<TokenPermanmentID>(,<TokenPermanmentID>)*"
 
 <BrowserEntity> ::=
-        <BrowserPermanmentIDList> | 
-        (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
+        ([ids|browsers] <BrowserPermanentIDList>) |
+        (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
         (browserou <OrgUnitItem>) | (browserous <OrgUnitList>) |
         <FileSelector> | <CSVFileSelector>
         See: https://github.com/GAM-team/GAM/wiki/Collections-of-Items
@@ -124,7 +124,6 @@ has been replaced by these scopes:
         createtime |
         creatorid |
         customerid |
-        expiretime |
         name |
         orgunitid | orgunitpath | org | orgunit | ou |
         revokerid |

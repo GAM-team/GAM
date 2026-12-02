@@ -1063,8 +1063,8 @@ Specify a collection of items by directly specifying them; the item type is dete
 <AllowlistedDomainsIDEntity> ::=
         <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSet>
 <BrowserEntity> ::=
-        <BrowserPermanentIDList> |
-        (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
+        ([ids|browsers] <BrowserPermanentIDList>) |
+        (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
         (browserou <OrgUnitItem>) | (browserous <OrgUnitList>) |
         <FileSelector> | <CSVFileSelector>
 <CalendarACLScopeEntity> ::=
@@ -2154,8 +2154,8 @@ gam info chatevent name <ChatEvent>
 <QueryBrowserList> ::= "<QueryBrowser>(,<QueryBrowser>)*"
 
 <BrowserEntity> ::=
-        <BrowserPermanentIDList> |
-        (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
+        ([ids|browsers] <BrowserPermanentIDList>) |
+        (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
         (browserou <OrgUnitItem>) | (browserous <OrgUnitList>) |
         <FileSelector> | <CSVFileSelector>
 
@@ -2258,7 +2258,6 @@ gam revoke browsertoken <TokenPermanentID>
         createtime|
         creatorid|
         customerid|
-        expiretime|
         org|
         orgunit|
         orgunitpath|
@@ -7391,7 +7390,8 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
         reply.modifieddate|modifiedtime
 
 <CommentsFieldName> ::=
-        action|
+        anchor|
+        assigneeemailaddress|
         author|
         content|
         <CommentsAuthorSubfieldName>|
@@ -8863,7 +8863,7 @@ gam <UserTypeEntity> show profile
 gam <UserTypeEntity> show tagmanageraccounts
         [includegoogletags [<Boolean>]]
         [formatjson]
-gam <UserTypeEntity> print tagmanagerccounts [todrive <ToDriveAttribute>*]
+gam <UserTypeEntity> print tagmanageraccounts [todrive <ToDriveAttribute>*]
         [includegoogletags [<Boolean>]]
         [formatjson [quotechar <Character>]]
 

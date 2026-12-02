@@ -120,13 +120,13 @@ GAM can add, update, delete and show calendar ACLs; GAM7 can also get ACLs for a
 
 See: [Calendars - Access](Calendars-Access), [Calendars - Events](Calendars-Events)
 
-See: [Users - Calendars - List](Users-Calendars-List)
+See: [Users - Calendars - List](https://github.com/GAM-Team/GAM/wiki/Users-Calendars#manage-calendar-lists)
 
 See: [Users - Calendars](Users-Calendars)
 
 See: [Users - Calendars - Events](Users-Calendars-Events)
 
-See: [Users - Calendars - Transfer](Users-Calendars-Transfer)
+See: [Users - Calendars - Transfer](https://github.com/GAM-Team/GAM/wiki/Calendars-Access#transfer-calendar-ownership)
 
 ## Contacts
 
@@ -145,13 +145,13 @@ add/delete multiple students/teachers.
 
 When creating/updating courses, GAM7 can copy settings from another course.
 
-See: [Courses](Courses)
+See: [Courses](Classroom-Courses)
 
 ## Data Studio
 
 GAM7 supports commands to display Data Studio assets and display/manage Data Studio permissions
 
-See: [Users - Data Studio](Users-DataStudio)
+See: [Users - Data Studio](Users-Data-Studio)
 
 ## Drive File Copy and Move
 
@@ -227,7 +227,7 @@ See: [Users - Group Membership](Users-Group-Membership)
 
 GAM7 supports commands to manage and display Google Keep notes.
 
-See: [Users - Keep](Users-Keep)
+See: [Users - Keep](Users-Keep-Notes)
 
 ## Organizational Units
 
@@ -239,7 +239,7 @@ See: [Organizational Units](Organizational-Units)
 
 GAM7 supports managing resource calendar ACLs.
 
-See: [Resource Calendars](Resource-Calendars)
+See: [Manage Resource Calendars ACLS](https://github.com/GAM-Team/GAM/wiki/Resources#manage-resource-calendar-acls)
 
 ## Shared Drives
 

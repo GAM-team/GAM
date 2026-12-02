@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.53.01'
+__version__ = '7.53.03'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -120,6 +120,8 @@ from pathvalidate import sanitize_filename, sanitize_filepath
 import google.oauth2.credentials
 import google.oauth2.id_token
 import google.auth
+import google.auth.crypt
+import google.auth.iam
 import google.auth.transport.requests
 from google.auth.compute_engine import _metadata as gce_metadata
 from google.auth.jwt import Credentials as JWTCredentials
@@ -2350,7 +2352,10 @@ def getCalendarReminder(allowClearNone=False):
 
 def getCharacter():
   if Cmd.ArgumentsRemaining():
-    argstr = codecs.escape_decode(bytes(Cmd.Current(), UTF8))[0].decode(UTF8)
+    try:
+      argstr = codecs.escape_decode(bytes(Cmd.Current(), UTF8))[0].decode(UTF8)
+    except (ValueError, UnicodeDecodeError) as e:
+      usageErrorExit(f'{str(e)}: {Cmd.Current()}')
     if argstr:
       if len(argstr) == 1:
         Cmd.Advance()
@@ -2364,7 +2369,12 @@ def getDelimiter():
     return None
   return getCharacter()
 
-def getJSON(deleteFields):
+def getJSON(deleteFields, allowList=False):
+  def _validJSONType(data):
+    if isinstance(data, dict):
+      return True
+    return allowList and isinstance(data, list) and all(isinstance(item, dict) for item in data)
+
   if not checkArgumentPresent('file'):
     encoding = getCharSet()
     if not Cmd.ArgumentsRemaining():
@@ -2380,16 +2390,24 @@ def getJSON(deleteFields):
     except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
       usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+    if not _validJSONType(jsonData):
+      Cmd.Backup()
+      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
   else:
+    fileLocation = Cmd.Location()
     filename = getString(Cmd.OB_FILE_NAME)
     encoding = getCharSet()
     try:
       jsonData = json.loads(readFile(setFilePath(filename, GC.INPUT_DIR), encoding=encoding))
     except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
-      Cmd.Backup()
+      Cmd.SetLocation(fileLocation)
       usageErrorExit(Msg.JSON_ERROR.format(str(e), filename))
-  for field in deleteFields:
-    jsonData.pop(field, None)
+    if not _validJSONType(jsonData):
+      Cmd.SetLocation(fileLocation)
+      usageErrorExit(Msg.JSON_ERROR.format(Msg.FAILED_TO_PARSE_AS_JSON, filename))
+  if isinstance(jsonData, dict):
+    for field in deleteFields:
+      jsonData.pop(field, None)
   return jsonData
 
 def getMatchSkipFields(fieldNames):
@@ -3600,7 +3618,12 @@ def SetGlobalVariables():
     return False
 
   def _getCfgCharacter(sectionName, itemName):
-    value = codecs.escape_decode(bytes(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, itemName)), UTF8))[0].decode(UTF8)
+    rawValue = _stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, itemName))
+    try:
+      value = codecs.escape_decode(bytes(rawValue, UTF8))[0].decode(UTF8)
+    except (ValueError, UnicodeDecodeError) as e:
+      _printValueError(sectionName, itemName, f'"{rawValue}"', str(e))
+      return ''
     if not value and (itemName == 'csv_output_field_delimiter'):
       return ' '
     if not value and (itemName in {'csv_input_escape_char', 'csv_output_escape_char'}):
@@ -3701,13 +3724,19 @@ def SetGlobalVariables():
           continue
         try:
           filterTokens = shlexSplitList(filterVal, ':')
-          column = filterTokens[0]
-          filterStr = ':'.join(filterTokens[1:])
         except ValueError:
           _printValueError(sectionName, itemName, f'"{filterVal}"', f'{Msg.EXPECTED}: column:filter')
           continue
+        if not filterTokens:
+          _printValueError(sectionName, itemName, f'"{filterVal}"', f'{Msg.EXPECTED}: column:filter')
+          continue
+        column = filterTokens[0]
+        filterStr = ':'.join(filterTokens[1:])
         filterDict[column] = filterStr
     for column, filterStr in filterDict.items():
+      if not isinstance(filterStr, str):
+        _printValueError(sectionName, itemName, f'"{column}"', f'{Msg.EXPECTED}: column:filter')
+        continue
       for c in REGEX_CHARS:
         if c in column:
           columnPat = column
@@ -3853,8 +3882,12 @@ def SetGlobalVariables():
         productId, sku = SKU.getProductAndSKU(sku)
         if not productId:
           _printValueError(sectionName, itemName, sku, f'{Msg.EXPECTED}: {",".join(SKU.getSortedSKUList())}')
-      else:
+          continue
+      elif sku.count('/') == 1:
         (productId, sku) = sku.split('/')
+      else:
+        _printValueError(sectionName, itemName, sku, f'{Msg.EXPECTED}: <ProductID>/<SKUID>')
+        continue
       if (productId, sku) not in GM.Globals[GM.LICENSE_SKUS]:
         GM.Globals[GM.LICENSE_SKUS].append((productId, sku))
 
@@ -3908,7 +3941,7 @@ def SetGlobalVariables():
       return arrow.now(value).tzinfo
     try:
       return arrow.now(value).tzinfo
-    except (arrow.parser.ParserError, OverflowError):
+    except (arrow.parser.ParserError, OverflowError, ValueError):
       _printValueError(sectionName, itemName, value, f'{Msg.EXPECTED}: {TIMEZONE_FORMAT_REQUIRED}')
       GM.Globals[GM.CONVERT_TO_LOCAL_TIME] = False
       return arrow.now('utc').tzinfo
@@ -5017,45 +5050,6 @@ def doVersion(checkForArgs=True):
         pass
     printKeyValueList([f'{testLocation} connects using {proto} and {tls_ver} {cipher_name}'])
 
-_DEFAULT_TOKEN_LIFETIME_SECS = 3600  # 1 hour in seconds
-
-class signjwtJWTCredentials(google.auth.jwt.Credentials):
-  ''' Class used for DASA '''
-  def _make_jwt(self):
-    now = arrow.utcnow()
-    expiry = now.shift(seconds=self._token_lifetime)
-    payload = {
-      "iat": now.int_timestamp,
-      "exp": expiry.int_timestamp,
-      "iss": self._issuer,
-      "sub": self._subject,
-    }
-    if self._audience:
-      payload["aud"] = self._audience
-    payload.update(self._additional_claims)
-    jwt = self._signer.sign(payload)
-    return jwt, expiry.naive
-
-class signjwtCredentials(google.oauth2.service_account.Credentials):
-  ''' Class used for DwD '''
-
-  def _make_authorization_grant_assertion(self):
-    now = arrow.utcnow()
-    expiry = now.shift(seconds=_DEFAULT_TOKEN_LIFETIME_SECS)
-    payload = {
-      "iat": now.int_timestamp,
-      "exp": expiry.int_timestamp,
-      "iss": self._service_account_email,
-      "aud": API.GOOGLE_OAUTH2_TOKEN_ENDPOINT,
-      "scope": google.auth._helpers.scopes_to_string(self._scopes or ()),
-    }
-    payload.update(self._additional_claims)
-    # The subject can be a user email for domain-wide delegation.
-    if self._subject:
-      payload.setdefault("sub", self._subject)
-    token = self._signer(payload)
-    return token
-
 _ADC_LOCK = threading.RLock()
 
 def _has_local_adc_file():
@@ -5105,45 +5099,24 @@ def get_adc_credentials_and_project(scopes):
       project_id = getattr(credentials, 'quota_project_id', None)
   return credentials, project_id, request
 
-class signjwtSignJwt(google.auth.crypt.Signer):
-  ''' Signer class for SignJWT '''
-  def __init__(self, service_account_info):
-    self.service_account_email = service_account_info['client_email']
-    self.name = f'projects/-/serviceAccounts/{self.service_account_email}'
-    self._key_id = None
-
-  @property  # type: ignore
-  def key_id(self):
-    return self._key_id
-
-  def sign(self, message):
-    ''' Call IAM Credentials SignJWT API to get our signed JWT '''
-    with _ADC_LOCK:
-      credentials = GM.Globals[GM.ADC_CREDENTIALS]
-      if credentials is None:
-        try:
-          credentials, _, request = get_adc_credentials_and_project([API.IAM_SCOPE])
-        except (google.auth.exceptions.DefaultCredentialsError, google.auth.exceptions.RefreshError) as e:
-          systemErrorExit(API_ACCESS_DENIED_RC, str(e))
-        GM.Globals[GM.ADC_CREDENTIALS] = credentials
-      else:
-        request = get_adc_request()
-      # refresh here so we can use the proper request from above
-      if not credentials.valid:
-        try:
-          credentials.refresh(request)
-        except google.auth.exceptions.RefreshError as e:
-          systemErrorExit(API_ACCESS_DENIED_RC, str(e))
-    # Fetch iamcredentials discovery unauthenticated first; ADC with a quota_project_id
-    # sends x-goog-user-project which $discovery/rest rejects with 403 USER_PROJECT_DENIED.
-    # See https://github.com/GAM-team/GAM/issues/2018
-    httpObj = getHttpObj(cache=GM.Globals[GM.CACHE_DIR])
-    iamc = getService(API.IAM_CREDENTIALS, httpObj)
-    iamc._http = transportAuthorizedHttp(credentials, http=httpObj)
-    response = callGAPI(iamc.projects().serviceAccounts(), 'signJwt',
-                        name=self.name, body={'payload': json.dumps(message)})
-    signed_jwt = response.get('signedJwt')
-    return signed_jwt
+def _getIAMSigner(service_account_email):
+  ''' Build a google.auth.iam.Signer backed by cached Application Default Credentials. '''
+  with _ADC_LOCK:
+    credentials = GM.Globals[GM.ADC_CREDENTIALS]
+    if credentials is None:
+      try:
+        credentials, _, request = get_adc_credentials_and_project([API.IAM_SCOPE])
+      except (google.auth.exceptions.DefaultCredentialsError, google.auth.exceptions.RefreshError) as e:
+        systemErrorExit(API_ACCESS_DENIED_RC, str(e))
+      GM.Globals[GM.ADC_CREDENTIALS] = credentials
+    else:
+      request = get_adc_request()
+    if not credentials.valid:
+      try:
+        credentials.refresh(request)
+      except (google.auth.exceptions.RefreshError, google.auth.exceptions.TransportError) as e:
+        systemErrorExit(API_ACCESS_DENIED_RC, str(e))
+  return google.auth.iam.Signer(transportCreateRequest(), credentials, service_account_email)
 
 def handleOAuthTokenError(e, softErrors, displayError=False, i=0, count=0):
   errMsg = str(e).replace('.', '')
@@ -5826,28 +5799,15 @@ def _getDPoPSignerBackingInfo(backend, signer):
   return ('unknown', 'Enterprise Certificate Proxy' if backend == 'ecp' else backend)
 
 def getOauth2TxtCredentials(exitOnError=True, api=None, noDASA=False, refreshOnly=False, noScopes=False):
-  if not noDASA and GC.Values[GC.ENABLE_DASA]:
-    jsonData = readFile(GC.Values[GC.OAUTH2SERVICE_JSON], continueOnError=True, displayError=False)
-    if jsonData:
-      try:
-        writeCreds = True
-        jsonDict = json.loads(jsonData)
-        api, _, _ = API.getVersion(api)
-        audience = f'https://{api}.googleapis.com/'
-        key_type = jsonDict.get('key_type', 'default')
-        if key_type == 'default':
-          credentials = JWTCredentials.from_service_account_info(jsonDict, audience=audience)
-        if key_type == 'yubikey':
-          yksigner = yubikey.YubiKey(jsonDict)
-          credentials = JWTCredentials._from_signer_and_info(yksigner, jsonDict, audience=audience)
-        if key_type == 'signjwt':
-          sjsigner = signjwtSignJwt(jsonDict)
-          credentials = signjwtJWTCredentials._from_signer_and_info(sjsigner, jsonDict, audience=audience)
-        _disableRegionalAccessBoundary(credentials)
-        return (writeCreds, credentials)
-      except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
-        invalidOauth2serviceJsonExit(str(e))
-    invalidOauth2serviceJsonExit(Msg.NO_DATA)
+  if not noDASA and GC.Values[GC.ENABLE_DASA] and api is not None:
+    _getSvcAcctData()
+    api_name, _, _ = API.getVersion(api)
+    audience = f'https://{api_name}.googleapis.com/'
+    try:
+      credentials = _buildSvcAcctJWTCredentials(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA], audience)
+      return (False, credentials)
+    except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
+      invalidOauth2serviceJsonExit(str(e))
   jsonData = readFile(GC.Values[GC.OAUTH2_TXT], continueOnError=True, displayError=False)
   if jsonData:
     try:
@@ -5985,11 +5945,14 @@ def shortenURL(long_url):
   except:
     return long_url
 
-def runSqliteQuery(db_file, query):
+def runSqliteQuery(db_file, query, params=()):
   conn = sqlite3.connect(db_file)
-  curr = conn.cursor()
-  curr.execute(query)
-  return curr.fetchone()[0]
+  try:
+    curr = conn.cursor()
+    curr.execute(query, params)
+    return curr.fetchone()[0]
+  finally:
+    conn.close()
 
 def refreshCredentialsWithReauth(credentials):
   def gcloudError():
@@ -6029,8 +5992,9 @@ def refreshCredentialsWithReauth(credentials):
   token_file = f'{token_path}/access_tokens.db'
   try:
     credentials._rapt_token = runSqliteQuery(token_file,
-            f'SELECT rapt_token FROM access_tokens WHERE account_id = "{admin_email}"')
-  except TypeError:
+            'SELECT rapt_token FROM access_tokens WHERE account_id = ?',
+            (admin_email,))
+  except (TypeError, sqlite3.Error):
     gcloudError()
   if not credentials._rapt_token:
     systemErrorExit(SYSTEM_ERROR_RC,
@@ -6218,6 +6182,29 @@ def _disableRegionalAccessBoundary(credentials):
   if hasattr(credentials, '_is_regional_access_boundary_lookup_required'):
     credentials._is_regional_access_boundary_lookup_required = lambda: False
 
+def _getSvcAcctSigner(info):
+  key_type = info.get('key_type', 'default')
+  if key_type == 'default':
+    return google.auth.crypt.RSASigner.from_service_account_info(info)
+  if key_type == 'yubikey':
+    return yubikey.YubiKey(info)
+  if key_type == 'signjwt':
+    return _getIAMSigner(info['client_email'])
+  raise ValueError(f'Unsupported key_type: {key_type}')
+
+def _buildSvcAcctJWTCredentials(info, audience, subject=None):
+  signer = _getSvcAcctSigner(info)
+  client_email = info['client_email']
+  credentials = JWTCredentials(
+    signer,
+    issuer=client_email,
+    subject=subject or client_email,
+    audience=audience,
+  )
+  credentials.project_id = info.get('project_id')
+  _disableRegionalAccessBoundary(credentials)
+  return credentials
+
 def getSvcAcctCredentials(scopesOrAPI, userEmail, softErrors=False, forceOauth=False):
   _getSvcAcctData()
   if isinstance(scopesOrAPI, str):
@@ -6240,51 +6227,29 @@ def getSvcAcctCredentials(scopesOrAPI, userEmail, softErrors=False, forceOauth=F
   else:
     GM.Globals[GM.CURRENT_SVCACCT_API] = ''
     GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES] = scopesOrAPI
-  key_type = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA].get('key_type', 'default')
-  if not GM.Globals[GM.CURRENT_SVCACCT_API] or scopesOrAPI not in API.JWT_APIS or forceOauth:
-    try:
-      if key_type == 'default':
-        credentials = google.oauth2.service_account.Credentials.from_service_account_info(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-      elif key_type == 'yubikey':
-        yksigner = yubikey.YubiKey(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = google.oauth2.service_account.Credentials._from_signer_and_info(yksigner,
-                                                                                      GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-      elif key_type == 'signjwt':
-        sjsigner = signjwtSignJwt(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = signjwtCredentials._from_signer_and_info(sjsigner.sign,
-                                                               GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-    except (ValueError, IndexError, KeyError) as e:
-      if softErrors:
-        return None
-      invalidOauth2serviceJsonExit(str(e))
-    credentials = credentials.with_scopes(GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES])
-  else:
-    audience = f'https://{scopesOrAPI}.googleapis.com/'
-    try:
-      if key_type == 'default':
-        credentials = JWTCredentials.from_service_account_info(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                               audience=audience)
-      elif key_type == 'yubikey':
-        yksigner = yubikey.YubiKey(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = JWTCredentials._from_signer_and_info(yksigner,
-                                                           GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                           audience=audience)
-      elif key_type == 'signjwt':
-        sjsigner = signjwtSignJwt(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
-        credentials = signjwtJWTCredentials._from_signer_and_info(sjsigner,
-                                                                  GM.Globals[GM.OAUTH2SERVICE_JSON_DATA],
-                                                                  audience=audience)
-      credentials.project_id = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['project_id']
-    except (ValueError, IndexError, KeyError) as e:
-      if softErrors:
-        return None
-      invalidOauth2serviceJsonExit(str(e))
+  info = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]
+  try:
+    if not GM.Globals[GM.CURRENT_SVCACCT_API] or scopesOrAPI not in API.JWT_APIS or forceOauth:
+      signer = _getSvcAcctSigner(info)
+      credentials = google.oauth2.service_account.Credentials(
+        signer,
+        service_account_email=info['client_email'],
+        token_uri=info['token_uri'],
+        scopes=GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES],
+        subject=userEmail or None,
+        project_id=info.get('project_id'),
+      )
+      _disableRegionalAccessBoundary(credentials)
+    else:
+      audience = f'https://{scopesOrAPI}.googleapis.com/'
+      credentials = _buildSvcAcctJWTCredentials(info, audience, subject=userEmail)
+  except (ValueError, IndexError, KeyError) as e:
+    if softErrors:
+      return None
+    invalidOauth2serviceJsonExit(str(e))
   GM.Globals[GM.CURRENT_SVCACCT_USER] = userEmail
-  if userEmail:
-    credentials = credentials.with_subject(userEmail)
-  _disableRegionalAccessBoundary(credentials)
-  GM.Globals[GM.ADMIN] = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_email']
-  GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_id']
+  GM.Globals[GM.ADMIN] = info['client_email']
+  GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = info['client_id']
   return credentials
 
 def getGDataOAuthToken(gdataObj, credentials=None):
@@ -8109,14 +8074,14 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
                               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                               parent=parent, filter=f'org_unit_path:{ou}',
                               fields='nextPageToken,chromeBrowsers(browserPermanentId)')
+        for browsers in feed:
+          entityList.extend([browser['browserPermanentId'] for browser in browsers])
       except GAPI.invalidArgument as e:
         entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, ou], str(e))
         _incrEntityDoesNotExist(Ent.ORGANIZATIONAL_UNIT)
         continue
       except GAPI.permissionDenied as e:
         entityActionFailedExit([Ent.ORGANIZATIONAL_UNIT, ou], str(e))
-    for browsers in feed:
-      entityList.extend([browser['browserPermanentId'] for browser in browsers])
     Ent.SetGettingQualifier(Ent.CHROME_BROWSER, allQualifier)
     Ent.SetGettingForWhom(','.join(ous))
     printGotEntityItemsForWhom(len(entityList))
@@ -8134,18 +8099,18 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
                               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                               parent=parent, filter=query,
                               fields='nextPageToken,chromeBrowsers(browserPermanentId)')
-      except GAPI.invalidArgument as e:
+        for browsers in feed:
+          for browser in browsers:
+            deviceId = browser['browserPermanentId']
+            if deviceId not in entitySet:
+              entitySet.add(deviceId)
+              entityList.append(deviceId)
+      except (GAPI.invalidArgument, GAPI.resourceNotFound) as e:
         entityActionFailedWarning([Ent.CHROME_BROWSER, query], str(e))
         _incrEntityDoesNotExist(Ent.CHROME_BROWSER)
         continue
       except (GAPI.permissionDenied) as e:
-        entityActionFailedExit([Ent.CHROME_BROWSER, filter], str(e))
-      for browsers in feed:
-        for browser in browsers:
-          deviceId = device['browserPermanentId']
-          if deviceId not in entitySet:
-            entitySet.add(deviceId)
-            entityList.append(deviceId)
+        entityActionFailedExit([Ent.CHROME_BROWSER, query], str(e))
   else:
     systemErrorExit(UNKNOWN_ERROR_RC, 'getItemsToModify coding error')
   for errorType in [ENTITY_ERROR_DNE, ENTITY_ERROR_INVALID]:
@@ -10912,7 +10877,7 @@ def inspect_untrusted_cert(url):
 def doCheckConnection():
 
   def check_host(host):
-    nonlocal try_count, okay, not_okay, success_count
+    nonlocal try_count, success_count
     try_count += 1
     dns_err = None
     ip = 'unknown'
@@ -14093,7 +14058,8 @@ def checkServiceAccount(users):
                 f'&clientIdToAdd={service_account}&overwriteClientId=true')
     if GC.Values[GC.DOMAIN]:
       long_url += f'&dn={GC.Values[GC.DOMAIN]}'
-    long_url += f'&authuser={_getAdminEmail()}'
+    if GC.Values[GC.ADMIN_EMAIL] or not GC.Values[GC.USER_SERVICE_ACCOUNT_ACCESS_ONLY]:
+      long_url += f'&authuser={_getAdminEmail()}'
     short_url = shortenURL(long_url)
     printLine(message.format('', short_url))
 
@@ -14108,7 +14074,7 @@ def checkServiceAccount(users):
     if myarg in {'scope', 'scopes'}:
       checkDeprecatedScopes = False
       for scope in getString(Cmd.OB_API_SCOPE_URL_LIST).lower().replace(',', ' ').split():
-        api = API.getSvcAcctScopeAPI(scope)
+        api = API.getSvcAcctScopeAPI(scope, GC.Values[GC.USER_SERVICE_ACCOUNT_ACCESS_ONLY], Act.Get() == Act.UPDATE)
         if api is not None:
           saScopes.setdefault(api, [])
           saScopes[api].append(scope)
@@ -14167,7 +14133,7 @@ def checkServiceAccount(users):
   Ind.Increment()
   printPassFail(Msg.YOUR_SYSTEM_TIME_DIFFERS_FROM_GOOGLE.format(GOOGLE_TIMECHECK_LOCATION, offsetFormatted), timeStatus)
   Ind.Decrement()
-  oa2 = buildGAPIObject(API.OAUTH2)
+  oa2 = buildGAPIObjectNoAuthentication(API.OAUTH2)
   printMessage(Msg.SERVICE_ACCOUNT_PRIVATE_KEY_AUTHENTICATION)
   # We are explicitly not doing DwD here, just confirming service account can auth
   auth_error = ''
@@ -14825,12 +14791,17 @@ def doCreateGCPServiceAccount():
     sa_access_token = credentials.token
   else:
     GM.Globals[GM.ADC_CREDENTIALS] = credentials
-    sjsigner = signjwtSignJwt({'client_email': client_email})
-    sa_creds = signjwtCredentials(sjsigner, service_account_email=client_email,
-                                  token_uri=API.GOOGLE_OAUTH2_TOKEN_ENDPOINT, scopes=[API.IAM_SCOPE])
+    sa_creds = google.oauth2.service_account.Credentials(
+      _getIAMSigner(client_email),
+      service_account_email=client_email,
+      token_uri=API.GOOGLE_OAUTH2_TOKEN_ENDPOINT,
+      scopes=[API.IAM_SCOPE],
+      project_id=project_id,
+    )
+    _disableRegionalAccessBoundary(sa_creds)
     try:
       sa_creds.refresh(transportCreateRequest())
-    except google.auth.exceptions.RefreshError as e:
+    except (google.auth.exceptions.RefreshError, google.auth.exceptions.TransportError) as e:
       systemErrorExit(API_ACCESS_DENIED_RC, str(e))
     sa_access_token = sa_creds.token
   oa2 = buildGAPIObjectNoAuthentication(API.OAUTH2)
@@ -18562,7 +18533,7 @@ def doUpdateCustomer():
                customerKey=customerId, body=body, fields='')
       entityActionPerformed([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID]])
     except GAPI.domainNotVerifiedSecondary:
-      entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID], Ent.DOMAIN, body['customerDomain']], Msg.DOMAIN_NOT_VERIFIED_SECONDARY)
+      entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID], Ent.DOMAIN, body.get('customerDomain', '')], Msg.DOMAIN_NOT_VERIFIED_SECONDARY)
     except (GAPI.invalid, GAPI.invalidInput) as e:
       entityActionFailedWarning([Ent.CUSTOMER_ID, GC.Values[GC.CUSTOMER_ID]], str(e))
     except (GAPI.badRequest, GAPI.resourceNotFound):
@@ -18993,6 +18964,7 @@ def doInfoPrintShowAdminRoles():
                         customer=GC.Values[GC.CUSTOMER_ID], roleId=roleId, fields=fields)]
   except (GAPI.notFound, GAPI.failedPrecondition) as e:
     entityActionFailedWarning([Ent.ADMIN_ROLE, roleId], str(e))
+    return
   except (GAPI.badRequest, GAPI.customerNotFound):
     accessErrorExit(cd)
   except (GAPI.forbidden, GAPI.permissionDenied) as e:
@@ -19260,11 +19232,14 @@ def doPrintShowAdmins():
                                          GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED],
                            retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                            customer=GC.Values[GC.CUSTOMER_ID], fields=fields, **kwargs)
-  except (GAPI.invalid, GAPI.userNotFound):
-    entityUnknownWarning(Ent.ADMINISTRATOR, userKey)
+  except (GAPI.invalid, GAPI.userNotFound) as e:
+    if userKey:
+      entityUnknownWarning(Ent.ADMINISTRATOR, userKey)
+    else:
+      entityActionFailedWarning([Ent.ADMINISTRATOR, None], str(e))
     return
   except GAPI.notFound as e:
-    entityActionFailedExit([Ent.ADMIN_ROLE, kwargs['roleId']], str(e))
+    entityActionFailedExit([Ent.ADMIN_ROLE, kwargs.get('roleId')], str(e))
   except GAPI.serviceNotAvailable as e:
     entityActionFailedExit([Ent.ADMINISTRATOR, userKey], str(e))
   except (GAPI.badRequest, GAPI.customerNotFound):
@@ -19956,7 +19931,7 @@ def _doUpdateOrgs(entityList):
       except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError):
         entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], Msg.DOES_NOT_EXIST, i, count)
       except GAPI.invalidOrgunitName as e:
-        entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.NAME, body['name']], str(e), i, count)
+        entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.NAME, body.get('name', '')], str(e), i, count)
       except GAPI.conditionNotMet as e:
         entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], str(e), i, count)
       except (GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
@@ -20240,7 +20215,7 @@ def getOrgUnitIdToPathMap(cd=None):
   if cd is None:
     cd = buildGAPIObject(API.DIRECTORY)
   orgUnits = _getOrgUnits(cd, '/', ['orgUnitPath', 'orgUnitId'], 'all', True, False)
-  return {ou['orgUnitId']:ou['orgUnitPath'] for ou in orgUnits}
+  return {ou['orgUnitId']:ou['orgUnitPath'] for ou in orgUnits or []}
 
 # gam print orgs|ous [todrive <ToDriveAttribute>*]
 #	[fromparent <OrgUnitItem>] [showparent] [toplevelonly]
@@ -20359,7 +20334,7 @@ def doPrintOrgs():
       tokenRetries = 0
       while True:
         try:
-          feed = callGAPI(cd.chromeosdevices(), 'list', 'chromeosdevices',
+          feed = callGAPI(cd.chromeosdevices(), 'list',
                           throwReasons=[GAPI.INVALID_INPUT, GAPI.INVALID_ORGUNIT, GAPI.ORGUNIT_NOT_FOUND,
                                         GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
                           retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
@@ -21233,7 +21208,7 @@ def doPrintAliases():
         entityActionFailedWarning([Ent.ALIAS, None], invalidQuery(query))
         continue
       except GAPI.domainNotFound as e:
-        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs['domain']], str(e))
+        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], str(e))
         continue
       except (GAPI.unknownError, GAPI.failedPrecondition) as e:
         entityActionFailedExit([Ent.USER, None], str(e))
@@ -21273,7 +21248,7 @@ def doPrintAliases():
         if not invalidMember(query):
           entityActionFailedExit([Ent.GROUP, None], str(e))
       except GAPI.domainNotFound as e:
-        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs['domain']], str(e))
+        entityActionFailedWarning([Ent.ALIAS, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], str(e))
         continue
       except (GAPI.resourceNotFound, GAPI.forbidden, GAPI.badRequest):
         accessErrorExit(cd)
@@ -23033,7 +23008,6 @@ class PeopleManager():
     'maidenname': PEOPLE_NICKNAMES_MAIDENNAME,
     'middlename': PEOPLE_NAMES_MIDDLE_NAME,
     'mileage': PEOPLE_MISC_KEYWORDS_MILEAGE,
-    'misckeywords': PEOPLE_MISC_KEYWORDS,
     'name': PEOPLE_NAMES_UNSTRUCTURED_NAME,
     'names': PEOPLE_NAMES_UNSTRUCTURED_NAME,
     'nickname': PEOPLE_NICKNAMES_NICKNAME,
@@ -23374,7 +23348,7 @@ class PeopleManager():
       elif fieldName == PEOPLE_MISC_KEYWORDS:
         entry = GetMultiFieldEntry(fieldName)
         if subFieldName == 'jot':
-          subFieldName = getChoice(PeopleManager.JOT_TYPE_MAP, mapChoice=True)
+          subFieldName = getChoice(PeopleManager.JOT_TYPE_MAP, defaultChoice=NO_DEFAULT, mapChoice=True)
         entry['value'] = getString(Cmd.OB_STRING, minLen=0)
         entry['type'] = subFieldName
       elif fieldName == PEOPLE_NAMES:
@@ -28608,7 +28582,6 @@ BROWSER_TOKEN_FIELDS_CHOICE_MAP = {
   'createtime': 'createTime',
   'creatorid': 'creatorId',
   'customerid': 'customerId',
-  'expiretime': 'expireTime',
   'name': 'name',
   'orgunitid': 'orgUnitId',  'orgunitpath': 'orgUnitId', 'org': 'orgUnitId', 'orgunit': 'orgUnitId', 'ou': 'orgUnitId',
   'revokerid': 'revokerId',
@@ -28909,7 +28882,7 @@ def updateChatAvailability(users):
       if availability:
         if 'customStatus' in availability:
           emoji = availability['customStatus']['emoji']['unicode']
-          availability['customStatus']['emoji']['hex'] = f'U+{ord(emoji):X}'
+          availability['customStatus']['emoji']['hex'] = ' '.join(f'U+{ord(c):X}' for c in emoji)
         _showChatItem(availability, Ent.CHAT_AVAILABILITY, FJQC, i, count, altName=user)
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       exitIfChatNotConfigured(chat, kvList, str(e), i, count)
@@ -28939,7 +28912,7 @@ def printShowChatAvailability(users):
                               name='users/me/availability')
       if 'customStatus' in availability:
         emoji = availability['customStatus']['emoji']['unicode']
-        availability['customStatus']['emoji']['hex'] = f'U+{ord(emoji):X}'
+        availability['customStatus']['emoji']['hex'] = ' '.join(f'U+{ord(c):X}' for c in emoji)
       if not csvPF:
         _showChatItem(availability, Ent.CHAT_AVAILABILITY, FJQC, i, count, altName=user)
       else:
@@ -31212,7 +31185,6 @@ def printShowChatSearchMessages(users):
   hasAttachment = False
   body = {'view': CHAT_SEARCHMESSAGES_VIEW_CHOICE_MAP['basic'],
           'pageSize': GC.Values[GC.CHAT_MAX_RESULTS], 'pageToken': None}
-  parent = 'spaces/-'
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
@@ -31320,7 +31292,9 @@ def printShowChatSearchMessages(users):
       Ind.Decrement()
     elif results:
       for result in results:
-        _printChatItem(user, result['message'], parent, Ent.CHAT_MESSAGE, csvPF, FJQC)
+        space = result['message'].get('space', {})
+        _printChatItem(user, result['message'], {'name': space.get('name', ''), 'displayName': space.get('displayName', '')},
+                       Ent.CHAT_MESSAGE, csvPF, FJQC)
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
       csvPF.WriteRowNoFilter({'User': user})
   if csvPF:
@@ -32087,7 +32061,7 @@ def doDeleteChromePolicy():
         # In order to delete an app (explicitly remove it from management) you should send a batchInherit request in which
         # the policySchema is the schema for the given app type, with an asterisk (*) in place of a specific policy.
         try:
-          result = callGAPI(cp.customers().policies(), 'resolve', 'resolvedPolicies',
+          result = callGAPI(cp.customers().policies(), 'resolve',
                             throwReasons=[GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT,
                                           GAPI.SERVICE_NOT_AVAILABLE, GAPI.QUOTA_EXCEEDED],
                             customer=customer, body={'policySchemaFilter': request['policySchema'], 'policyTargetKey': request['policyTargetKey']})
@@ -34376,7 +34350,8 @@ def doDeletePrinter():
       if 'printerIds' in failure:
         entityActionFailedWarning([Ent.PRINTER, failure['printerIds']], failure.get('errorMessage', 'Unknown printer'))
       else:
-        entityActionFailedWarning([Ent.PRINTER, failure['printer']['id']], failure['errorMessage'])
+        failedId = failure.get('printer', {}).get('id') or failure.get('printerId') or 'Unknown printer'
+        entityActionFailedWarning([Ent.PRINTER, failedId], failure.get('errorMessage', 'Unknown error'))
 
 # gam info printer <PrinterID>
 #	[fields <PrinterFieldNameList>] [formatjson]
@@ -34555,7 +34530,7 @@ def doPrintShowPrinterModels():
       pfilter = getString(Cmd.OB_STRING)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
-  if not FJQC.formatJSON:
+  if csvPF and not FJQC.formatJSON:
     csvPF.SetTitles(['manufacturer', 'displayName', 'makeAndModel'])
     csvPF.SetSortAllTitles()
   printGettingAllAccountEntities(Ent.PRINTER_MODEL, pfilter)
@@ -35498,7 +35473,7 @@ def doPrintShowChromeHistory():
     addDetailFields(citem)
     row = flattenJSON(citem, timeObjects=CHROME_VERSIONHISTORY_TIMEOBJECTS[entityType])
     if not FJQC.formatJSON:
-      csvPF.WriteRow(row)
+      csvPF.WriteRowTitles(row)
     elif csvPF.CheckRowTitles(row):
       keyField = CHROME_VERSIONHISTORY_TITLES[entityType][0]
       csvPF.WriteRowNoFilter({keyField: citem[keyField],
@@ -37416,7 +37391,7 @@ def doDeleteGroups(ciGroupsAPI=False):
                  name=groupKey)
       entityActionPerformed([entityType, groupKey], i, count)
     except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.invalid):
-      entityUnknownWarning(entityType, groupKey, i, count)
+      entityUnknownWarning(entityType, group, i, count)
 
 def getGroupRoles(myarg, rolesSet):
   if myarg in {'role', 'roles'}:
@@ -42357,7 +42332,7 @@ def doUpdateBuilding():
              customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body)
     entityActionPerformed([Ent.BUILDING_ID, buildingId])
   except GAPI.duplicate:
-    entityDuplicateWarning([Ent.BUILDING, body['buildingName']])
+    entityDuplicateWarning([Ent.BUILDING, body.get('buildingName', buildingId)])
   except GAPI.resourceNotFound:
     entityUnknownWarning(Ent.BUILDING_ID, buildingId)
   except GAPI.invalidInput as e:
@@ -44099,6 +44074,7 @@ def _validateCalendarGetEvents(origUser, user, origCal, calId, j, jcount, calend
     return (calId, cal, [], 0)
   eventIdsSet = set()
   eventsList = []
+  eventId = None
   fields = getFieldsFromFieldsList(fieldsList)
   ifields = getItemFieldsFromFieldsList('items', fieldsList)
   try:
@@ -45624,7 +45600,7 @@ def md5MatchesFile(filename, expected_md5, j=0, jcount=0):
   Act.Set(Act.VERIFY)
   try:
     f = openFile(filename, 'rb')
-    hash_md5 = hashlib.md5()
+    hash_md5 = hashlib.md5(usedforsecurity=False)
     for chunk in iter(lambda: f.read(4096), b""):
       hash_md5.update(chunk)
     closeFile(f)
@@ -46276,6 +46252,7 @@ def doDeleteVaultExport():
     exportId, exportName, exportNameId = convertExportNameToID(v, getString(Cmd.OB_EXPORT_ITEM), matterId, matterNameId)
   else:
     exportName = getString(Cmd.OB_EXPORT_ITEM)
+    matterId = None
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'matter':
@@ -46283,6 +46260,8 @@ def doDeleteVaultExport():
       exportId, exportName, exportNameId = convertExportNameToID(v, exportName, matterId, matterNameId)
     else:
       unknownArgumentExit()
+  if not matterId:
+    missingArgumentExit('matter')
   try:
     callGAPI(v.matters().exports(), 'delete',
              throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
@@ -46322,6 +46301,7 @@ def doInfoVaultExport():
     exportId, exportName, exportNameId = convertExportNameToID(v, getString(Cmd.OB_EXPORT_ITEM), matterId, matterNameId)
   else:
     exportName = getString(Cmd.OB_EXPORT_ITEM)
+    matterId = None
   cd = None
   fieldsList = []
   FJQC = FormatJSONQuoteChar()
@@ -46336,6 +46316,8 @@ def doInfoVaultExport():
       pass
     else:
       FJQC.GetFormatJSON(myarg)
+  if not matterId:
+    missingArgumentExit('matter')
   fields = getFieldsFromFieldsList(fieldsList)
   try:
     export = callGAPI(v.matters().exports(), 'get',
@@ -46396,6 +46378,8 @@ def doPrintShowVaultExports():
       oneItemPerRow = True
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
+  if exportStatusList and fieldsList:
+    fieldsList.append('status')
   fields = getItemFieldsFromFieldsList('exports', fieldsList)
   if csvPF and FJQC.formatJSON:
     csvPF.SetJSONTitles(PRINT_VAULT_EXPORTS_TITLES+['JSON'])
@@ -46486,6 +46470,7 @@ def doCopyVaultExport():
     exportId, exportName, exportNameId = convertExportNameToID(v, getString(Cmd.OB_EXPORT_ITEM), matterId, matterNameId)
   else:
     exportName = getString(Cmd.OB_EXPORT_ITEM)
+    matterId = None
   target_bucket = None
   target_prefix = ''
   bucketMatchPattern = objectMatchPattern = None
@@ -46512,6 +46497,8 @@ def doCopyVaultExport():
       unknownArgumentExit()
   if not target_bucket:
     missingArgumentExit('targetbucket')
+  if not matterId:
+    missingArgumentExit('matter')
   attempts = 0
   while True:
     try:
@@ -46581,6 +46568,7 @@ def doDownloadVaultExport():
     exportId, exportName, exportNameId = convertExportNameToID(v, getString(Cmd.OB_EXPORT_ITEM), matterId, matterNameId)
   else:
     exportName = getString(Cmd.OB_EXPORT_ITEM)
+    matterId = None
   zipToStdout = False
   bucketMatchPattern = objectMatchPattern = None
   downloadAttempts = 1
@@ -46613,6 +46601,8 @@ def doDownloadVaultExport():
       retryInterval = getInteger(minVal=10)
     else:
       unknownArgumentExit()
+  if not matterId:
+    missingArgumentExit('matter')
   attempts = 0
   while True:
     try:
@@ -46682,10 +46672,11 @@ def doDownloadVaultExport():
 def _cleanVaultHold(hold, cd):
   if cd is not None:
     if 'accounts' in hold:
-      accountType = 'group' if hold['corpus'] == 'GROUPS' else 'user'
+      accountType = 'group' if hold.get('corpus') == 'GROUPS' else 'user'
       for i in range(0, len(hold['accounts'])):
-        hold['accounts'][i]['email'] = convertUIDtoEmailAddress(f'uid:{hold["accounts"][i]["accountId"]}', cd, accountType)
-    if 'orgUnit' in hold:
+        if 'accountId' in hold['accounts'][i]:
+          hold['accounts'][i]['email'] = convertUIDtoEmailAddress(f'uid:{hold["accounts"][i]["accountId"]}', cd, accountType)
+    if 'orgUnitId' in hold.get('orgUnit', {}):
       hold['orgUnit']['orgUnitPath'] = convertOrgUnitIDtoPath(cd, hold['orgUnit']['orgUnitId'])
   query = hold.get('query')
   if query:
@@ -46928,7 +46919,7 @@ def doUpdateVaultHold():
   if body:
     try:
       hold = callGAPI(v.matters().holds(), 'update',
-                      throwReas=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
+                      throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
                       matterId=matterId, holdId=holdId, body=body)
       entityActionPerformed([Ent.VAULT_MATTER, matterNameId, Ent.VAULT_HOLD, holdNameId])
     except (GAPI.notFound, GAPI.badRequest, GAPI.forbidden, GAPI.permissionDenied, GAPI.invalidArgument) as e:
@@ -46975,6 +46966,13 @@ def doUpdateVaultHold():
         return
     Ind.Decrement()
   if showDetails:
+    try:
+      hold = callGAPI(v.matters().holds(), 'get',
+                      throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
+                      matterId=matterId, holdId=holdId)
+    except (GAPI.notFound, GAPI.badRequest, GAPI.forbidden, GAPI.permissionDenied, GAPI.invalidArgument) as e:
+      entityActionFailedWarning([Ent.VAULT_MATTER, matterNameId, Ent.VAULT_HOLD, holdNameId], str(e))
+      return
     _showVaultHold(None, hold, cd, None)
 
 # gam delete vaulthold|hold <HoldItem> matter <MatterItem>
@@ -46986,6 +46984,7 @@ def doDeleteVaultHold():
     holdId, holdName, holdNameId = convertHoldNameToID(v, getString(Cmd.OB_HOLD_ITEM), matterId, matterNameId)
   else:
     holdName = getString(Cmd.OB_HOLD_ITEM)
+    matterId = None
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'matter':
@@ -46993,6 +46992,8 @@ def doDeleteVaultHold():
       holdId, holdName, holdNameId = convertHoldNameToID(v, holdName, matterId, matterNameId)
     else:
       unknownArgumentExit()
+  if not matterId:
+    missingArgumentExit('matter')
   try:
     callGAPI(v.matters().holds(), 'delete',
              throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
@@ -47013,7 +47014,7 @@ VAULT_HOLD_FIELDS_CHOICE_MAP = {
   'name': 'name',
   'orgunit': 'orgUnit',
   'orgunit.holdtime': 'orgUnit.holdTime',
-  'orgunit.ordunitid': 'orgUnit.orgUnitId',
+  'orgunit.orgunitid': 'orgUnit.orgUnitId',
   'query': 'query',
   'updatetime': 'updateTime',
   }
@@ -47031,6 +47032,7 @@ def doInfoVaultHold():
     holdId, holdName, holdNameId = convertHoldNameToID(v, getString(Cmd.OB_HOLD_ITEM), matterId, matterNameId)
   else:
     holdName = getString(Cmd.OB_HOLD_ITEM)
+    matterId = None
   cd = None
   fieldsList = []
   FJQC = FormatJSONQuoteChar()
@@ -47045,6 +47047,10 @@ def doInfoVaultHold():
       pass
     else:
       FJQC.GetFormatJSON(myarg)
+  if not matterId:
+    missingArgumentExit('matter')
+  if cd and fieldsList and 'corpus' not in fieldsList and any(f == 'accounts' or f.startswith('accounts.') for f in fieldsList):
+    fieldsList.append('corpus')
   fields = getFieldsFromFieldsList(fieldsList)
   try:
     hold = callGAPI(v.matters().holds(), 'get',
@@ -47094,6 +47100,8 @@ def doPrintShowVaultHolds():
       oneItemPerRow = True
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
+  if cd and fieldsList and 'corpus' not in fieldsList and any(f == 'accounts' or f.startswith('accounts.') for f in fieldsList):
+    fieldsList.append('corpus')
   fields = getItemFieldsFromFieldsList('holds', fieldsList)
   if csvPF and FJQC.formatJSON:
     csvPF.SetJSONTitles(PRINT_VAULT_HOLDS_TITLES+['JSON'])
@@ -47364,6 +47372,7 @@ def doDeleteVaultQuery():
     queryId, queryName, queryNameId, _ = convertQueryNameToID(v, getString(Cmd.OB_QUERY_ITEM), matterId, matterNameId)
   else:
     queryName = getString(Cmd.OB_QUERY_ITEM)
+    matterId = None
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'matter':
@@ -47371,6 +47380,8 @@ def doDeleteVaultQuery():
       queryId, queryName, queryNameId, _ = convertQueryNameToID(v, queryName, matterId, matterNameId)
     else:
       unknownArgumentExit()
+  if not matterId:
+    missingArgumentExit('matter')
   try:
     callGAPI(v.matters().savedQueries(), 'delete',
              throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED, GAPI.INVALID_ARGUMENT],
@@ -47402,6 +47413,7 @@ def doInfoVaultQuery():
     queryId, queryName, queryNameId, _ = convertQueryNameToID(v, getString(Cmd.OB_QUERY_ITEM), matterId, matterNameId)
   else:
     queryName = getString(Cmd.OB_QUERY_ITEM)
+    matterId = None
   cd = drive = None
   fieldsList = []
   FJQC = FormatJSONQuoteChar()
@@ -47419,6 +47431,8 @@ def doInfoVaultQuery():
       pass
     else:
       FJQC.GetFormatJSON(myarg)
+  if not matterId:
+    missingArgumentExit('matter')
   fields = getFieldsFromFieldsList(fieldsList)
   try:
     query = callGAPI(v.matters().savedQueries(), 'get',
@@ -49113,7 +49127,7 @@ def updateUsers(entityList):
     except GAPI.invalidSchemaValue:
       entityActionFailedWarning([Ent.USER, user], Msg.INVALID_SCHEMA_VALUE, i, count)
     except GAPI.duplicate as e:
-      entityActionFailedWarning([Ent.USER, user, Ent.USER, body['primaryEmail']], str(e), i, count)
+      entityActionFailedWarning([Ent.USER, user, Ent.USER, body.get('primaryEmail', userKey)], str(e), i, count)
     except GAPI.invalidOrgunit:
       entityActionFailedWarning([Ent.USER, user], Msg.INVALID_ORGUNIT, i, count)
     except (GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
@@ -50420,7 +50434,6 @@ def doPrintUsers(entityList=None):
         _writeUserEntity(userEntity)
 
   def _updateDomainCounts(emailAddress):
-    nonlocal domainCounts
     atLoc = emailAddress.find('@')
     if atLoc == -1:
       dom = UNKNOWN
@@ -50484,6 +50497,7 @@ def doPrintUsers(entityList=None):
     'maxGroups': 0
     }
   kwargsDict = initUserGroupDomainQueryFilters()
+  domainCounts = {}
   licenses = {}
   lic = None
   skus = None
@@ -50596,7 +50610,6 @@ def doPrintUsers(entityList=None):
   _, _, entityList = getEntityArgument(entityList)
   if printOptions['countOnly']:
     fieldsList = ['primaryEmail']
-    domainCounts = {}
     if not FJQC.formatJSON:
       csvPF.SetTitles(['domain', 'count'])
     else:
@@ -50694,7 +50707,7 @@ def doPrintUsers(entityList=None):
                 if orgUnitPathLower == user.get('orgUnitPath', '').lower():
                   _updateDomainCounts(user['primaryEmail'])
       except GAPI.domainNotFound:
-        entityActionFailedWarning([Ent.USER, None, Ent.DOMAIN, kwargs['domain']], Msg.NOT_FOUND)
+        entityActionFailedWarning([Ent.USER, None, Ent.DOMAIN, kwargs.get('domain', GC.Values[GC.DOMAIN])], Msg.NOT_FOUND)
         continue
       except (GAPI.invalidOrgunit, GAPI.invalidInput) as e:
         if query and not schemaParms['customFieldMask']:
@@ -51493,7 +51506,7 @@ def doCreateInboundSSOCredential():
     elif myarg == 'replaceoldest':
       replaceOldest = True
     elif myarg == 'keysize':
-      keySize=int(getChoice([1024, 2048, 4096]))
+      keySize = int(getChoice(['1024', '2048', '4096']))
     else:
       unknownArgumentExit()
   if not profile:
@@ -51516,6 +51529,7 @@ def doCreateInboundSSOCredential():
     else:
       writeStdout(Msg.NO_CREDENTIALS_REPLACEMENT.format(Ent.Singular(Ent.INBOUND_SSO_PROFILE), profile,
                                                         count, Ent.Choose(Ent.INBOUND_SSO_CREDENTIALS, count)))
+  kvlist = [Ent.INBOUND_SSO_CREDENTIALS, profile]
   if generateKey:
     privKey, pemData = _generatePrivateKeyAndPublicCert('', '', 'GAM', keySize, b64enc_pub=False)
     timestamp = arrow.now(GC.Values[GC.TIMEZONE]).strftime('%Y%m%d-%I%M%S')
@@ -51525,7 +51539,6 @@ def doCreateInboundSSOCredential():
     pub_file = f'publiccert-{timestamp}.pem'
     writeFile(pub_file, pemData)
     writeStdout(Msg.WROTE_PUBLIC_CERTIFICATE.format(pub_file))
-    kvlist = [Ent.INBOUND_SSO_CREDENTIALS, profile]
   try:
     result = callGAPI(ci.inboundSamlSsoProfiles().idpCredentials(), 'add',
                       throwReasons=GAPI.CISSO_UPDATE_THROW_REASONS,
@@ -53737,7 +53750,7 @@ def doPrintCourseAnnouncements():
   if countsOnly:
     csvPF.SetFormatJSON(False)
   applyCourseItemFilter = _setApplyCourseItemFilter(courseItemFilter, fieldsList)
-  if showCreatorEmail and fieldsList:
+  if (showCreatorEmail or showCreatorName) and fieldsList:
     fieldsList.append('creatorUserId')
   courseAnnouncementIdsLists = courseAnnouncementIds if isinstance(courseAnnouncementIds, dict) else None
   i = 0
@@ -54074,7 +54087,7 @@ def doPrintCourseWM(entityIDType, entityStateType):
       csvPF.AddTitles(items)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
-  if (showCreatorEmail or showCreatorName)  and fieldsList:
+  if (showCreatorEmail or showCreatorName) and fieldsList:
     fieldsList.append('creatorUserId')
   if showTopicNames and fieldsList:
     fieldsList.append('topicId')
@@ -54567,6 +54580,7 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
                           retryReasons=[GAPI.NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE], triesLimit=0 if reason != GAPI.NOT_FOUND else 3,
                           courseId=addCourseIdScope(ri[RI_ENTITY]), body=rbody, fields=returnFields)
         riItem = _addIdToResponse(result, riItem)
+        entityActionPerformed([Ent.COURSE, ri[RI_ENTITY], addType, riItem], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except (GAPI.notFound, GAPI.backendError, GAPI.forbidden):
         entityActionFailedWarning([Ent.COURSE, ri[RI_ENTITY], addType, riItem], getPhraseDNEorSNA(riItem), int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.alreadyExists:
@@ -54654,7 +54668,8 @@ def _batchRemoveItemsFromCourse(croom, courseId, i, count, removeItems, removeTy
                  throwReasons=[GAPI.NOT_FOUND, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED,
                                GAPI.QUOTA_EXCEEDED, GAPI.SERVICE_NOT_AVAILABLE, GAPI.FAILED_PRECONDITION],
                  retryReasons=[GAPI.NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE], triesLimit=0 if reason != GAPI.NOT_FOUND else 3,
-                 courseId=addCourseIdScope(ri[RI_ENTITY]), body=rbody, fields='')
+                 courseId=addCourseIdScope(ri[RI_ENTITY]), fields='', **rbody)
+        entityActionPerformed([Ent.COURSE, ri[RI_ENTITY], removeType, riItem], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.notFound:
         entityActionFailedWarning([Ent.COURSE, ri[RI_ENTITY], removeType, riItem], Msg.DOES_NOT_EXIST, int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except GAPI.forbidden:
@@ -55343,6 +55358,7 @@ def syncGuardians(users):
       continue
     except GAPI.serviceNotAvailable as e:
       entityActionFailedWarning([Ent.STUDENT, studentId], str(e), i, count)
+      continue
     except (GAPI.invalidArgument, GAPI.badRequest, GAPI.forbidden, GAPI.permissionDenied) as e:
       studentUnknownWarning(studentId, str(e), i, count)
       continue
@@ -56729,9 +56745,9 @@ def printShowBackupCodes(users):
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
       csvPF.GetTodriveParameters()
-    elif myarg == 'delimiter':
+    elif csvPF and myarg == 'delimiter':
       delimiter = getCharacter()
-    elif myarg == 'countsonly':
+    elif csvPF and myarg == 'countsonly':
       counts_only = True
     else:
       unknownArgumentExit()
@@ -56992,8 +57008,15 @@ def _showCalendar(calendar, j, jcount, FJQC, acls=None):
     printKeyValueList(['Hidden', calendar['hidden']])
   if 'selected' in calendar:
     printKeyValueList(['Selected', calendar['selected']])
+  kvList = []
   if 'colorId' in calendar:
-    printKeyValueList(['Color ID', calendar['colorId'], 'Background Color', calendar['backgroundColor'], 'Foreground Color', calendar['foregroundColor']])
+    kvList.extend(['Color ID', calendar['colorId']])
+  if 'backgroundColor' in calendar:
+    kvList.extend(['Background Color', calendar['backgroundColor']])
+  if 'foregroundColor' in calendar:
+    kvList.extend(['Foreground Color', calendar['foregroundColor']])
+  if kvList:
+    printKeyValueList(kvList)
   if 'defaultReminders' in calendar:
     printKeyValueList(['Default Reminders', None])
     Ind.Increment()
@@ -57277,7 +57300,7 @@ def printShowCalendars(users):
       delimiter = getCharacter()
     elif getFieldsList(myarg, CALENDAR_LIST_FIELDS_CHOICE_MAP, fieldsList, initialField='id'):
       pass
-    elif myarg == 'addcsvdata':
+    elif csvPF and myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
@@ -58691,7 +58714,7 @@ def doDriveSearch(drive, user, i, count, query=None, parentQuery=False, emptyQue
     if emptyQueryOK:
       return []
   except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-    entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, kwargs['driveId']], str(e), i, count)
+    entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, kwargs.get('driveId', '')], str(e), i, count)
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
     userDriveServiceNotEnabledWarning(user, str(e), i, count)
   return None
@@ -59759,7 +59782,7 @@ def printDriveActivity(users):
       try:
         result = callGAPI(cd.users(), 'get',
                           throwReasons=GAPI.USER_GET_THROW_REASONS+[GAPI.INVALID_INPUT],
-                          userKey=userId, fields='primaryEmail,name.fullName')
+                          userKey=userId, fields='primaryEmail,name(fullName)')
         entry = (result['primaryEmail'], result['name']['fullName'])
       except (GAPI.userNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden,
               GAPI.badRequest, GAPI.backendError, GAPI.systemError, GAPI.invalidInput):
@@ -62704,7 +62727,7 @@ def printFileList(users):
         if not showParentsIdsAsList and DFF.parentsSubFields['isRoot']:
           DFF.parentsSubFields['rootFolderId'] = rootFolderId
       except (GAPI.fileNotFound, GAPI.notFound) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -62771,7 +62794,7 @@ def printFileList(users):
         printGotEntityItemsForWhom(0)
         continue
       except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -62870,7 +62893,8 @@ def printFileList(users):
     csvPFco.writeCSVfile(f'{titlePrefix}Drive File Counts', not countsRowFilter)
 
 FILECOMMENTS_FIELDS_CHOICE_MAP = {
-  'action': 'action',
+  'anchor': 'anchor',
+  'assigneeemailaddress': 'assigneeEmailAddress',
   'author': 'author',
   'content': 'content',
   'createddate': 'createdTime',
@@ -63032,10 +63056,8 @@ def printShowFileComments(users):
     if 'id' not in fieldsList:
       fieldsList.append('id')
     if 'replies' not in fieldsList:
-      for field in fieldsList.copy():
-        if field.startswith('replies.'):
-          fieldsList.append('replies.id')
-          break
+      if countsOnly or any(field.startswith('replies.') for field in fieldsList):
+        fieldsList.append('replies.id')
     fields = getItemFieldsFromFieldsList('comments', fieldsList)
   else:
     fields = '*'
@@ -63066,7 +63088,7 @@ def printShowFileComments(users):
       if countsOnly:
         numReplies = 0
         for comment in comments:
-          numReplies += len(comment['replies'])
+          numReplies += len(comment.get('replies', []))
       if not csvPF:
         if countsOnly:
           if not positiveCountsOnly or kcount > 0:
@@ -63097,7 +63119,7 @@ def printShowFileComments(users):
           if stripPhotoLinks:
             _stripCommentPhotoLinks(comment)
           commentId = comment.pop('id')
-          replies = comment.pop('replies')
+          replies = comment.pop('replies', [])
           if not replies:
             _printComment(comment, commentId, '', baserow)
           else:
@@ -64268,7 +64290,7 @@ def printShowFileTree(users):
         extendFileTreeParents(drive, fileTree, fields)
         DLP.GetLocationFileIdsFromTree(fileTree, fileIdEntity)
       except (GAPI.notFound, GAPI.teamDriveMembershipRequired) as e:
-        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, fileIdEntity['shareddrive']['driveId']], str(e), i, count)
+        entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, (fileIdEntity.get('shareddrive') or {}).get('driveId', '')], str(e), i, count)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -64530,6 +64552,7 @@ def createDriveFolderPath(users):
   parentParms = initDriveFileAttributes()
   driveFolderNameList = []
   pathDelimiter = '/'
+  folderPathLocation = None
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'pathdelimiter':
@@ -64566,6 +64589,8 @@ def createDriveFolderPath(users):
     else:
       unknownArgumentExit()
   if not driveFolderNameList:
+    if not folderPathLocation:
+      missingArgumentExit('fullpath|path|list')
     Cmd.SetLocation(folderPathLocation)
     emptyArgumentExit('fullpath|path|list')
   if fullPath and parentSpecified:
@@ -71066,9 +71091,9 @@ def printShowDriveFileACLs(users, useDomainAdminAccess=False):
       pass
     elif myarg == 'includepermissionsforview':
       _getIncludePermissionsForView(includePermissionsForView)
-    elif myarg == 'addcsvdata':
+    elif csvPF and myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
-    elif myarg == 'includecsvdatainjson':
+    elif csvPF and myarg == 'includecsvdatainjson':
       includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
@@ -75330,7 +75355,7 @@ def _getSpreadsheetRangesValues(append):
     if myarg == 'json':
       if append and spreadsheetRangesValues:
         usageErrorExit(Msg.ONLY_ONE_JSON_RANGE_ALLOWED)
-      spreadsheetRangeValue = getJSON([])
+      spreadsheetRangeValue = getJSON([], allowList=True)
       if isinstance(spreadsheetRangeValue, dict) and 'valueRanges' in spreadsheetRangeValue:
         spreadsheetRangesValues.extend(spreadsheetRangeValue['valueRanges'])
       elif isinstance(spreadsheetRangeValue, list):
@@ -75681,13 +75706,12 @@ def _printShowTokens(entityType, users):
     Ind.Decrement()
     Ind.Decrement()
 
-  def project_from_client_id(client_id):
-    match = re.search(r'^\d+', client_id)
-    return match.group()
-
   def get_gcp_info(results):
     for result in results:
-      result['project'] = project_from_client_id(result.get('clientId'))
+      match = re.search(r'^\d+', result.get('clientId') or '')
+      if match is None:
+        continue
+      result['project'] = match.group()
       if result['project'] in internal_projects:
         result['internal'] = True
         continue
@@ -75816,7 +75840,7 @@ def _printShowTokens(entityType, users):
                 tokenNameIdMap[tokname] = set()
               tokenNameIdMap[tokname].add(tokcid)
       else: # aggregateUsersBy == 'user':
-        aggregateTokensById[user] = jcount
+        aggregateTokensById[user] = len(results)
     except (GAPI.notFound, GAPI.resourceNotFound) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.ACCESS_TOKEN, clientId], str(e), i, count)
     except (GAPI.userNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.badRequest):
@@ -76381,6 +76405,7 @@ def updateLabels(users):
   pattern = re.compile(search, re.IGNORECASE)
   replace = '%s'
   keepOldLabel = merge = False
+  replaceLocation = None
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'search':
@@ -76402,6 +76427,8 @@ def updateLabels(users):
     validateREPatternSubstitution(pattern, replace)
   else:
     if pattern.groups != replace.count('%s'):
+      if replaceLocation is None:
+        missingArgumentExit('replace')
       Cmd.SetLocation(replaceLocation)
       usageErrorExit(Msg.MISMATCH_SEARCH_REPLACE_SUBFIELDS.format(pattern.groups, search, replace.count('%s'), replace))
   i, count, users = getEntityArgument(users)
@@ -76442,10 +76469,15 @@ def updateLabels(users):
               jcount = len(messagesToRelabel)
               Ind.Increment()
               if jcount > 0:
+                body = None
                 for new_label in labels['labels']:
                   if new_label['name'].lower() == newLabelNameLower:
                     body = {'addLabelIds': [new_label['id']]}
                     break
+                if body is None:
+                  Ind.Decrement()
+                  entityActionNotPerformedWarning([Ent.USER, user, Ent.LABEL, newLabelName], Msg.NOT_FOUND, i, count)
+                  continue
                 j = 0
                 for message in messagesToRelabel:
                   j += 1
@@ -77859,7 +77891,8 @@ def _draftImportInsertMessage(users, operation):
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
           value = _substituteForUser(value, user, userName)
-        msgText = re.sub(fr'(?sm)\n{header}:.+?(?=[\r\n]+[a-zA-Z0-9-]+:)', f'\n{header}: {value}', msgText, 1)
+        replacement = f'\n{header}: {value}'
+        msgText = re.sub(fr'(?sm)\n{re.escape(header)}:.+?(?=[\r\n]+[a-zA-Z0-9-]+:)', lambda _, r=replacement: r, msgText, count=1)
       message_bytes = msgText.encode(emlEncoding)
       base64_bytes = base64.b64encode(message_bytes)
       body = {'raw': base64_bytes.decode(emlEncoding)}
@@ -80976,6 +81009,7 @@ def _printShowCSEItems(users, entityType, keyField, timeObjects):
     csvPF.writeCSVfile(Ent.Plural(entityType))
 
 CSE_IDENTITY_ACTION_FUNCTION_MAP = {
+  Act.ADD: 'create',
   Act.CREATE: 'create',
   Act.UPDATE: 'patch',
   Act.DELETE: 'delete',
@@ -82854,7 +82888,7 @@ def printShowTagManagerObjects(users, entityType):
                                  throwReasons=GAPI.TAGMANAGER_THROW_REASONS,
                                  **kwargs)
       except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
-        entityActionFailedWarning([Ent.USER, user, entityType, kwargs['parent']], str(e), j, jcount)
+        entityActionFailedWarning([Ent.USER, user, entityType, kwargs.get('parent')], str(e), j, jcount)
         continue
       if not csvPF:
         kcount = len(results)
@@ -83752,7 +83786,7 @@ MAIN_COMMANDS_WITH_OBJECTS = {
   'sync':
     (Act.SYNC,
      {Cmd.ARG_DEVICE:		doSyncCIDevices,
-      Cmd.ARG_SHAREDDRIVEACLS:	copySyncSharedDriveACLs,
+      Cmd.ARG_SHAREDDRIVEACLS:	doCopySyncSharedDriveACLs,
       Cmd.ARG_COURSESTUDENTGROUPMEMBERS:	doProcessCourseStudentGroupMembers,
      }
     ),
@@ -85238,6 +85272,10 @@ def ProcessGAMCommand(args, processGamCfg=True, inLoop=False, closeSTD=True):
     adjustRedirectedSTDFilesIfNotMultiprocessing()
   except (GAPI.permissionDenied, GAPI.accessNotConfigured):
     SvcAcctAPIDisabledExit()
+  except GAPI.gapiException as e:
+    printErrorMessage(GOOGLE_API_ERROR_RC, f'{type(e).__name__}: {str(e)}')
+    showAPICallsRetryData()
+    adjustRedirectedSTDFilesIfNotMultiprocessing()
   except SystemExit as e:
     GM.Globals[GM.SYSEXITRC] = e.code
     if GM.Globals[GM.SYSEXITRC] != STDOUT_STDERR_ERROR_RC and not inLoop:
