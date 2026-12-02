@@ -1063,8 +1063,8 @@ Specify a collection of items by directly specifying them; the item type is dete
 <AllowlistedDomainsIDEntity> ::=
         <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSet>
 <BrowserEntity> ::=
-        ([ids|browsers] <BrowserPermanentIDList>) |
-        (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
+        <BrowserPermanentIDList> |
+        (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
         (browserou <OrgUnitItem>) | (browserous <OrgUnitList>) |
         <FileSelector> | <CSVFileSelector>
 <CalendarACLScopeEntity> ::=
@@ -2151,8 +2151,8 @@ gam info chatevent name <ChatEvent>
 <QueryBrowserList> ::= "<QueryBrowser>(,<QueryBrowser>)*"
 
 <BrowserEntity> ::=
-        ([ids|browsers] <BrowserPermanentIDList>) |
-        (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
+        <BrowserPermanentIDList> |
+        (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
         (browserou <OrgUnitItem>) | (browserous <OrgUnitList>) |
         <FileSelector> | <CSVFileSelector>
 
@@ -7387,6 +7387,7 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
         reply.modifieddate|modifiedtime
 
 <CommentsFieldName> ::=
+        action|
         anchor|
         assigneeemailaddress|
         author|

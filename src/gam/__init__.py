@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.53.02'
+__version__ = '7.53.03'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -33419,7 +33419,8 @@ def doDeletePrinter():
       if 'printerIds' in failure:
         entityActionFailedWarning([Ent.PRINTER, failure['printerIds']], failure.get('errorMessage', 'Unknown printer'))
       else:
-        entityActionFailedWarning([Ent.PRINTER, failure['printer']['id']], failure['errorMessage'])
+        failedId = failure.get('printer', {}).get('id') or failure.get('printerId') or 'Unknown printer'
+        entityActionFailedWarning([Ent.PRINTER, failedId], failure.get('errorMessage', 'Unknown error'))
 
 # gam info printer <PrinterID>
 #	[fields <PrinterFieldNameList>] [formatjson]
