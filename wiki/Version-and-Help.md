@@ -57,7 +57,7 @@ pathvalidate 3.3.1
 pyscard 2.3.0
 urllib3 2.7.0
 yubikey-manager 5.8.0
-admin.googleapis.com connects using TLSv1.3 TLS_AES_256_GCM_SHA384
+admin.googleapis.com connects using HTTP/2 and TLSv1.3 TLS_AES_256_GCM_SHA384 (X25519MLKEM768)
 ```
 
 Print the current and latest versions of Gam and:

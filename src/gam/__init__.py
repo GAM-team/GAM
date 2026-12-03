@@ -4980,13 +4980,14 @@ def doVersion(checkForArgs=True):
       return
   if extended:
     printKeyValueList([ssl.OPENSSL_VERSION])
-    proto, tls_ver, cipher_name = _getServerTLSUsed(testLocation)
+    proto, tls_ver, cipher_name, tls_group = _getServerTLSUsed(testLocation)
     for lib in glverlibs.GAM_VER_LIBS:
       try:
         writeStdout(f'{lib} {lib_version(lib)}\n')
       except:
         pass
-    printKeyValueList([f'{testLocation} connects using {proto} and {tls_ver} {cipher_name}'])
+    group_str = f' ({tls_group})' if tls_group else ''
+    printKeyValueList([f'{testLocation} connects using {proto} and {tls_ver} {cipher_name}{group_str}'])
 
 _ADC_LOCK = threading.RLock()
 
@@ -10049,12 +10050,18 @@ def _getServerTLSUsed(location):
       sock = httpObj.connections[conn].sock
       cipher_name, tls_ver, _ = sock.cipher()
       tls_ver = sock.version() or tls_ver
+      tls_group = None
+      if hasattr(sock, 'group'):
+        try:
+          tls_group = sock.group()
+        except (NotImplementedError, ssl.SSLError, ValueError):
+          pass
       proto = getattr(response, 'http_version', None)
       if not proto:
         ver_map = {20: 'HTTP/2', 11: 'HTTP/1.1', 10: 'HTTP/1.0', 9: 'HTTP/0.9'}
         ver = getattr(response, 'version', None)
         proto = ver_map.get(ver, f'HTTP/{ver // 10}.{ver % 10}' if isinstance(ver, int) else 'Unknown HTTP')
-      return proto, tls_ver, cipher_name
+      return proto, tls_ver, cipher_name, tls_group
     except (httplib2.HttpLib2Error, RuntimeError) as e:
       if n != triesLimit:
         httpObj.connections = {}
