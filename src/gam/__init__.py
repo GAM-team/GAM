@@ -3855,6 +3855,13 @@ def SetGlobalVariables():
         _validateDeveloperPreviewAPIs(sectionName, itemName, value.lower())
       elif itemName == GC.GCP_ORG_ID and value:
         _validateGCPOrgId(sectionName, itemName, value)
+      elif itemName in {GC.TLS_GROUPS, GC.TLS_NON_GOOGLE_GROUPS} and value:
+        norm_val = _normalizeTLSGroups(value)
+        err = _validateTLSGroupsString(norm_val)
+        if err:
+          _printValueError(sectionName, itemName, f'"{value}"', err)
+          return ''
+        return norm_val
       return value
     _printValueError(sectionName, itemName, f'"{value}"', f'{Msg.EXPECTED}: {integerLimits(minLen, maxLen, Msg.STRING_LENGTH)}')
     return ''
@@ -4167,9 +4174,25 @@ def SetGlobalVariables():
       GM.Globals[GM.PARSER].set(section, GC.CMDLOG_MAX_BACKUPS, GM.Globals[GM.PARSER].get(section, GC.CMDLOG_MAX__BACKUPS))
       GM.Globals[GM.PARSER].remove_option(section, GC.CMDLOG_MAX__BACKUPS)
 # config (<VariableName> [=] <Value>)* [save] [verify [variables <RESearchPattern>]]
+  def _checkTLSCompatibility(secName, tlsMinVer, tlsMaxVer, tlsGroups, tlsNonGoogleGroups):
+    if tlsMinVer == 'TLSv1_3' and tlsMaxVer == 'TLSv1_2':
+      _printValueError(secName, GC.TLS_MAX_VERSION, f'"{tlsMaxVer}"', Msg.TLS_MAX_LESS_THAN_MIN.format(tlsMinVer))
+    if (tlsMinVer != GC.Defaults[GC.TLS_MIN_VERSION]) or (tlsMaxVer != GC.Defaults[GC.TLS_MAX_VERSION]):
+      if tlsGroups != GC.Defaults[GC.TLS_GROUPS]:
+        _printValueError(secName, GC.TLS_GROUPS, f'"{tlsGroups}"', Msg.TLS_GROUPS_NON_DEFAULT_TLS_VERSION)
+      if tlsNonGoogleGroups != GC.Defaults[GC.TLS_NON_GOOGLE_GROUPS]:
+        _printValueError(secName, GC.TLS_NON_GOOGLE_GROUPS, f'"{tlsNonGoogleGroups}"', Msg.TLS_GROUPS_NON_DEFAULT_TLS_VERSION)
+
   if checkArgumentPresent(Cmd.CONFIG_CMD):
     while Cmd.ArgumentsRemaining():
       if checkArgumentPresent('save'):
+        pMinVer = GC.TLS_CHOICE_MAP.get(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_MIN_VERSION)).lower(), '')
+        pMaxVer = GC.TLS_CHOICE_MAP.get(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_MAX_VERSION)).lower(), '')
+        pGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_GROUPS)))
+        pNonGoogleGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_NON_GOOGLE_GROUPS)))
+        _checkTLSCompatibility(sectionName, pMinVer, pMaxVer, pGroups, pNonGoogleGroups)
+        if status['errors']:
+          sys.exit(CONFIG_ERROR_RC)
         _writeGamCfgFile(GM.Globals[GM.PARSER], GM.Globals[GM.GAM_CFG_FILE], Act.SAVE)
       elif checkArgumentPresent('verify'):
         _verifyValues(sectionName, inputFilterSectionName, outputFilterSectionName)
@@ -4203,7 +4226,16 @@ def SetGlobalVariables():
           value = getString(Cmd.OB_STRING, checkBlank=True)
         else: # GC.TYPE_STRING, GC.TYPE_STRINGLIST
           minLen, maxLen = itemEntry.get(GC.VAR_LIMITS, (0, None))
-          value = _quoteStringIfLeadingTrailingBlanks(getString(Cmd.OB_STRING, minLen=minLen, maxLen=maxLen))
+          rawStr = getString(Cmd.OB_STRING, minLen=minLen, maxLen=maxLen)
+          if itemName in {GC.TLS_GROUPS, GC.TLS_NON_GOOGLE_GROUPS}:
+            normVal = _normalizeTLSGroups(rawStr)
+            err = _validateTLSGroupsString(normVal)
+            if err:
+              _printValueError(sectionName, itemName, f'"{rawStr}"', err)
+              sys.exit(CONFIG_ERROR_RC)
+            value = _quoteStringIfLeadingTrailingBlanks(normVal)
+          else:
+            value = _quoteStringIfLeadingTrailingBlanks(rawStr)
         GM.Globals[GM.PARSER].set(sectionName, itemName, value)
   prevExtraArgsTxt = GC.Values.get(GC.EXTRA_ARGS, None)
   prevOauth2serviceJson = GC.Values.get(GC.OAUTH2SERVICE_JSON, None)
@@ -4267,6 +4299,8 @@ def SetGlobalVariables():
     GC.Values[GC.CSV_OUTPUT_SORT_HEADERS] = _getCfgStringList(outputFilterSectionName, GC.CSV_OUTPUT_SORT_HEADERS)
   elif GC.Values[GC.CSV_OUTPUT_HEADER_FORCE]:
     GC.Values[GC.CSV_OUTPUT_HEADER_FILTER] = _getCfgHeaderFilterFromForce(sectionName, GC.CSV_OUTPUT_HEADER_FORCE)
+  _checkTLSCompatibility(sectionName, GC.Values[GC.TLS_MIN_VERSION], GC.Values[GC.TLS_MAX_VERSION],
+                         GC.Values[GC.TLS_GROUPS], GC.Values[GC.TLS_NON_GOOGLE_GROUPS])
   if status['errors']:
     sys.exit(CONFIG_ERROR_RC)
 # Global values cleanup
@@ -4289,6 +4323,10 @@ def SetGlobalVariables():
     httplib2.force_http11()
   elif GC.Values[GC.AUTO_DOWNGRADE_HTTP2]:
     httplib2.set_auto_downgrade_http2(True)
+  if hasattr(httplib2, 'set_tls_groups'):
+    httplib2.set_tls_groups(GC.Values[GC.TLS_GROUPS] or None)
+  else:
+    httplib2.TLS_GROUPS = GC.Values[GC.TLS_GROUPS] or None
 # Override requests debuglevel also. Requests is used with
 # SignJWT/WIF/GCE and a few other places.
   http.client.HTTPConnection.debuglevel = GC.Values[GC.DEBUG_LEVEL]
@@ -4478,25 +4516,186 @@ def SetGlobalVariables():
 # We're done, nothing else to do
   return False
 
-def handleServerError(e):
+TLS_GROUP_CANONICAL_MAP = {
+  'x25519mlkem768': 'X25519MLKEM768',
+  'mlkem1024': 'MLKEM1024',
+  'mlkem768': 'MLKEM768',
+  'mlkem512': 'MLKEM512',
+  'secp256r1mlkem768': 'SecP256r1MLKEM768',
+  'secp384r1mlkem1024': 'SecP384r1MLKEM1024',
+  'x25519': 'X25519',
+  'x448': 'X448',
+  'p-256': 'P-256',
+  'p-384': 'P-384',
+  'p-521': 'P-521',
+  'prime256v1': 'P-256',
+  'secp256r1': 'P-256',
+  'secp384r1': 'P-384',
+  'secp521r1': 'P-521',
+}
+
+GOOGLE_TLS_DOMAINS = (
+  'googleapis.com',
+  'google.com',
+  'googleusercontent.com',
+  'gstatic.com',
+  'appspot.com',
+  'gvt1.com',
+  'dns.google',
+)
+
+TLS_HANDSHAKE_CONFIG_TERMS = (
+  'handshake_failure',
+  'handshake failure',
+  'no_shared_group',
+  'no shared group',
+  'no_suitable_key_share',
+  'wrong_version_number',
+  'unsupported_protocol',
+  'protocol_version',
+  'no_ciphers_available',
+  'no shared cipher',
+  'cipher_mismatch',
+  'insufficient_security',
+  'setting tls',
+)
+
+def _isGoogleHost(authority):
+  if not authority:
+    return False
+  host = authority.split('@')[-1].split(':')[0].strip('[]').lower().rstrip('.')
+  return any(host == d or host.endswith(f'.{d}') for d in GOOGLE_TLS_DOMAINS)
+
+def _normalizeTLSGroups(value):
+  if not value:
+    return ''
+  parts = [p.strip() for p in re.split(r'[:,]', value.strip()) if p.strip()]
+  if not parts:
+    return ''
+  return ':'.join(TLS_GROUP_CANONICAL_MAP.get(p.lower(), p) for p in parts)
+
+def _validateTLSGroupsString(groupsStr):
+  if not groupsStr:
+    return None
+  try:
+    if hasattr(httplib2, '_build_ssl_context'):
+      httplib2._build_ssl_context(True, None, tls_groups=groupsStr)
+    else:
+      ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+      if hasattr(ctx, 'set_groups'):
+        ctx.set_groups(groupsStr)
+    return None
+  except (ssl.SSLError, NotImplementedError, ValueError) as e:
+    return str(e)
+
+def _getEffectiveNonGoogleTLSGroups():
+  return GC.Values.get(GC.TLS_NON_GOOGLE_GROUPS, '') or GC.Values.get(GC.TLS_GROUPS, '')
+
+def _getEffectiveTLSGroupsForHost(authority):
+  if _isGoogleHost(authority):
+    return GC.Values.get(GC.TLS_GROUPS, '')
+  return _getEffectiveNonGoogleTLSGroups()
+
+def _isTLSHandshakeConfigError(e):
+  if isinstance(e, (ssl.CertificateError, getattr(ssl, 'SSLCertVerificationError', ()))) or 'certificate_verify_failed' in str(e).lower() or 'certificate verify failed' in str(e).lower():
+    return False
+  msgLow = str(e).lower()
+  return any(term in msgLow for term in TLS_HANDSHAKE_CONFIG_TERMS)
+
+def handleServerError(e, host=None):
   errMsg = str(e)
-  if 'setting tls' not in errMsg:
+  if not _isTLSHandshakeConfigError(e):
     systemErrorExit(NETWORK_ERROR_RC, errMsg)
   stderrErrorMsg(errMsg)
+  if host and not _isGoogleHost(host):
+    nonGoogleGroups = _getEffectiveNonGoogleTLSGroups()
+    if nonGoogleGroups:
+      if not GC.Values.get(GC.TLS_NON_GOOGLE_GROUPS, ''):
+        writeStderr(Msg.TLS_NON_GOOGLE_GROUPS_INHERITED_FAILED.format(host, nonGoogleGroups))
+      else:
+        writeStderr(Msg.TLS_NON_GOOGLE_GROUPS_FAILED.format(host, nonGoogleGroups))
+      systemErrorExit(NETWORK_ERROR_RC, None)
+  tlsGroups = GC.Values.get(GC.TLS_GROUPS, '')
+  if tlsGroups:
+    hostSuffix = f' with {host}' if host else ''
+    writeStderr(Msg.TLS_GROUPS_FAILED.format(hostSuffix, tlsGroups))
+    systemErrorExit(NETWORK_ERROR_RC, None)
   writeStderr(Msg.DISABLE_TLS_MIN_MAX)
   systemErrorExit(NETWORK_ERROR_RC, None)
 
-def getHttpObj(cache=None, timeout=None, override_min_tls=None, override_max_tls=None):
+class GAMHttp(httplib2.Http):
+  ''' httplib2.Http subclass enforcing tls_groups for Google hosts and tls_non_google_groups for non-Google hosts. '''
+  def __init__(self, *args, google_tls_groups='', non_google_tls_groups='', **kwargs):
+    self._google_tls_groups = google_tls_groups or ''
+    self._non_google_tls_groups = non_google_tls_groups or ''
+    self._init_args = args
+    self._init_kwargs = dict(kwargs)
+    self._non_google_http = None
+    self._non_google_lock = threading.Lock()
+    if hasattr(httplib2, 'set_tls_groups'):
+      kwargs['tls_groups'] = self._google_tls_groups
+    super().__init__(*args, **kwargs)
+
+  def __getstate__(self):
+    state = super().__getstate__()
+    state.pop('_non_google_lock', None)
+    state.pop('_non_google_http', None)
+    return state
+
+  def __setstate__(self, state):
+    super().__setstate__(state)
+    self._non_google_http = None
+    self._non_google_lock = threading.Lock()
+
+  def _get_non_google_http(self):
+    if self._non_google_http is None:
+      with self._non_google_lock:
+        if self._non_google_http is None:
+          ext_kwargs = dict(self._init_kwargs)
+          if hasattr(httplib2, 'set_tls_groups'):
+            ext_kwargs['tls_groups'] = self._non_google_tls_groups
+          ext_http = httplib2.Http(*self._init_args, **ext_kwargs)
+          ext_http.redirect_codes = self.redirect_codes
+          self._non_google_http = ext_http
+    self._non_google_http.follow_redirects = self.follow_redirects
+    self._non_google_http.follow_all_redirects = self.follow_all_redirects
+    self._non_google_http.forward_authorization_headers = self.forward_authorization_headers
+    return self._non_google_http
+
+  def request(self, uri, method='GET', body=None, headers=None,
+              redirections=httplib2.DEFAULT_MAX_REDIRECTS, connection_type=None):
+    if self._google_tls_groups != self._non_google_tls_groups:
+      netloc = urlparse(uri).netloc
+      if netloc and not _isGoogleHost(netloc):
+        ext_http = self._get_non_google_http()
+        try:
+          return ext_http.request(uri, method=method, body=body, headers=headers,
+                                  redirections=redirections, connection_type=connection_type)
+        finally:
+          self.connections.update(ext_http.connections)
+    return super().request(uri, method=method, body=body, headers=headers,
+                           redirections=redirections, connection_type=connection_type)
+
+  def close(self):
+    if self._non_google_http is not None:
+      self._non_google_http.close()
+    super().close()
+
+def getHttpObj(cache=None, timeout=None, override_min_tls=None, override_max_tls=None, override_tls_groups=None):
   tls_minimum_version = override_min_tls if override_min_tls else GC.Values[GC.TLS_MIN_VERSION] if GC.Values[GC.TLS_MIN_VERSION] else None
   tls_maximum_version = override_max_tls if override_max_tls else GC.Values[GC.TLS_MAX_VERSION] if GC.Values[GC.TLS_MAX_VERSION] else None
-  httpObj = httplib2.Http(cache=cache,
-                          timeout=timeout,
-                          ca_certs=GC.Values[GC.CACERTS_PEM],
-                          disable_ssl_certificate_validation=GC.Values[GC.NO_VERIFY_SSL],
-                          tls_maximum_version=tls_maximum_version,
-                          tls_minimum_version=tls_minimum_version,
-                          enable_http2=not GC.Values[GC.FORCE_HTTP11],
-                          auto_downgrade_http2=GC.Values[GC.AUTO_DOWNGRADE_HTTP2])
+  google_groups = override_tls_groups if override_tls_groups is not None else GC.Values.get(GC.TLS_GROUPS, '')
+  non_google_groups = override_tls_groups if override_tls_groups is not None else _getEffectiveNonGoogleTLSGroups()
+  httpObj = GAMHttp(cache=cache,
+                    timeout=timeout,
+                    ca_certs=GC.Values[GC.CACERTS_PEM],
+                    disable_ssl_certificate_validation=GC.Values[GC.NO_VERIFY_SSL],
+                    tls_maximum_version=tls_maximum_version,
+                    tls_minimum_version=tls_minimum_version,
+                    enable_http2=not GC.Values[GC.FORCE_HTTP11],
+                    auto_downgrade_http2=GC.Values[GC.AUTO_DOWNGRADE_HTTP2],
+                    google_tls_groups=google_groups,
+                    non_google_tls_groups=non_google_groups)
   httpObj.redirect_codes = set(httpObj.redirect_codes) - {308}
   return httpObj
 
@@ -4721,7 +4920,7 @@ def doGAMCheckForUpdates(forceCheck, quiet=False, currentVersion=None, always=Fa
           google.auth.exceptions.TransportError,
           RuntimeError, ConnectionError, OSError) as e:
     if forceCheck:
-      handleServerError(e)
+      handleServerError(e, host=urlparse(GAM_LATEST_RELEASE).netloc)
 
 def _getGAMUpdateAsset(assets):
   def _versionTuple(version):
@@ -4832,7 +5031,7 @@ def doGAMUpdate(release_data, quiet=False, targetPath=None, install=False):
   except (httplib2.HttpLib2Error, httplib2.ServerNotFoundError,
           google.auth.exceptions.TransportError,
           RuntimeError, ConnectionError, OSError) as e:
-    handleServerError(e)
+    handleServerError(e, host=urlparse(asset['browser_download_url']).netloc)
   if resp.status != 200:
     systemErrorExit(NETWORK_ERROR_RC, f'{resp.status}: {resp.reason}')
   digest = asset.get('digest') or ''
@@ -5280,7 +5479,9 @@ def getClientCredentials(forceRefresh=False, forceWrite=False, filename=None, ap
           if writeCreds or forceWrite:
             writeClientCredentials(credentials, filename or GC.Values[GC.OAUTH2_TXT])
           break
-        except (httplib2.HttpLib2Error, google.auth.exceptions.TransportError, RuntimeError) as e:
+        except (httplib2.HttpLib2Error, google.auth.exceptions.TransportError, RuntimeError, ssl.SSLError) as e:
+          if _isTLSHandshakeConfigError(e):
+            handleServerError(e)
           if n != triesLimit:
             waitOnFailure(n, triesLimit, NETWORK_ERROR_RC, str(e))
             continue
@@ -5363,12 +5564,16 @@ def getService(api, httpObj):
           continue
         systemErrorExit(INVALID_JSON_RC, str(e))
       except (http.client.ResponseNotReady, OSError, googleapiclient.errors.HttpError) as e:
+        if _isTLSHandshakeConfigError(e):
+          handleServerError(e)
         errMsg = f'Connection error: {str(e) or repr(e)}'
         if n != triesLimit:
           waitOnFailure(n, triesLimit, SOCKET_ERROR_RC, errMsg)
           continue
         systemErrorExit(SOCKET_ERROR_RC, errMsg)
       except (httplib2.HttpLib2Error, google.auth.exceptions.TransportError, RuntimeError) as e:
+        if _isTLSHandshakeConfigError(e):
+          handleServerError(e)
         if n != triesLimit:
           httpObj.connections = {}
           waitOnFailure(n, triesLimit, NETWORK_ERROR_RC, str(e))
@@ -5680,6 +5885,8 @@ def callGData(service, function,
         APIAccessDeniedExit()
       systemErrorExit(GOOGLE_API_ERROR_RC, f'{error_code} - {error_message}')
     except (httplib2.HttpLib2Error, google.auth.exceptions.TransportError, RuntimeError) as e:
+      if _isTLSHandshakeConfigError(e):
+        handleServerError(e)
       if n != triesLimit:
         waitOnFailure(n, triesLimit, NETWORK_ERROR_RC, str(e))
         continue
@@ -5690,6 +5897,8 @@ def callGData(service, function,
       handleOAuthTokenError(e, GDATA.SERVICE_NOT_APPLICABLE in throwErrors)
       raise GDATA.ERROR_CODE_EXCEPTION_MAP[GDATA.SERVICE_NOT_APPLICABLE](str(e))
     except (http.client.ResponseNotReady, OSError) as e:
+      if _isTLSHandshakeConfigError(e):
+        handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
       if n != triesLimit:
         waitOnFailure(n, triesLimit, SOCKET_ERROR_RC, errMsg)
@@ -5992,6 +6201,8 @@ def callGAPI(service, function,
     except googleapiclient.errors.MediaUploadSizeError as e:
       raise e
     except (httplib2.HttpLib2Error, google.auth.exceptions.TransportError, RuntimeError) as e:
+      if _isTLSHandshakeConfigError(e):
+        handleServerError(e)
       if n != triesLimit:
         service._http.connections = {}
         waitOnFailure(n, triesLimit, NETWORK_ERROR_RC, str(e))
@@ -6003,6 +6214,8 @@ def callGAPI(service, function,
       handleOAuthTokenError(e, GAPI.SERVICE_NOT_AVAILABLE in throwReasons)
       raise GAPI.REASON_EXCEPTION_MAP[GAPI.SERVICE_NOT_AVAILABLE](str(e))
     except (http.client.ResponseNotReady, OSError) as e:
+      if _isTLSHandshakeConfigError(e):
+        handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
       if n != triesLimit:
         waitOnFailure(n, triesLimit, SOCKET_ERROR_RC, errMsg)
@@ -10062,12 +10275,14 @@ def _getServerTLSUsed(location):
         ver = getattr(response, 'version', None)
         proto = ver_map.get(ver, f'HTTP/{ver // 10}.{ver % 10}' if isinstance(ver, int) else 'Unknown HTTP')
       return proto, tls_ver, cipher_name, tls_group
-    except (httplib2.HttpLib2Error, RuntimeError) as e:
+    except (httplib2.HttpLib2Error, RuntimeError, OSError) as e:
+      if _isTLSHandshakeConfigError(e):
+        handleServerError(e, host=netloc)
       if n != triesLimit:
         httpObj.connections = {}
         waitOnFailure(n, triesLimit, NETWORK_ERROR_RC, str(e))
         continue
-      handleServerError(e)
+      handleServerError(e, host=netloc)
 
 MACOS_CODENAMES = {
   10: {
@@ -10180,8 +10395,16 @@ def doCheckConnection():
       # e.verify_message contains the specific OpenSSL error string
       writeStdout(f'{not_okay}\n    Certificate verification failed: {e.verify_message}\n    Diagnostic Info:\n   {diag_info}\nIf you are behind a firewall / proxy server that does TLS / SSL inspection you may need to point GAM at your certificate authority file by setting cacerts_pem = /path/to/your/certauth.pem in gam.cfg.\n')
     except ssl.SSLError as e:
-      if e.reason == 'SSLV3_ALERT_HANDSHAKE_FAILURE':
-        writeStdout(f'{not_okay}\n    GAM expects to connect with TLS 1.3 or newer and that failed. If your firewall / proxy server is not compatible with TLS 1.3 then you can tell GAM to allow TLS 1.2 by setting tls_min_version = TLSv1.2 in gam.cfg.\n')
+      if e.reason in {'SSLV3_ALERT_HANDSHAKE_FAILURE', 'TLS_ALERT_HANDSHAKE_FAILURE'}:
+        activeGroups = _getEffectiveTLSGroupsForHost(host)
+        if activeGroups:
+          if _isGoogleHost(host):
+            writeStdout(f'{not_okay}\n    TLS handshake failed with {GC.TLS_GROUPS} = "{activeGroups}". Verify that {host} supports the configured TLS groups or clear {GC.TLS_GROUPS} in gam.cfg.\n')
+          else:
+            cfgVar = GC.TLS_NON_GOOGLE_GROUPS if GC.Values.get(GC.TLS_NON_GOOGLE_GROUPS, '') else GC.TLS_GROUPS
+            writeStdout(f'{not_okay}\n    TLS handshake failed with {cfgVar} = "{activeGroups}". Set {GC.TLS_NON_GOOGLE_GROUPS} in gam.cfg to groups supported by {host} (e.g. X25519:P-256:P-384).\n')
+        else:
+          writeStdout(f'{not_okay}\n    GAM expects to connect with TLS 1.3 or newer and that failed. If your firewall / proxy server is not compatible with TLS 1.3 then you can tell GAM to allow TLS 1.2 by setting tls_min_version = TLSv1.2 in gam.cfg.\n')
       elif e.reason == 'CERTIFICATE_VERIFY_FAILED':
         writeStdout(f'{not_okay}\n    Certificate verification failed. If you are behind a firewall / proxy server that does TLS / SSL inspection you may need to point GAM at your certificate authority file by setting cacerts_pem = /path/to/your/certauth.pem in gam.cfg.\n')
       elif e.strerror and e.strerror.startswith('TLS/SSL connection has been closed\n'):

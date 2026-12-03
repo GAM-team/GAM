@@ -606,6 +606,12 @@ timezone
         See: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
         Default: utc
         Range: utc|z|local|(+|-hh:mm)|<ValidTimezoneName>
+tls_groups
+        Allowed TLS key-exchange / post-quantum groups for Google https connections (Python 3.15+)
+        Requires default tls_min_version ('TLSv1_3') and tls_max_version ('')
+        '' - Use the SSL library default group negotiation (opportunistic X25519MLKEM768)
+        Colon- or comma-separated list of TLS group names (e.g. X25519MLKEM768, MLKEM1024, X25519:P-256:P-384)
+        Default: ''
 tls_max_version
         Allowed values: '', tlsv1_2, tlsv1.2, tlsv1_3, tlsv1.3
         The maximum TLS version to use in https connections
@@ -614,6 +620,12 @@ tls_min_version
         Allowed values: '', tlsv1_2, tlsv1.2, tlsv1_3, tlsv1.3
         The minimum TLS version to use in https connections
         Default: 'TLSv1_3'
+tls_non_google_groups
+        Allowed TLS key-exchange groups for non-Google https connections (e.g. github.com)
+        Requires default tls_min_version ('TLSv1_3') and tls_max_version ('')
+        '' - Inherit the value of tls_groups
+        Colon- or comma-separated list of TLS group names (e.g. X25519:P-256:P-384)
+        Default: ''
 todrive_cellnumberformat
         Set format for cells containing numbers
         '' - Numbers are formatted according to sheet setting
@@ -829,8 +841,10 @@ Section: DEFAULT
   smtp_password = ''
   smtp_username = ''
   timezone = utc
+  tls_groups = ''
   tls_max_version = ''
   tls_min_version = 'TLSv1_3'
+  tls_non_google_groups = ''
   todrive_clearfilter = false
   todrive_clientaccess = false
   todrive_conversion = true
@@ -1086,8 +1100,10 @@ smtp_host = ''
 smtp_password = ''
 smtp_username = ''
 timezone = utc
+tls_groups = ''
 tls_max_version = ''
 tls_min_version = 'TLSv1_3'
+tls_non_google_groups = ''
 todrive_clearfilter = false
 todrive_clientaccess = false
 todrive_conversion = true
