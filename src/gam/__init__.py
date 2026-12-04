@@ -2537,11 +2537,8 @@ def userServiceNotEnabledWarning(entityName, service, i=0, count=0):
                                  [Ent.Singular(Ent.USER), entityName, Msg.SERVICE_NOT_ENABLED.format(service)],
                                  currentCountNL(i, count)))
 
-def userAlertsServiceNotEnabledWarning(entityName, i=0, count=0):
-  userServiceNotEnabledWarning(entityName, 'Alerts', i, count)
-
 def userAnalyticsServiceNotEnabledWarning(entityName, i=0, count=0):
-  userServiceNotEnabledWarning(entityName, 'Alerts', i, count)
+  userServiceNotEnabledWarning(entityName, 'Analytics', i, count)
 
 def userCalServiceNotEnabledWarning(entityName, i=0, count=0):
   userServiceNotEnabledWarning(entityName, 'Calendar', i, count)
@@ -6096,7 +6093,7 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
       elif status == 'PERMISSION_DENIED' or 'the caller does not have permission' in lmessage or 'permission iam.serviceaccountkeys' in lmessage:
         if requiredScopes:
           message += f', {Msg.NO_SCOPES_FOR_API.format(API.findAPIforScope(requiredScopes))}'
-        error = makeErrorDict(http_status, GAPI.PERMISSION_DENIED, message)
+        error = makeErrorDict(http_status, reason if reason == GAPI.ACCESS_NOT_CONFIGURED else GAPI.PERMISSION_DENIED, message)
     elif http_status == 404:
       if status == 'NOT_FOUND' or 'requested entity was not found' in lmessage or 'does not exist' in lmessage:
         error = makeErrorDict(http_status, GAPI.NOT_FOUND, message)
@@ -41111,9 +41108,12 @@ def doShowConfigLicenseSKUs():
 
 def buildGAPIAlertCenterServiceObject():
   if not GC.Values[GC.ENABLE_DASA]:
-    return buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
-  ac = buildGAPIObject(API.ALERTCENTER)
-  return (GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_email'], ac)
+    _, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail(), displayError=True)
+  else:
+    ac = buildGAPIObject(API.ALERTCENTER)
+  if not ac:
+    sys.exit(GM.Globals[GM.SYSEXITRC])
+  return ac
 
 # gam delete alert <AlertID>
 # gam undelete alert <AlertID>
@@ -41126,18 +41126,14 @@ def doDeleteOrUndeleteAlert():
   else:
     action = 'undelete'
     kwargs = {'body': {'customerId': customerId} if customerId else {}}
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
+  ac = buildGAPIAlertCenterServiceObject()
   try:
     callGAPI(ac.alerts(), action,
-             throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND],
+             throwReasons=[GAPI.NOT_FOUND],
              alertId=alertId, **kwargs)
     entityActionPerformed([Ent.ALERT, alertId])
   except GAPI.notFound as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
 
 def _showAlertSettings(settings):
   notifications = settings.get('notifications', [])
@@ -41154,16 +41150,10 @@ def _showAlertSettings(settings):
 # gam show alertsettings
 def doShowAlertSettings():
   checkForExtraneousArguments()
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
-  try:
-    settings = callGAPI(ac.v1beta1(), 'getSettings',
-                        throwReasons=GAPI.ALERT_THROW_REASONS,
-                        customerId=_getCustomerIdNoC())
-    _showAlertSettings(settings)
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
+  ac = buildGAPIAlertCenterServiceObject()
+  settings = callGAPI(ac.v1beta1(), 'getSettings',
+                      customerId=_getCustomerIdNoC())
+  _showAlertSettings(settings)
 
 # gam update alertsettings <PubsubTopicName>
 def doUpdateAlertSettings(clear=False):
@@ -41173,17 +41163,11 @@ def doUpdateAlertSettings(clear=False):
   else:
     body = {'notifications': []}
   checkForExtraneousArguments()
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
-  try:
-    settings = callGAPI(ac.v1beta1(), 'updateSettings',
-                        throwReasons=GAPI.ALERT_THROW_REASONS,
-                        customerId=_getCustomerIdNoC(),
-                        body=body)
-    _showAlertSettings(settings)
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
+  ac = buildGAPIAlertCenterServiceObject()
+  settings = callGAPI(ac.v1beta1(), 'updateSettings',
+                      customerId=_getCustomerIdNoC(),
+                      body=body)
+  _showAlertSettings(settings)
 
 # gam clear alertsettings
 def doClearAlertSettings():
@@ -41214,19 +41198,15 @@ def doInfoAlert():
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     FJQC.GetFormatJSON(myarg)
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
+  ac = buildGAPIAlertCenterServiceObject()
   try:
     alert = callGAPI(ac.alerts(), 'get',
-                     throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND],
+                     throwReasons=[GAPI.NOT_FOUND],
                      customerId=_getCustomerIdNoC(),
                      alertId=alertId)
     _showAlert(alert, FJQC)
   except GAPI.notFound as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
 
 ALERT_ORDERBY_CHOICE_MAP = {
   'createdate': 'create_time',
@@ -41263,20 +41243,15 @@ def doPrintShowAlerts():
     kwargs.setdefault('pageSize', min(maxItems, 100))
   if csvPF and not FJQC.formatJSON:
     csvPF.SetSortTitles(['alertId', 'createTime', 'startTime', 'endTime', 'customerId', 'type', 'source', 'deleted'])
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
+  ac = buildGAPIAlertCenterServiceObject()
   try:
     alerts = callGAPIpages(ac.alerts(), 'list', 'alerts',
                            maxItems=maxItems,
-                           throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.INVALID_ARGUMENT],
+                           throwReasons=[GAPI.BAD_REQUEST, GAPI.INVALID_ARGUMENT],
                            customerId=_getCustomerIdNoC(),
                            orderBy=OBY.orderBy, **kwargs)
   except (GAPI.badRequest, GAPI.invalidArgument) as e:
     entityActionFailedWarning([Ent.ALERT, None], str(e))
-    return
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
     return
   if maxItems:
     alerts = alerts[:maxItems]
@@ -41310,21 +41285,17 @@ ALERT_TYPE_MAP = {
 
 # gam create alertfeedback <AlertID> not_useful|somewhat_useful|very_useful
 def doCreateAlertFeedback():
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
+  ac = buildGAPIAlertCenterServiceObject()
   alertId = getString(Cmd.OB_ALERT_ID)
   body = {'type': getChoice(ALERT_TYPE_MAP, mapChoice=True)}
   try:
     result = callGAPI(ac.alerts().feedback(), 'create',
-                      throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND],
+                      throwReasons=[GAPI.NOT_FOUND],
                       customerId=_getCustomerIdNoC(),
                       alertId=alertId, body=body)
     entityActionPerformed([Ent.ALERT, alertId, Ent.ALERT_FEEDBACK_ID, result['feedbackId']])
   except GAPI.notFound as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
 
 def _showAlertFeedback(feedback, FJQC, i=0, count=0):
   if FJQC.formatJSON:
@@ -41369,19 +41340,14 @@ def doPrintShowAlertFeedback():
       FJQC.GetFormatJSONQuoteChar(myarg, True)
   if csvPF and not FJQC.formatJSON:
     csvPF.SetSortTitles(['feedbackId', 'createTime', 'alertId', 'customerId', 'type', 'email'])
-  user, ac = buildGAPIAlertCenterServiceObject()
-  if not ac:
-    return
+  ac = buildGAPIAlertCenterServiceObject()
   try:
     feedbacks = callGAPIpages(ac.alerts().feedback(), 'list', 'feedback',
-                              throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.BAD_REQUEST],
+                              throwReasons=[GAPI.NOT_FOUND, GAPI.BAD_REQUEST],
                               customerId=_getCustomerIdNoC(),
                               alertId=alertId, **kwargs)
   except (GAPI.notFound, GAPI.badRequest) as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))
-    return
-  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
-    userAlertsServiceNotEnabledWarning(user)
     return
   for sk in OBY.items:
     if sk.endswith(' desc'):
