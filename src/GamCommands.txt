@@ -1604,8 +1604,10 @@ gam delete alert <AlertID>
 gam undelete alert <AlertID>
 gam info alert <AlertID> [formatjson]
 gam show alerts [filter <QueryAlert>] [orderby createtime [ascending|descending]]
+        [maxitems <Number>] [maxresults <Number>]
         [formatjson]
 gam print alerts [todrive <ToDriveAttribute>*] [filter <QueryAlert>] [orderby createtime [ascending|descending]]
+        [maxitems <Number>] [maxresults <Number>]
         [formatjson [quotechar <Character>]]
 
 gam create alertfeedback <AlertID> not_useful|somewhat_useful|very_useful

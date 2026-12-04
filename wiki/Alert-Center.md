@@ -42,12 +42,14 @@ gam undelete alert <AlertID>
 ```
 gam info alert <AlertID> [formatjson]
 gam show alerts [filter <QueryAlert>] [orderby createtime [ascending|descending]]
+        [maxitems <Number>] [maxresults <Number>]
         [formatjson]
 ```
 By default, Gam displays the information as an indented list of keys and values.
 * `formatjson` - Display the fields in JSON format.
 ```
 gam print alerts [todrive <ToDriveAttributes>*] [filter <QueryAlert>] [orderby createtime [ascending|descending]]
+        [maxitems <Number>] [maxresults <Number>]
         [formatjson [quotechar <Character>]]
 ```
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format,

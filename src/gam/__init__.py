@@ -17657,7 +17657,9 @@ def _getCustomerId():
 
 def _getCustomerIdNoC():
   customerId = GC.Values[GC.CUSTOMER_ID]
-  if customerId[0] == 'C':
+  if not customerId or customerId == GC.MY_CUSTOMER:
+    return None
+  if customerId[0] in {'C', 'c'}:
     return customerId[1:]
   return customerId
 
@@ -41107,17 +41109,24 @@ def doShowConfigLicenseSKUs():
   flushStderr()
   writeStdout(f"gam config license_skus \"{','.join(licenseSKUcounts)}\" save verify variables license_skus\n")
 
+def buildGAPIAlertCenterServiceObject():
+  if not GC.Values[GC.ENABLE_DASA]:
+    return buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  ac = buildGAPIObject(API.ALERTCENTER)
+  return (GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]['client_email'], ac)
+
 # gam delete alert <AlertID>
 # gam undelete alert <AlertID>
 def doDeleteOrUndeleteAlert():
   alertId = getString(Cmd.OB_ALERT_ID)
+  customerId = _getCustomerIdNoC()
   if Act.Get() == Act.DELETE:
     action = 'delete'
-    kwargs = {}
+    kwargs = {'customerId': customerId}
   else:
     action = 'undelete'
-    kwargs = {'body': {}}
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+    kwargs = {'body': {'customerId': customerId} if customerId else {}}
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
@@ -41145,12 +41154,13 @@ def _showAlertSettings(settings):
 # gam show alertsettings
 def doShowAlertSettings():
   checkForExtraneousArguments()
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
     settings = callGAPI(ac.v1beta1(), 'getSettings',
-                        throwReasons=GAPI.ALERT_THROW_REASONS)
+                        throwReasons=GAPI.ALERT_THROW_REASONS,
+                        customerId=_getCustomerIdNoC())
     _showAlertSettings(settings)
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
     userAlertsServiceNotEnabledWarning(user)
@@ -41163,12 +41173,13 @@ def doUpdateAlertSettings(clear=False):
   else:
     body = {'notifications': []}
   checkForExtraneousArguments()
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
     settings = callGAPI(ac.v1beta1(), 'updateSettings',
                         throwReasons=GAPI.ALERT_THROW_REASONS,
+                        customerId=_getCustomerIdNoC(),
                         body=body)
     _showAlertSettings(settings)
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
@@ -41203,12 +41214,13 @@ def doInfoAlert():
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     FJQC.GetFormatJSON(myarg)
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
     alert = callGAPI(ac.alerts(), 'get',
                      throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND],
+                     customerId=_getCustomerIdNoC(),
                      alertId=alertId)
     _showAlert(alert, FJQC)
   except GAPI.notFound as e:
@@ -41222,13 +41234,16 @@ ALERT_ORDERBY_CHOICE_MAP = {
   }
 
 # gam show alerts [filter <String>] [orderby createtime [ascending|descending]]
+#	[maxitems <Integer>] [maxresults <Integer>]
 #	[formatjson]
 # gam print alerts [todrive <ToDriveAttribute>*] [filter <String>] [orderby createtime [ascending|descending]]
+#	[maxitems <Integer>] [maxresults <Integer>]
 #	[formatjson [quotechar <Character>]]
 def doPrintShowAlerts():
   csvPF = CSVPrintFile(['alertId', 'createTime']) if Act.csvFormat() else None
   FJQC = FormatJSONQuoteChar(csvPF)
   kwargs = {}
+  maxItems = 0
   OBY = OrderBy(ALERT_ORDERBY_CHOICE_MAP)
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
@@ -41238,16 +41253,24 @@ def doPrintShowAlerts():
       kwargs['filter'] = getString(Cmd.OB_STRING).replace("'", '"')
     elif myarg == 'orderby':
       OBY.GetChoice()
+    elif myarg == 'maxitems':
+      maxItems = getInteger(minVal=1)
+    elif myarg == 'maxresults':
+      kwargs['pageSize'] = getInteger(minVal=1, maxVal=1000)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
+  if maxItems:
+    kwargs.setdefault('pageSize', min(maxItems, 100))
   if csvPF and not FJQC.formatJSON:
     csvPF.SetSortTitles(['alertId', 'createTime', 'startTime', 'endTime', 'customerId', 'type', 'source', 'deleted'])
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
     alerts = callGAPIpages(ac.alerts(), 'list', 'alerts',
+                           maxItems=maxItems,
                            throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.INVALID_ARGUMENT],
+                           customerId=_getCustomerIdNoC(),
                            orderBy=OBY.orderBy, **kwargs)
   except (GAPI.badRequest, GAPI.invalidArgument) as e:
     entityActionFailedWarning([Ent.ALERT, None], str(e))
@@ -41255,6 +41278,8 @@ def doPrintShowAlerts():
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
     userAlertsServiceNotEnabledWarning(user)
     return
+  if maxItems:
+    alerts = alerts[:maxItems]
   if not csvPF:
     jcount = len(alerts)
     if not FJQC.formatJSON:
@@ -41285,7 +41310,7 @@ ALERT_TYPE_MAP = {
 
 # gam create alertfeedback <AlertID> not_useful|somewhat_useful|very_useful
 def doCreateAlertFeedback():
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   alertId = getString(Cmd.OB_ALERT_ID)
@@ -41293,11 +41318,12 @@ def doCreateAlertFeedback():
   try:
     result = callGAPI(ac.alerts().feedback(), 'create',
                       throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND],
+                      customerId=_getCustomerIdNoC(),
                       alertId=alertId, body=body)
     entityActionPerformed([Ent.ALERT, alertId, Ent.ALERT_FEEDBACK_ID, result['feedbackId']])
   except GAPI.notFound as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))
-  except (GAPI.serviceNotAvailable, GAPI.authError):
+  except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.permissionDenied):
     userAlertsServiceNotEnabledWarning(user)
 
 def _showAlertFeedback(feedback, FJQC, i=0, count=0):
@@ -41343,12 +41369,13 @@ def doPrintShowAlertFeedback():
       FJQC.GetFormatJSONQuoteChar(myarg, True)
   if csvPF and not FJQC.formatJSON:
     csvPF.SetSortTitles(['feedbackId', 'createTime', 'alertId', 'customerId', 'type', 'email'])
-  user, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail())
+  user, ac = buildGAPIAlertCenterServiceObject()
   if not ac:
     return
   try:
     feedbacks = callGAPIpages(ac.alerts().feedback(), 'list', 'feedback',
                               throwReasons=GAPI.ALERT_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.BAD_REQUEST],
+                              customerId=_getCustomerIdNoC(),
                               alertId=alertId, **kwargs)
   except (GAPI.notFound, GAPI.badRequest) as e:
     entityActionFailedWarning([Ent.ALERT_ID, alertId], str(e))

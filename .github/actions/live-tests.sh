@@ -271,7 +271,6 @@ else
 fi
 
 epoch_sec=$("${PYTHON}" -c "import time; print(int(time.time()))" | tr -d '\r')
-alert_since=$("${PYTHON}" -c "from datetime import datetime, timezone, timedelta; print((datetime.now(timezone.utc) - timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ'))" | tr -d '\r')
 run_tag="${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}"
 export newbase="gha_test_${JID}_${epoch_sec}_${run_tag}"
 export newuser="${newbase}@pdl.jaylee.us"
@@ -472,7 +471,9 @@ run_gam select nodasa redirect csv ./roles.csv print roles nosystemroles
 run_gam select nodasa info adminrole _HELP_DESK_ADMIN_ROLE
 run_gam select nodasa redirect csv ./chromehistory.csv print chromehistory platforms
 run_gam select nodasa redirect csv ./courses.csv print courses teacher "${reg_user1}"
-run_gam redirect csv ./alerts.csv print alerts filter "createTime >= '${alert_since}'"
+run_gam redirect csv ./alerts-dasa.csv print alerts maxitems 10
+run_gam show alertsettings
+run_gam select nodasa redirect csv ./alerts-dwd.csv print alerts maxitems 10
 
 cat > ./loop-user.csv <<EOF
 u,verb,obj
