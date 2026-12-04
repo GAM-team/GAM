@@ -17,6 +17,7 @@ Delegated admin service accounts (DASA) are regular [GCP service accounts](https
 ## Disadvantages
 * DASA accounts can only be delegated admins. [If a task requires super admin rights to perform](https://support.google.com/a/answer/2405986#:~:text=Only%20super%20administrators%20can...), DASA accounts won’t be able to do it.
 Not all Google Admin APIs work with DASA right now:
+  * Alert Center API calls require domain-wide delegation (DwD) and will fail with a DASA-only account
   * Classroom API calls do not return data
   * Cloud Identity Policies are not available
   * Contact API/People API calls for domain shared contacts will fail with a DASA account
@@ -49,8 +50,8 @@ gam create adminrole "Super OU Delegate" privileges all_ou
 6. Still in the admin console, head to Account > Account settings > Profile and record the Customer ID value. You’ll need this in the next steps.
 
 7. Now we need to tell GAM which Workspace / Cloud Identity domain to use. Remember, the DASA account in oauth2service.json is not a member of your domain. We can tell GAM7 which domain to use with gam.cfg variables:
-The following variables in `gam.cfg` must be set when `enable_dasa` is True: `admin_email`, `customer_id` and `domain`,
-`customer_id` may not be set to `my_customer`.
+The following variables in `gam.cfg` must be set when `enable_dasa` is True: `admin_email`, `customer_id` and `domain`.
+`admin_email` must be a Workspace administrator user in `domain` (not the `.iam.gserviceaccount.com` service account address), and `customer_id` may not be set to `my_customer`.
 
 
 ```

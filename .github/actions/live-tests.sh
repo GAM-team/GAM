@@ -471,9 +471,7 @@ run_gam select nodasa redirect csv ./roles.csv print roles nosystemroles
 run_gam select nodasa info adminrole _HELP_DESK_ADMIN_ROLE
 run_gam select nodasa redirect csv ./chromehistory.csv print chromehistory platforms
 run_gam select nodasa redirect csv ./courses.csv print courses teacher "${reg_user1}"
-run_gam redirect csv ./alerts-dasa.csv print alerts maxitems 10
-run_gam show alertsettings
-run_gam select nodasa redirect csv ./alerts-dwd.csv print alerts maxitems 10
+run_gam redirect csv ./alerts.csv print alerts maxitems 10
 
 cat > ./loop-user.csv <<EOF
 u,verb,obj

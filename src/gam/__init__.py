@@ -41107,7 +41107,9 @@ def doShowConfigLicenseSKUs():
   writeStdout(f"gam config license_skus \"{','.join(licenseSKUcounts)}\" save verify variables license_skus\n")
 
 def buildGAPIAlertCenterServiceObject():
-  _, ac = buildGAPIServiceObject(API.ALERTCENTER, None if GC.Values[GC.ENABLE_DASA] else _getAdminEmail(), displayError=True)
+  # Alert Center API does not support DASA service accounts (returns 403 permissionDenied
+  # even with customerId and Alert Center admin role privileges); always use DwD.
+  _, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail(), displayError=True)
   if not ac:
     sys.exit(GM.Globals[GM.SYSEXITRC])
   return ac
