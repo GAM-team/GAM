@@ -10,6 +10,11 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.54.00
+
+Allow configuring TLS key-exchange / PQC groups in gam.cfg via tls_groups (for Google endpoints) and
+tls_non_google_groups (for external endpoints such as github.com, inheriting tls_groups when unset).
+
 7.53.04
 
 Report negotiated TLS key-exchange / PQC algorithms in `gam version extended`.
