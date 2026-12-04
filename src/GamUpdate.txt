@@ -1,3 +1,10 @@
+7.54.00
+
+Allow configuring TLS key-exchange / PQC groups in gam.cfg via tls_groups (for Google endpoints) and
+tls_non_google_groups (for external endpoints such as github.com, inheriting tls_groups when unset).
+
+Support DASA on Alert Center API commands.
+
 7.53.04
 
 Report negotiated TLS key-exchange / PQC algorithms in `gam version extended`.
