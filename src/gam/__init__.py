@@ -41107,10 +41107,7 @@ def doShowConfigLicenseSKUs():
   writeStdout(f"gam config license_skus \"{','.join(licenseSKUcounts)}\" save verify variables license_skus\n")
 
 def buildGAPIAlertCenterServiceObject():
-  if not GC.Values[GC.ENABLE_DASA]:
-    _, ac = buildGAPIServiceObject(API.ALERTCENTER, _getAdminEmail(), displayError=True)
-  else:
-    ac = buildGAPIObject(API.ALERTCENTER)
+  _, ac = buildGAPIServiceObject(API.ALERTCENTER, None if GC.Values[GC.ENABLE_DASA] else _getAdminEmail(), displayError=True)
   if not ac:
     sys.exit(GM.Globals[GM.SYSEXITRC])
   return ac
