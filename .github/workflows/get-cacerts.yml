@@ -30,6 +30,7 @@ jobs:
 
       - name: Generate GAM-specific bundle with LE + Google roots
         run: |
+          set -euo pipefail
           OUTPUT_FILE="cacerts.pem"
           > "$OUTPUT_FILE"
 
@@ -38,7 +39,7 @@ jobs:
             local op_ca="$2"
             local label="$3"
             local tmp_cert=$(mktemp)
-            curl "$url" > "$tmp_cert"
+            curl -fsSL "$url" > "$tmp_cert"
             local issuer=$(openssl x509 -noout -issuer -in "$tmp_cert" | sed -e 's/^issuer= *//')
             local subject=$(openssl x509 -noout -subject -in "$tmp_cert" | sed -e 's/^subject= *//')
             local serial_hex=$(openssl x509 -noout -serial -in "$tmp_cert" | sed -e 's/^serial=//')
@@ -57,21 +58,72 @@ jobs:
             cat "$tmp_cert" >> "$OUTPUT_FILE"
             echo "" >> "$OUTPUT_FILE"
             rm "$tmp_cert"
-            }
+          }
 
           echo "#" >> "$OUTPUT_FILE"
           echo "# This is a custom certificate authority bundle for GAM" >> "$OUTPUT_FILE"
           echo "# It's composed of Let's Encrypt Root CAs and Google's" >> "$OUTPUT_FILE"
           echo "# certificate bundle. This should be the minimal list of" >> "$OUTPUT_FILE"
           echo "# CAs required to talk to Google and Github." >> "$OUTPUT_FILE"
-          echo"" >> "$OUTPUT_FILE"
+          echo "" >> "$OUTPUT_FILE"
           echo "Processing Let's Encrypt ISRG Root X1..."
           process_cert "https://letsencrypt.org/certs/isrgrootx1.pem" "Let's Encrypt" "ISRG Root X1"
           echo "Processing Let's Encrypt ISRG Root X2..."
           process_cert "https://letsencrypt.org/certs/isrg-root-x2.pem" "Let's Encrypt" "ISRG Root X2"
 
           echo "Appending Google's roots.pem..."
-          curl -s https://pki.goog/roots.pem >> "$OUTPUT_FILE"
+          curl -fsSL https://pki.goog/roots.pem >> "$OUTPUT_FILE"
+
+          echo "Adding key and signature algorithm metadata to certificate comments..."
+          python3 - "$OUTPUT_FILE" <<'PYEOF'
+          import re
+          import subprocess
+          import sys
+
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          def annotate_cert(match):
+              pem = match.group(0)
+              text = subprocess.check_output(
+                  ["openssl", "x509", "-noout", "-text"],
+                  input=pem.encode("utf-8"),
+              ).decode("utf-8")
+              pub_m = re.search(r"Public Key Algorithm:\s*(\S+)", text)
+              bits_m = re.search(r"Public-Key:\s*\((\d+)\s*bit", text)
+              curve_m = re.search(r"NIST CURVE:\s*(\S+)", text) or re.search(r"ASN1 OID:\s*(\S+)", text)
+              sig_m = re.search(r"Signature Algorithm:\s*(\S+)", text)
+
+              pub_alg = pub_m.group(1) if pub_m else "Unknown"
+              bits = bits_m.group(1) if bits_m else ""
+              if pub_alg in ("rsaEncryption", "rsassaPss"):
+                  alg_name = "RSA-PSS" if pub_alg == "rsassaPss" else "RSA"
+                  key_desc = f"{alg_name} {bits}".strip()
+              elif pub_alg == "id-ecPublicKey":
+                  key_desc = f"EC {bits}".strip()
+                  if curve_m:
+                      key_desc = f"{key_desc} ({curve_m.group(1)})"
+              else:
+                  key_desc = f"{pub_alg} {bits}".strip()
+
+              sig_desc = sig_m.group(1) if sig_m else "Unknown"
+              return (
+                  f"# Key Algorithm: {key_desc}\n"
+                  f"# Signature Algorithm: {sig_desc}\n"
+                  f"{pem}"
+              )
+
+          content = re.sub(r"^# (?:Key|Signature) Algorithm:.*\n", "", content, flags=re.M)
+          updated = re.sub(
+              r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
+              annotate_cert,
+              content,
+              flags=re.S,
+          )
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(updated)
+          PYEOF
           echo "Done! The new bundle has been saved to $OUTPUT_FILE."
 
       - name: Commit and push changes
