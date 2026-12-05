@@ -16,7 +16,7 @@ dependencies = [
     "google-api-python-client==2.202.0",
     "google-auth-httplib2==0.4.4",
     "google-auth-oauthlib==1.5.0",
-    "google-auth==2.62.2",
+    "google-auth==2.63.0",
     "modern-httplib2==1.32.1.post3",
     "lxml==6.1.3",
     "passlib==1.7.4",
