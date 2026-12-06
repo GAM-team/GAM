@@ -18,6 +18,28 @@ Choose one of the following:
 By default, a folder, `gam7`, is created in the default or specified path and the files are downloaded into that folder.
 Add the `-s` option to the end of the above commands to suppress creating the `gam7` folder; the files are downloaded directly into the default or specified path.
 
+#### Fish shell
+
+fish does not support Bash process substitution with `<(...)`. Pipe the installer to `psub` instead:
+
+```fish
+bash (curl -s -S -L https://git.io/gam-install | psub)
+```
+
+Arguments are appended after the command substitution. For example, to update GAM without creating a project or authorizations:
+
+```fish
+bash (curl -s -S -L https://git.io/gam-install | psub) -l
+```
+
+If you set `GAMCFGDIR` yourself, fish uses `set -x` rather than `export`:
+
+```fish
+set -x GAMCFGDIR "$HOME/GAMConfig"
+```
+
+To keep that setting for future fish sessions, add the same line to `~/.config/fish/config.fish`.
+
 If, when executing one of the above commands, you get an error message stating that Python is not installed,
 go here [Python](https://www.python.org/downloads/) and download/install Python. When the installation is complete,
 start a new terminal session and reissue the command from above.
