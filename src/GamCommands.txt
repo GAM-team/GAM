@@ -102,7 +102,7 @@ If an item contains spaces, it should be surrounded by ".
         banana|basil|blueberry|flamingo|graphite|grape|
         lavender|peacock|sage|tangerine|tomato
 <FileFormat> ::=
-        csv|doc|dot|docx|dotx|epub|html|jpeg|jpg|json|mht|odp|ods|odt|
+        csv|doc|dot|docx|dotx|epub|html|jpeg|jpg|json|md|mht|odp|ods|odt|
         pdf|png|ppt|pot|potx|pptx|rtf|svg|tsv|txt|xls|xlt|xlsx|xltx|zip|
         ms|microsoft|openoffice|
 <LabelColorHex> ::=
@@ -4753,6 +4753,7 @@ gam report <ActivityApplicationName> [todrive <ToDriveAttribute>*]
         [groupidfilter <String>] [resourcedetailsfilter <String>]
         [networkinfofilter <String>] [statusfilter <String>]
         [applicationinfofilter <String>] [includesensitivedata]
+        [devicefilter <String>] [agentinfofilter <String>]
         [notimesort]
         [maxactivities all|<Number>] [maxevents all|<Number>] [maxresults <Number>]
         [countsonly [bydate|summary] [eventrowfilter]]
