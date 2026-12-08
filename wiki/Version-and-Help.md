@@ -4,7 +4,7 @@
 Print the current version of Gam with details
 ```
 gam version
-GAM 7.54.00 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.55.00 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
 macOS Golden Gate 27.2.1 arm64
@@ -18,7 +18,7 @@ By default, Gam checks the time offset to `admin.googleapis.com`, use `location 
 the time offset to `<HostName>`.
 ```
 gam version timeoffset
-GAM 7.54.00 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.55.00 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
 macOS Golden Gate 27.2.1 arm64
@@ -32,7 +32,7 @@ By default, Gam checks the time offset to `admin.googleapis.com`, use `location 
 the time offset to `<HostName>`.
 ```
 gam version extended
-GAM 7.54.00 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.55.00 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
 macOS Golden Gate 27.2.1 arm64
@@ -40,24 +40,24 @@ Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
 Your system time differs from admin.googleapis.com by less than 1 second
-BoringSSL 20261124-2e33b24cdb5b (API v45)
+BoringSSL 20261202-20687c7c5016 (API v45)
 arrow 1.4.0
-chardet 7.4.3
-charset_normalizer 3.4.7
-cryptography 48.0.1
-filelock 3.29.4
-google-api-python-client 2.197.0
-google-auth-httplib2 0.4.0
-google-auth-oauthlib 1.4.0
-google-auth 2.55.1
-lxml 6.1.1
-httplib2 0.31.2
-passlib 1.7.4
+chardet 7.7.0
+charset_normalizer 3.5.3
+cryptography 50.0.2
+filelock 4.3.0
+google-api-python-client 2.202.0
+google-auth-httplib2 0.4.4
+google-auth-oauthlib 1.5.0
+google-auth 2.63.1
+lxml 6.1.3
+modern-httplib2 1.32.1-3
+passlib 1.9.5
 pathvalidate 3.3.1
-pyscard 2.3.0
-urllib3 2.7.0
-yubikey-manager 5.8.0
-admin.googleapis.com connects using HTTP/2 and TLSv1.3 TLS_AES_256_GCM_SHA384 (X25519MLKEM768)
+pyscard 2.3.2
+urllib3 2.8.0
+yubikey-manager 5.9.2
+aadmin.googleapis.com connects using HTTP/2 and TLSv1.3 TLS_AES_256_GCM_SHA384 (X25519MLKEM768)
 ```
 
 Print the current and latest versions of Gam and:
@@ -75,7 +75,7 @@ MacOS High Sierra 10.13.6 x86_64
 Path: /Users/gamteam/bin/gam7
 Version Check:
   Current: 5.35.08
-   Latest: 7.54.00
+   Latest: 7.55.00
 echo $?
 1
 ```
@@ -101,9 +101,9 @@ Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my
 Time: 2026-11-11T07:51:00-08:00
 Version Check:
   Current: 7.52.01
-   Latest: 7.54.00
-Downloading: https://github.com/GAM-team/GAM/releases/download/v7.54.00/gam-7.54.00-macos27.0-arm64.tar.xz
-GAM updated to version 7.54.00: /Users/gamteam/bin/gam7
+   Latest: 7.55.00
+Downloading: https://github.com/GAM-team/GAM/releases/download/v7.55.00/gam-7.55.00-macos27.0-arm64.tar.xz
+GAM updated to version 7.55.00: /Users/gamteam/bin/gam7
 ```
 
 Print the current and latest versions of Gam and download the latest version and install it in `<Path>`.
@@ -121,15 +121,15 @@ Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my
 Time: 2026-11-11T07:51:00-08:00
 Version Check:
   Current: None
-   Latest: 7.54.00
-Downloading: https://github.com/GAM-team/GAM/releases/download/v7.54.00/gam-7.54.00-macos27.0-arm64.tar.xz
-GAM 7.54.00 installed: <Path>
+   Latest: 7.55.00
+Downloading: https://github.com/GAM-team/GAM/releases/download/v7.55.00/gam-7.55.00-macos27.0-arm64.tar.xz
+GAM 7.55.00 installed: <Path>
 ```
 
 Print the current version number without details
 ```
 gam version simple
-7.54.00
+7.55.00
 ```
 In Linux/MacOS you can do:
 ```
@@ -139,7 +139,7 @@ echo $VER
 Print the current version of Gam and address of this Wiki
 ```
 gam help
-GAM 7.54.00 - https://github.com/GAM-team/GAM
+GAM 7.55.00 - https://github.com/GAM-team/GAM
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
 macOS Golden Gate 27.2.1 arm64
