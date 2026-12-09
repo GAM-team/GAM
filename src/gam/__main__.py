@@ -24,12 +24,17 @@ import sys
 #  sys.set_lazy_imports("all")
 
 import multiprocessing
-import platform
+#import platform
 
 import gam
 
 def main():
   gam.initializeLogging()
+  # Only what was typed is checked, never the values that csv substitutes into a command
+  badArg = gam.findCurlyQuotedArgument(sys.argv[1:])
+  if badArg is not None:
+    sys.stderr.write(f'{gam.ERROR_PREFIX}{gam.Msg.CURLY_QUOTES.format(badArg)}\n')
+    sys.exit(gam.USAGE_ERROR_RC)
   rc = gam.ProcessGAMCommand(sys.argv)
   try:
     sys.stdout.flush()

@@ -20,6 +20,8 @@
 
 import base64
 from datetime import datetime, timedelta
+from getpass import getpass
+import os
 from secrets import SystemRandom
 import string
 import sys
@@ -59,6 +61,15 @@ YUBIKEY_NOT_FOUND_RC = 87
 
 PIN_PUK_CHARS = string.ascii_letters+string.digits+string.punctuation
 
+# "yubikey_pin": "prompt" in oauth2service.json asks for the PIN instead of storing it
+YUBIKEY_PIN_PROMPT = 'prompt'
+YUBIKEY_PIN_ENV = 'GAM_YUBIKEY_PIN'
+runtimePin = None # Held in memory only; bulk commands hand it to their worker processes
+
+def setRuntimePin(pin):
+  global runtimePin
+  runtimePin = pin
+
 class YubiKey(google.auth.crypt.Signer):
 
   def __init__(self, service_account_info=None):
@@ -95,14 +106,52 @@ class YubiKey(google.auth.crypt.Signer):
     except CardConnectionException as err:
       systemErrorExit(YUBIKEY_CONNECTION_ERROR_RC, f'YubiKey - {err}')
 
+  def _getPin(self):
+    if self.pin != YUBIKEY_PIN_PROMPT:
+      return self.pin
+    if runtimePin is None:
+      pin = os.environ.get(YUBIKEY_PIN_ENV)
+      if not pin:
+        # A worker process (mplock set) or a script with no terminal must never wait for input
+        if mplock is not None or sys.stdin is None or not sys.stdin.isatty():
+          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {Msg.YUBIKEY_PIN_NOT_AVAILABLE.format(YUBIKEY_PIN_ENV)}')
+        pin = getpass('Enter your YubiKey PIN: ')
+        if not pin:
+          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {Msg.YUBIKEY_PIN_NOT_AVAILABLE.format(YUBIKEY_PIN_ENV)}')
+      setRuntimePin(pin)
+    return runtimePin
+
+  def check_pin(self):
+    '''Try the PIN once before worker processes start; 3 wrong attempts block PIV.
+       Returns the PIN that workers need, None if they can read it from oauth2service.json.'''
+    try:
+      conn = self._connect()
+      # With a stored PIN, a missing YubiKey is left for the command that needs it to report
+      if conn is None:
+        if self.pin != YUBIKEY_PIN_PROMPT:
+          return None
+        systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {Msg.IS_YUBIKEY_INSERTED}')
+      pin = self._getPin()
+      with conn:
+        try:
+          PivSession(conn).verify_pin(pin)
+        except InvalidPinError as err:
+          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
+    except ValueError as err:
+      systemErrorExit(YUBIKEY_VALUE_ERROR_RC, f'YubiKey - {err}')
+    except TypeError as err:
+      systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
+    return pin if self.pin == YUBIKEY_PIN_PROMPT else None
+
   def get_certificate(self):
     try:
+      pin = self._getPin()
       conn = self._connect()
       with conn:
         session = PivSession(conn)
-        if self.pin:
+        if pin:
           try:
-            session.verify_pin(self.pin)
+            session.verify_pin(pin)
           except InvalidPinError as err:
             systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
         try:
@@ -178,15 +227,16 @@ class YubiKey(google.auth.crypt.Signer):
       systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
 
   def sign(self, message):
+    pin = self._getPin()
     if mplock is not None:
       mplock.acquire()
     try:
       conn = self._connect()
       with conn:
         session = PivSession(conn)
-        if self.pin:
+        if pin:
           try:
-            session.verify_pin(self.pin)
+            session.verify_pin(pin)
           except InvalidPinError as err:
             systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
         try:
@@ -201,6 +251,7 @@ class YubiKey(google.auth.crypt.Signer):
       systemErrorExit(YUBIKEY_VALUE_ERROR_RC, f'YubiKey - {err}')
     except TypeError as err:
       systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
-    if mplock is not None:
-      mplock.release()
+    finally: # Also on error, or every other worker process waits for this lock forever
+      if mplock is not None:
+        mplock.release()
     return signed

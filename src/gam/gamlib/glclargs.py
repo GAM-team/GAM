@@ -1587,6 +1587,22 @@ class GamCLArgs():
   def QuotedArgumentList(items):
     return ' '.join([item if item and (item.find(' ') == -1) and (item.find(',') == -1) and (item.find("'") == -1) else '"'+item+'"' for item in items])
 
+# Command line as written to logs: the value that follows a password option is masked
+  PASSWORD_OPTIONS = {'password', 'notfoundpassword', 'notifypassword', 'smtppassword', 'smtpmsa.password'}
+  PASSWORD_KEYWORDS = {'blocklogin', 'prompt', 'random', 'uniqueprompt', 'uniquerandom'}
+
+  def LoggedArgumentList(self, items):
+    logged = []
+    maskNext = False
+    for item in items:
+      if maskNext and item and not item.startswith('~') and item.lower() not in self.PASSWORD_KEYWORDS:
+        logged.append('*****')
+        maskNext = False
+        continue
+      maskNext = item.lower().replace('_', '').lstrip('-') in self.PASSWORD_OPTIONS
+      logged.append(item)
+    return self.QuotedArgumentList(logged)
+
 # Mark bad argument in command line
   def CommandLineWithBadArgumentMarked(self, extraneous):
     if extraneous:
