@@ -10,6 +10,28 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.56.00
+
+Fixed commands that could act on the wrong items:
+* `sync license`, `update group|cigroup ... sync` and `user ... sync groups` match members and groups given as an alias or ID.
+* `sync license` with `allskus` compares each SKU with its own holders.
+* A query that is only spaces no longer selects every user or Chromebook.
+* `modify messages|threads` uses each user's own label IDs.
+* `transfer drive` uses each user's own orphan folder and reports shortcuts that were not transferred.
+
+Fixed crashes and ignored options:
+* `transfer ownership` and `claim ownership` continue when Google refuses one change.
+* `update cigroup` preview and email patterns, `delete project`, fields that Google omits.
+* `sync chatmembers` owner role and preview labels, inbound SSO assignment with `oidc_sso`.
+* The license `product|productid` option, `sync guardians` address case, `oauth create` with no free port.
+* `copy drivefile` keeps the color of the folder being copied.
+
+Added a prompt for the YubiKey PIN, an error for arguments wrapped in curly quotes, and a clearer permission denied message.
+
+Security fixes.
+
+Thanks to @gurugabe.
+
 7.55.00
 
 Many bug fixes thanks to @gurugabe.
