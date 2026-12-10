@@ -3106,11 +3106,19 @@ def readFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, newline=None,
       return None
     systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, e))
 
+# Create a file for credentials or passwords so that only its owner can read it. An existing file
+# keeps the permissions that were chosen for it. On Windows the folder's permissions apply.
+def makePrivateFile(filename):
+  if not sys.platform.startswith('win'):
+    os.close(os.open(filename, os.O_WRONLY | os.O_CREAT, 0o600))
+
 # Write a file
 def writeFile(filename, data, mode=DEFAULT_FILE_WRITE_MODE,
-              continueOnError=False, displayError=True):
+              continueOnError=False, displayError=True, private=False):
   try:
     if filename != '-':
+      if private:
+        makePrivateFile(os.path.expanduser(filename))
       kwargs = setEncoding(mode, None)
       with open(os.path.expanduser(filename), mode, **kwargs) as f:
         f.write(data)
@@ -3520,6 +3528,8 @@ def SetGlobalVariables():
     if not os.path.isdir(GC.Defaults[itemName]):
       try:
         os.makedirs(GC.Defaults[itemName])
+        if itemName == GC.CONFIG_DIR and not sys.platform.startswith('win'):
+          os.chmod(GC.Defaults[itemName], 0o700)
         printKeyValueList([Act.PerformedName(Act.CREATE), GC.Defaults[itemName]])
       except OSError as e:
         if not os.path.isdir(GC.Defaults[itemName]):
@@ -5416,7 +5426,7 @@ def writeClientCredentials(creds, filename):
     systemErrorExit(SYSTEM_ERROR_RC, str(e))
   GM.Globals[GM.DECODED_ID_TOKEN] = creds_data['decoded_id_token']
   if filename != '-':
-    writeFile(filename, json.dumps(creds_data, indent=2, sort_keys=True)+'\n')
+    writeFile(filename, json.dumps(creds_data, indent=2, sort_keys=True)+'\n', private=True)
   else:
     writeStdout(json.dumps(creds_data, ensure_ascii=False, indent=2, sort_keys=True)+'\n')
 
@@ -12622,7 +12632,7 @@ def _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo,
         "token_uri": "{API.GOOGLE_OAUTH2_TOKEN_ENDPOINT}"
     }}
 }}'''
-  writeFile(GC.Values[GC.CLIENT_SECRETS_JSON], cs_data, continueOnError=False)
+  writeFile(GC.Values[GC.CLIENT_SECRETS_JSON], cs_data, continueOnError=False, private=True)
   sys.stdout.write(Msg.TRUST_GAM_CLIENT_ID.format(GAM, client_id))
   readStdin('')
   if not _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, create_key):
@@ -13436,7 +13446,7 @@ def checkServiceAccount(users):
     GM.Globals[GM.OAUTH2SERVICE_JSON_DATA][API.OAUTH2SA_SCOPES] = saScopes
     writeFile(GC.Values[GC.OAUTH2SERVICE_JSON],
               json.dumps(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA], ensure_ascii=False, indent=2, sort_keys=True),
-              continueOnError=False)
+              continueOnError=False, private=True)
   checkScopes = sorted(checkScopesSet)
   jcount = len(checkScopes)
   printMessage(Msg.SYSTEM_TIME_STATUS)
@@ -13926,7 +13936,7 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
       invalidOauth2serviceJsonExit(str(e))
     GM.Globals[GM.OAUTH2SERVICE_JSON_DATA][API.OAUTH2SA_SCOPES] = GM.Globals[GM.SVCACCT_SCOPES]
     oauth2service_data = json.dumps(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA], ensure_ascii=False, indent=2, sort_keys=True)
-  writeFile(GC.Values[GC.OAUTH2SERVICE_JSON], oauth2service_data, continueOnError=False)
+  writeFile(GC.Values[GC.OAUTH2SERVICE_JSON], oauth2service_data, continueOnError=False, private=True)
   Act.Set(Act.UPDATE)
   entityActionPerformed([Ent.OAUTH2SERVICE_JSON_FILE, GC.Values[GC.OAUTH2SERVICE_JSON],
                          Ent.SVCACCT_KEY, newPrivateKeyId])
@@ -14132,7 +14142,7 @@ def doCreateGCPServiceAccount():
   sa_info['client_id'] = token_info['issued_to']
   sa_output = json.dumps(sa_info, ensure_ascii=False, indent=2, sort_keys=True)
   writeStdout(f'Writing SignJWT service account data:\n\n{sa_output}\n')
-  writeFile(GC.Values[GC.OAUTH2SERVICE_JSON], sa_output, continueOnError=False)
+  writeFile(GC.Values[GC.OAUTH2SERVICE_JSON], sa_output, continueOnError=False, private=True)
 
 # Audit command utilities
 def getAuditParameters(emailAddressRequired=True, requestIdRequired=True, destUserRequired=False):
@@ -48338,7 +48348,7 @@ def doCreateUser():
             GAPI.invalid, GAPI.invalidInput, GAPI.invalidParameter, GAPI.conditionNotMet, GAPI.limitExceeded) as e:
       entityActionFailedExit([Ent.USER, user], str(e))
   if PwdOpts.filename and PwdOpts.password:
-    writeFile(PwdOpts.filename, f'{user},{PwdOpts.password}\n', mode='a', continueOnError=True)
+    writeFile(PwdOpts.filename, f'{user},{PwdOpts.password}\n', mode='a', continueOnError=True, private=True)
   if addGroups:
     createUserAddToGroups(cd, result['primaryEmail'], addGroups, 0, 0)
   if addAliases:
@@ -48512,7 +48522,7 @@ def updateUsers(entityList):
                               userKey=userKey, body=body, fields=fields)
             entityActionPerformed([Ent.USER, user], i, count)
             if PwdOpts.filename and PwdOpts.password:
-              writeFile(PwdOpts.filename, f'{userKey},{PwdOpts.password}\n', mode='a', continueOnError=True)
+              writeFile(PwdOpts.filename, f'{userKey},{PwdOpts.password}\n', mode='a', continueOnError=True, private=True)
             if (parameters['notifyOnUpdate'] and notify['password'] and
                 (notify.get('recipients') or (parameters['notifyRecoveryEmail'] and result.get('recoveryEmail')))):
               recipients = notify['recipients']
@@ -48546,7 +48556,7 @@ def updateUsers(entityList):
                                     resolveConflictAccount=resolveConflictAccount)
                   entityActionPerformed([Ent.USER, body['primaryEmail']], i, count)
                   if PwdOpts.filename and PwdOpts.notFoundPassword:
-                    writeFile(PwdOpts.filename, f'{user},{PwdOpts.notFoundPassword}\n', mode='a', continueOnError=True)
+                    writeFile(PwdOpts.filename, f'{user},{PwdOpts.notFoundPassword}\n', mode='a', continueOnError=True, private=True)
                   if addGroups:
                     createUserAddToGroups(cd, result['primaryEmail'], addGroups, i, count)
                   if addAliases:
@@ -50978,7 +50988,7 @@ def doCreateInboundSSOCredential():
     privKey, pemData = _generatePrivateKeyAndPublicCert('', '', 'GAM', keySize, b64enc_pub=False)
     timestamp = arrow.now(GC.Values[GC.TIMEZONE]).strftime('%Y%m%d-%I%M%S')
     priv_file = f'privatekey-{timestamp}.pem'
-    writeFile(priv_file, privKey)
+    writeFile(priv_file, privKey, private=True)
     writeStdout(Msg.WROTE_PRIVATE_KEY_DATA.format(priv_file))
     pub_file = f'publiccert-{timestamp}.pem'
     writeFile(pub_file, pemData)
