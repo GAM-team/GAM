@@ -13,7 +13,7 @@
 - [Display Chat User Sections](#display-chat-user-sections)
 - [Manage Chat User Section Items](#manage-chat-user-section-items)
 - [Display Chat User Section Items](#display-chat-user-section-items)
-- [UI API member role mapping](#ui-api-mwmber-role-mapping)
+- [UI API member role mapping](#ui-api-member-role-mapping)
 - [Manage Chat Members](#manage-chat-members)
 - [Display Chat Members](#display-chat-members)
 - [Manage Chat Messages](#manage-chat-messages)

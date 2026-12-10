@@ -925,6 +925,18 @@ gam upload sakey [admin <EmailAddress>]
         (localkeysize 1024|2048|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 ```
+## Prepare a YubiKey to hold a Service Account key
+Reset the PIV application of a YubiKey and generate a new private key on it for GAM.
+
+**Warning:** the reset erases every certificate and private key already in the PIV application of that YubiKey,
+including any used for something other than GAM. GAM asks for confirmation before doing this, sets a new
+random PIN (displayed once, record it) and a new random PUK (not displayed).
+```
+gam yubikey resetpiv [yubikey_serialnumber <Number>]
+```
+The private key is created on the YubiKey and cannot be exported. To start using it, rotate or create
+the Service Account key with the `yubikey` options shown above.
+
 ## Manage Service Account access
 
 ## Full Service Account access
