@@ -4928,6 +4928,32 @@ def doGAMCheckForUpdates(forceCheck, quiet=False, currentVersion=None, always=Fa
     if forceCheck:
       handleServerError(e, host=urlparse(GAM_LATEST_RELEASE).netloc)
 
+def _linuxX86_64SupportsV3():
+  ''' Return False when running on an x86_64 Linux CPU that lacks x86-64-v3 instructions
+      required by Ubuntu 26.04+ (glibc 2.43+) builds; True otherwise. '''
+  for ld_so in ('/lib64/ld-linux-x86-64.so.2', '/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2'):
+    if os.path.isfile(ld_so) and os.access(ld_so, os.X_OK):
+      try:
+        res = subprocess.run([ld_so, '--help'], capture_output=True, text=True,
+                             timeout=5, env={**os.environ, 'LC_ALL': 'C'}, check=False)
+        if 'Subdirectories of glibc-hwcaps' in res.stdout:
+          return 'x86-64-v3 (supported' in res.stdout
+      except (OSError, subprocess.SubprocessError):
+        pass
+  try:
+    with open('/proc/cpuinfo', 'r', encoding='utf-8', errors='replace') as f:
+      for line in f:
+        if line.startswith('flags') and ':' in line:
+          flags = set(line.split(':', 1)[1].split())
+          required = {
+            'abm', 'avx', 'avx2', 'bmi1', 'bmi2', 'cx16', 'f16c', 'fma',
+            'lahf_lm', 'movbe', 'popcnt', 'sse4_1', 'sse4_2', 'ssse3', 'xsave',
+          }
+          return required.issubset(flags) and bool(flags & {'pni', 'sse3'})
+  except OSError:
+    pass
+  return True
+
 def _getGAMUpdateAsset(assets):
   def _versionTuple(version):
     return tuple(int(v) for v in version.split('.') if v.isdigit())
@@ -4952,6 +4978,8 @@ def _getGAMUpdateAsset(assets):
     except (AttributeError, OSError, ValueError):
       osVersion = '0'
   osVersion = _versionTuple(osVersion)
+  if not sys.platform.startswith(('win', 'darwin')) and arch == 'x86_64' and osVersion >= (2, 43) and not _linuxX86_64SupportsV3():
+    osVersion = (2, 42, 999)
   candidates = []
   for asset in assets:
     mg = pattern.match(asset['name'])

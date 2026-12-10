@@ -90,6 +90,48 @@ else
 fi
 }
 
+# GAM Linux x86_64 builds compiled on Ubuntu 26.04+ (glibc 2.43+) emit x86-64-v3
+# instructions (AVX2, BMI1/2, FMA, F16C, LZCNT/ABM, MOVBE). Return 0 if the local
+# CPU supports x86-64-v3 (or cannot be determined), 1 if it lacks x86-64-v3.
+supports_x86_64_v3()
+{
+  local ld_so ld_help
+  for ld_so in /lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2; do
+    if [ -x "$ld_so" ]; then
+      ld_help=$(LC_ALL=C "$ld_so" --help 2>/dev/null)
+      if printf '%s\n' "$ld_help" | grep -q 'Subdirectories of glibc-hwcaps'; then
+        printf '%s\n' "$ld_help" | grep -q 'x86-64-v3 (supported'
+        return $?
+      fi
+    fi
+  done
+  if [ -r /proc/cpuinfo ]; then
+    awk '
+      BEGIN { found = 0; ok = 1 }
+      /^flags[[:space:]]*:/ {
+        found = 1
+        sub(/^[^:]*:[[:space:]]*/, "")
+        n = split($0, f, /[[:space:]]+/)
+        delete has
+        for (i = 1; i <= n; i++) has[f[i]] = 1
+        req = "abm avx avx2 bmi1 bmi2 cx16 f16c fma lahf_lm movbe popcnt sse4_1 sse4_2 ssse3 xsave"
+        m = split(req, r, " ")
+        ok = (has["pni"] || has["sse3"])
+        for (i = 1; i <= m; i++) {
+          if (!has[r[i]]) ok = 0
+        }
+        exit
+      }
+      END {
+        if (!found) exit 0
+        exit (ok ? 0 : 1)
+      }
+    ' /proc/cpuinfo
+    return $?
+  fi
+  return 0
+}
+
 if [ "$gamversion" == "latest" ]; then
   release_url="https://api.github.com/repos/GAM-team/GAM/releases/latest"
 elif [ "$gamversion" == "prerelease" -o "$gamversion" == "draft" ]; then
@@ -202,9 +244,19 @@ case $gamos in
 	gam_x86_64_glibc_vers=$(echo -e "$download_urls" | \
 		grep --only-matching 'glibc[0-9\.]*\.tar\.xz$' \
 	        | cut -c 6-9 )
+	cpu_supports_x86_64_v3=true
+	if [ "$osversion" == "" ] && [ "$(uname -s)" == "Linux" ] && [ "$(uname -m)" == "x86_64" ]; then
+	  if ! supports_x86_64_v3; then
+	    cpu_supports_x86_64_v3=false
+	  fi
+	fi
 	useglibc="legacy"
         for gam_glibc_ver in $gam_x86_64_glibc_vers; do
 	  if version_gt $this_glibc_ver $gam_glibc_ver; then
+            if [ "$cpu_supports_x86_64_v3" = false ] && version_gt "$gam_glibc_ver" "2.43"; then
+              echo_yellow "CPU lacks x86-64-v3 instructions required by glibc$gam_glibc_ver build; falling back to an older glibc build..."
+              continue
+            fi
             useglibc="glibc$gam_glibc_ver"
             echo_green "Using GAM compiled against $useglibc"
             break
