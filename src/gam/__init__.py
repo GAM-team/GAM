@@ -12961,8 +12961,8 @@ def doCreateGCPFolder():
 #	[appname <String>] [supportemail <EmailAddress>]
 #	[projectname <ProjectName>] [parent <String>]
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
-#	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	[(algorithm KEY_ALG_RSA_2048)|
+#	 (localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)|
 #	 nokey]
 def doCreateProject():
@@ -13060,8 +13060,8 @@ def doCreateProject():
 # gam use project [admin <EmailAddress>] [project <ProjectID>]
 #	[appname <String>] [supportemail <EmailAddress>]
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
-#	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	[(algorithm KEY_ALG_RSA_2048)|
+#	 (localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)]
 def doUseProject():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON], GC.Values[GC.CLIENT_SECRETS_JSON]])
@@ -13266,8 +13266,8 @@ def doInfoCurrentProjectId():
 
 # gam create svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
-#	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	[(algorithm KEY_ALG_RSA_2048)|
+#	 (localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)]
 def doCreateSvcAcct():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON]])
@@ -13788,10 +13788,10 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
     while Cmd.ArgumentsRemaining():
       myarg = getArgument()
       if myarg == 'algorithm':
-        body['keyAlgorithm'] = getChoice(["key_alg_rsa_1024", "key_alg_rsa_2048"]).upper()
+        body['keyAlgorithm'] = getChoice(["key_alg_rsa_2048"]).upper()
         local_key_size = 0
       elif myarg == 'localkeysize':
-        local_key_size = int(getChoice(['1024', '2048', '4096']))
+        local_key_size = int(getChoice(['2048', '3072', '4096']))
       elif myarg == 'validityhours':
         validityHours = getInteger()
       elif myarg == 'yubikey':
@@ -13964,31 +13964,31 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
 
 # gam create sakey|sakeys
 # gam rotate sakey|sakeys retain_existing
-#	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	(localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	(algorithm KEY_ALG_RSA_2048)|
+#	(localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
 def doCreateSvcAcctKeys():
   doProcessSvcAcctKeys(mode='retainexisting')
 
 # gam update sakey|sakeys
 # gam rotate sakey|sakeys replace_current
-#	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	(localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	(algorithm KEY_ALG_RSA_2048)|
+#	(localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
 def doUpdateSvcAcctKeys():
   doProcessSvcAcctKeys(mode='replacecurrent')
 
 # gam replace sakey|sakeys
 # gam rotate sakey|sakeys retain_none
-#	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	(localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	(algorithm KEY_ALG_RSA_2048)|
+#	(localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
 def doReplaceSvcAcctKeys():
   doProcessSvcAcctKeys(mode='retainnone')
 
 # gam upload sakey|sakeys [admin <EmailAddress>]
-#	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-#	(localkeysize 1024|2048|4096 [validityhours <Number>])|
+#	(algorithm KEY_ALG_RSA_2048)|
+#	(localkeysize 2048|3072|4096 [validityhours <Number>])|
 #	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
 def doUploadSvcAcctKeys():
   login_hint = getEmailAddress(noUid=True) if checkArgumentPresent(['admin']) else None
@@ -47584,6 +47584,8 @@ class PasswordOptions():
           self.password = password
     elif up == 'hashFunction':
       body[up] = self.HASH_FUNCTION_MAP[myarg]
+      if body[up] in {'MD5', 'SHA-1'}:
+        stderrWarningMsg(Msg.WEAK_PASSWORD_HASH.format(body[up]))
       self.clearPassword = self.hashPassword = False
       self.b64DecryptPassword = myarg.startswith('base64')
     else:
@@ -50927,7 +50929,7 @@ def _processInboundSSOCredentialsResult(result, kvlist, function):
     entityActionPerformedMessage(kvlist, Msg.ACTION_IN_PROGRESS.format(f'{function} inboundssocredentials'))
 
 # gam create inboundssocredentials profile <SSOProfileItem>
-#	(pemfile <FileName>)|(generatekey [keysize 1024|2048|4096]) [replaceolddest]
+#	(pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceolddest]
 def doCreateInboundSSOCredential():
   ci = buildGAPIObject(API.CLOUDIDENTITY_INBOUND_SSO)
   mode = 'saml'
@@ -50950,7 +50952,7 @@ def doCreateInboundSSOCredential():
     elif myarg == 'replaceoldest':
       replaceOldest = True
     elif myarg == 'keysize':
-      keySize = int(getChoice(['1024', '2048', '4096']))
+      keySize = int(getChoice(['2048', '3072', '4096']))
     else:
       unknownArgumentExit()
   if not profile:

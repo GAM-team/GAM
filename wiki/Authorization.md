@@ -295,8 +295,8 @@ gam create project [admin <EmailAddress>] [project <ProjectID>]
         [projectname <ProjectName>] [parent <String>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)|
          nokey}
 ```
@@ -346,8 +346,8 @@ gam use project [admin <EmailAddress>] [project <ProjectID>]
         [appname <String>] [supportemail <EmailAddress>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)]
 ```
 * `admin <EmailAddress>` - Google Workspace admin/GCP project manager; if omitted, you will be prompted for the address
@@ -703,8 +703,8 @@ file or define a new section in `gam.cfg` that references a different `oauth2ser
 gam create|add svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)]
 ```
 * `<EmailAddress>` - Google Workspace admin/GCP project manager; if omitted, you will be prompted for the address
@@ -773,9 +773,7 @@ case if you have several users with Gam access where they will all access the sa
 You will distribute different `oauth2service.json` files to each user, each with its own private key.
 
 There are several methods for generating private keys:
-* `algorithm KEY_ALG_RSA_1024` - Google generates a 1024 bit key; not recommended
 * `algorithm KEY_ALG_RSA_2048` - Google generates a 2048 bit key
-* `localkeysize 1024` - Gam generates a 1024 bit key; this is not recommended
 * `localkeysize 2048` - Gam generates a 2048 bit key; this is the default
 * `localkeysize 4096` - Gam generates a 4096 bit key
 * `yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)]` - [Using GAM7 with a YubiKey](Using-GAM7-with-a-YubiKey)
@@ -811,12 +809,12 @@ Keep a good record of where each Service Account key is used as the keys themsel
 The two forms of the command are equivalent; the second form is used by Legacy GAM.
 ```
 gam create sakey
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakey retain_existing
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 ```
 To distribute `oauth2service.json` files with unique private keys perform the following steps:
@@ -845,12 +843,12 @@ see: [Upload a Service Account key to a service account without a valid private 
 The two forms of the command are equivalent; the second form is used by Legacy GAM.
 ```
 gam update sakey
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakey replace_current
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 ```
 ## Replace all existing Service Account keys
@@ -872,12 +870,12 @@ see: [Upload a Service Account key to a service account without a valid private 
 The two forms of the command are equivalent; the second form is used by Legacy GAM.
 ```
 gam replace sakeys
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakeys retain_none
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 ```
 ## Delete Service Account keys
@@ -921,8 +919,8 @@ The `oauth2service.json` file is updated with the new private key. If you had pr
 any `oauth2service.json` file to other users, you must redistribute the updated file with the new key.
 ```
 gam upload sakey [admin <EmailAddress>]
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 ```
 ## Manage Service Account access
