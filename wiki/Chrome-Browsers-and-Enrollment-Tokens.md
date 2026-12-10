@@ -249,7 +249,7 @@ virtualDeviceId
 ## Update Chrome browsers
 There are four attributes that can be set for a browser.
 ```
-gam update browser <BrowserDeviceEntity> <BrowserAttibute>+
+gam update browser <BrowserDeviceEntity> <BrowserAttribute>+
 ```
 
 ### Example: Add a new note to existing notes

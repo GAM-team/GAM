@@ -390,7 +390,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> show contacts
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|formatjson]
 ```
@@ -408,7 +408,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> print contacts [todrive <ToDriveAttribute>*]
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|(formatjson [quotechar <Character>])]
 ```

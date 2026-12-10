@@ -388,7 +388,7 @@
 <EventID> ::= <String>
 <EventName> ::= <String>
 <ExportItem> ::= <UniqueID>|<String>
-<ExportStatus> ::= completed|failed|inprogrsss
+<ExportStatus> ::= completed|failed|inprogress
 <FeatureName> ::= <String>
 <FieldName> ::= <String>
 <FileName> ::= <String>
@@ -497,7 +497,7 @@
 <ServiceAccountDisplayName> ::= <String>
         Maximum of 100 characters
 <ServiceAccountDescrition> ::= <String>
-       Maximum of 256 chcracters
+       Maximum of 256 characters
 <ServiceAccountEmail> ::= <ServiceAccountName>@<ProjectID>.iam.gserviceaccount.com
 <ServiceAccountUniqueID> ::= <Number>
 <ServiceAccountKey> ::= <String>

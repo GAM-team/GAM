@@ -256,7 +256,7 @@
         copyrequireswriterpermission|
         createddate|createdtime|
         description|
-        downloadrestictions|
+        downloadrestrictions|
         <DriveDownloadRestrictionsSubfieldName>|
         driveid|
         drivename|

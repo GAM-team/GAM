@@ -361,7 +361,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> show chatspaces
         [types <ChatSpaceTypeList>]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson]
 ```
 By default, chat spaces of all types are displayed.
@@ -377,7 +377,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> print chatspaces [todrive <ToDriveAttribute>*]
         [types <ChatSpaceTypeList>]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 ```
 By default, chat spaces of all types are displayed.
@@ -434,7 +434,7 @@ Only spaces of `<ChatSpaceType>` `space` are displayed; spaces of `<ChatSpaceTyp
 gam <UserItem> show chatspaces asadmin
         [query <String>] [querytime<String> <Time>]
         [orderby <ChatSpaceAdminOrderByFieldName> [ascending|descending]]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson]
 ```
 By default, all chat spaces of type SPACE are displayed.
@@ -452,7 +452,7 @@ By default, Gam displays the information as an indented list of keys and values.
 gam <UserItem> print chatspaces asadmin [todrive <ToDriveAttribute>*]
         [query <String>] [querytime<String> <Time>]
         [orderby <ChatSpaceAdminOrderByFieldName> [ascending|descending]]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 ```
 By default, all chat spaces of type SPACE are displayed.
@@ -1211,7 +1211,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ```
 gam config auto_batch_min 1 redirect csv ./ChatSpaces.csv multiprocess [todrive <ToDriveAttribute>*] redirect stdout - multiprocess redirect stderr <UserTypeEntity> print chatsacesp
         [types <ChatSpaceTypeList>]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 ```
 

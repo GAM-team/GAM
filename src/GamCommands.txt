@@ -494,7 +494,7 @@ If an item contains spaces, it should be surrounded by ".
 <EventID> ::= <String>
 <EventName> ::= <String>
 <ExportItem> ::= <UniqueID>|<String>
-<ExportStatus> ::= completed|failed|inprogrsss
+<ExportStatus> ::= completed|failed|inprogress
 <FeatureName> ::= <String>
 <FieldName> ::= <String>
 <FileName> ::= <String>
@@ -603,7 +603,7 @@ If an item contains spaces, it should be surrounded by ".
 <ServiceAccountDisplayName> ::= <String>
         Maximum of 100 characters
 <ServiceAccountDescrition> ::= <String>
-       Maximum of 256 chcracters
+       Maximum of 256 characters
 <ServiceAccountEmail> ::= <ServiceAccountName>@<ProjectID>.iam.gserviceaccount.com
 <ServiceAccountUniqueID> ::= <Number>
 <ServiceAccountKey> ::= <String>
@@ -1379,7 +1379,7 @@ must be last.
 
 <Select> <SelectInputFilter> <SelectOutputFilter> <Config> <Redirect> must come before all other arguments and in this order,  ... indicates that additional GAM arguments may appear.
 
-gam [<Select>] [<SelectFInputFilter>] [<SelectOutputilter>] [<Config>] [<Redirect>] ...
+gam [<Select>] [<SelectInputFilter>] [<SelectOutputFilter>] [<Config>] [<Redirect>] ...
 
 <Select> <SelectInputFilter> <SelectOutputFilter> <Config> <Redirect>] will not be shown in the following command descriptions but can be used with any Gam command.
 
@@ -1532,7 +1532,7 @@ gam upload sakey [admin <EmailAddress>]
 gam delete sakeys <ServiceAccountKeyList>+ [doit]
 gam show sakeys [all|system|user]
 
-gam yubikey resetpvi [yubikey_serialnumber <Number>]
+gam yubikey resetpiv [yubikey_serialnumber <Number>]
 gam rotate sakey yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>
 
 gam create [gcpserviceaccount|signjwtserviceaccount] [<EmailAddress>] [project <ProjectID>]
@@ -1640,7 +1640,7 @@ gam print alias|aliases [todrive <ToDriveAttribute>*]
         [suppressnoaliasrows]
         (addcsvdata <FieldName> <String>)*
 
-gam whatis <EmailItem> [noinfo] [noinivitablecheck]
+gam whatis <EmailItem> [noinfo] [noinvitablecheck]
 
 # Analytics Admin
 
@@ -1824,7 +1824,7 @@ gam calendar <CalendarEntity> printacl [todrive <ToDriveAttribute>*]
 The following attributes are equivalent:
         available - transparency transparent
         guestscantinviteothers - guestscaninviteothers False
-        guestscantseeothers - guestscanseeotherguests False
+        guestscantseeotherguests - guestscanseeotherguests False
         tentative - status tentative
 
 <EventImportAttribute> ::=
@@ -1847,7 +1847,7 @@ The following attributes are equivalent:
         (selectremoveattendees <UserTypeEntity>)
 
 <EventNotificationAttribute> ::=
-        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|enternalonly|none)
+        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|externalonly|none)
 
 The following attributes are equivalent:
         notifyattendees - sendupdates all
@@ -2072,10 +2072,10 @@ gam info chatspace <ChatSpace>
         [fields <ChatSpaceFieldNameList>]
         [formatjson]
 gam show chatspaces
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson]
 gam print chatspaces [todrive <ToDriveAttribute>*]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 
 <ChatMemberFieldName> ::=
@@ -2173,7 +2173,6 @@ gam info chatevent name <ChatEvent>
         browserversions|
         deviceid|
         extensioncount|
-        installedbrowserversion|
         lastactivitytime|
         lastdeviceuser|
         lastdeviceusers|
@@ -2190,13 +2189,12 @@ gam info chatevent name <ChatEvent>
         osversion|
         ou|
         policycount|
-        safebrowsingclickthroughcount|
         serialnumber|
         virtualdeviceid
 <BrowserFieldNameList> ::= "<BrowserFieldName>(,<BrowserFieldName>)*"
 
 <BrowserOrderByFieldName> ::=
-        annotatedassetid|assetassetid|
+        annotatedassetid|assetid|
         annotatedlocation|location|
         annotatednotes|notes|
         annotateduser|user|
@@ -2216,7 +2214,7 @@ gam info chatevent name <ChatEvent>
         policycount
 
 gam delete browser <BrowserPermanentID>
-gam update browser <BrowserEntity> <BrowserAttibute>+
+gam update browser <BrowserEntity> <BrowserAttribute>+
 gam move browsers ou|org|orgunit <OrgUnitPath>
         ((ids <BrowserPermanentIDList>) |
          (queries <QueryBrowserPermanentList> [querytime<String> <Time>]) |
@@ -2241,7 +2239,7 @@ gam print browsers [todrive <ToDriveAttribute>*]
         ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
         [querytime<String> <Time>]
         [orderby <BrowserOrderByFieldName> [ascending|descending]]
-        (basic|allields|full|annotated | 
+        (basic|allfields|full|annotated | 
          (<BrowserFieldName>* [fields <BrowserFieldNameList>]) |
          (rawfields "<BrowserFieldNameList>"))
         [sortheaders]
@@ -2876,7 +2874,7 @@ gam show chromeschemas
         [filter <String>]
         <ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
         [formatjson]
-gam print chromschemas [todrive <ToDriveAttribute>*]
+gam print chromeschemas [todrive <ToDriveAttribute>*]
         [filter <String>]
         <ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
         [[formatjson [quotechar <Character>]]
@@ -3089,7 +3087,7 @@ gam show channelcustomers
         updatetime
 <ChannelCustomerEntitlementFieldList> ::= "<ChannelCustomerEntitlementField>(,<ChannelCustomerEntitlementField>)*"
 
-gam print channelcustomercentitlements [todrive <ToDriveAttribute>*]
+gam print channelcustomerentitlements [todrive <ToDriveAttribute>*]
         ([resellerid <ResellerID>] [customerid <ChannelCustomerID>])
         (name accounts/<ResellerID>/customers/<ChannelCustomerID>)
         [fields <ChannelCustomerEntitlementsFieldList>]
@@ -3824,13 +3822,13 @@ gam print domaincontacts|peoplecontacts [todrive <ToDriveAttribute>*]
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
-        [coountsonly|(formatjson [quotechar <Character>])]
+        [countsonly|(formatjson [quotechar <Character>])]
 gam show domaincontacts|peoplecontacts
         [sources <PeopleSourceName>]
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
-        [coountsonly|formatjson]
+        [countsonly|formatjson]
 
 gam info people|peopleprofile <PeopleResourceNameEntity>
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
@@ -3839,12 +3837,12 @@ gam print people|peopleprofile [todrive <ToDriveAttribute>*]
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
-        [coountsonly|(formatjson [quotechar <Character>])]
+        [countsonly|(formatjson [quotechar <Character>])]
 gam show people|peopleprofile
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
-        [coountsonly|formatjson]
+        [countsonly|formatjson]
 
 # Email Audit Monitor
 
@@ -4116,7 +4114,7 @@ gam print group-members [todrive <ToDriveAttribute>*]
         [admincreatedmatch <Boolean>]
         [roles <GroupRoleList>] [members] [managers] [owners]
         [internal] [internaldomains all|primary|<DomainNameList>] [external]
-        [showallowexternal [<Boolean>]] [verifyallowexternal [<Boolean>]]
+        [verifyallowexternal [<Boolean>]]
         [membernames] [showdeliverysettings]
         <MembersFieldName>* [fields <MembersFieldNameList>]
         [notsuspended|suspended] [notarchived|archived]
@@ -4249,7 +4247,7 @@ gam print cigroup-members [todrive <ToDriveAttribute>*]
         [descriptionmatchpattern [not] <REMatchPattern>]
         [roles <GroupRoleList>] [members] [managers] [owners]
         [internal] [internaldomains all|primary|<DomainNameList>] [external]
-        [showallowexternal [<Boolean>]] [verifyallowexternal [<Boolean>]]
+        [verifyallowexternal [<Boolean>]]
         [types <CIGroupMemberTypeList>]
         [memberemaildisplaypattern|memberemailskippattern <REMatchPattern>]
         <CIGroupMembersFieldName>* [fields <CIGroupMembersFieldNameList>]
@@ -4415,14 +4413,14 @@ gam update deviceuserstate <DeviceUserEntity> [clientid <String>]
 # Cloud Identity Policies
 
 gam info policies <CIPolicyNameEntity>
-        [nowarnings] [noappnames] [noidmappimg]
+        [nowarnings] [noappnames] [noidmapping]
         [formatjson]
 gam print policies [todrive <ToDriveAttribute>*]
-        [filter <String>] [nowarnings] [noappnames] [noidmappimg]
+        [filter <String>] [nowarnings] [noappnames] [noidmapping]
         [group <REMatchPattern>] [ou|org|orgunit <REMatchPattern>]
         [formatjson [quotechar <Character>]]
 gam show policies
-        [filter <String>] [nowarnings] [noappnames] [noidmappimg]
+        [filter <String>] [nowarnings] [noappnames] [noidmapping]
         [group <REMatchPattern>] [ou|org|orgunit <REMatchPattern>]
         [formatjson]
 
@@ -5138,7 +5136,7 @@ gam print shareddriveorganizers [todrive <ToDriveAttribute>*]
         [domainlist <DomainList>]
         [includetypes <OrganizerTypeList>]
         [oneorganizer [<Boolean>]]
-        [shownorganizerdrives [false|true|only]]
+        [shownoorganizerdrives [false|true|only]]
         [includefileorganizers [<Boolean>]]
         [showorgunits [<Boolean>]]
         [delimiter <Character>]
@@ -5351,13 +5349,13 @@ In these commands, the Google administrator named in oauth2.txt is used.
 
 gam copy shareddriveacls <SharedDriveEntity> to <SharedDriveEntity>
         [adminaccess|asadmin]
-        [showpermissionsmessages [<Boolean>]]
+        [showpermissionmessages [<Boolean>]]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
         (mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
         (mappermissionsdomain <DomainName> <DomainName>)*
 gam sync shareddriveacls <SharedDriveEntity> with <SharedDriveEntity>
         [adminaccess|asadmin]
-        [showpermissionsmessages [<Boolean>]]
+        [showpermissionmessages [<Boolean>]]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
         (mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
         (mappermissionsdomain <DomainName> <DomainName>)*
@@ -5382,13 +5380,13 @@ In these commands, you specify an administrator and then indicate that you want 
 
 gam <UserTypeEntity> copy shareddriveacls <SharedDriveEntity> to <SharedDriveEntity>
         [adminaccess|asadmin]
-        [showpermissionsmessages [<Boolean>]]
+        [showpermissionmessages [<Boolean>]]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
         (mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
         (mappermissionsdomain <DomainName> <DomainName>)*
 gam <UserTypeEntity> sync shareddriveacls <SharedDriveEntity> with <SharedDriveEntity>
         [adminaccess|asadmin]
-        [showpermissionsmessages [<Boolean>]]
+        [showpermissionmessages [<Boolean>]]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
         (mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
         (mappermissionsdomain <DomainName> <DomainName>)*
@@ -5939,7 +5937,7 @@ gam download storagefile <StorageBucketObjectName>
         im|ims|
         keyword|keywords|
         location|locations|
-        orgainzation|organizations|
+        organization|organizations|
         otheremail|otheremails|
         phone|phones|
         relation|relations|
@@ -6461,7 +6459,7 @@ gam <UserTypeEntity> print calendaracls <UserCalendarEntity> [todrive <ToDriveAt
 The following attributes are equivalent:
         available - transparency transparent
         guestscantinviteothers - guestscaninviteothers False
-        guestscantseeothers - guestscanseeotherguests False
+        guestscantseeotherguests - guestscanseeotherguests False
         tentative - status tentative
 
 <EventImportAttribute> ::=
@@ -6483,7 +6481,7 @@ The following attributes are equivalent:
         (selectremoveattendees <UserTypeEntity>)
 
 <EventNotificationAttribute> ::=
-        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|enternalonly|none)
+        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|externalonly|none)
 
 The following attributes are equivalent:
         notifyattendees - sendupdates all
@@ -6644,7 +6642,7 @@ gam <UserTypeEntity> print chatavailability [todrive <ToDriveAttribute>*]
 gam <UserTypeEntity> create chatspace
         [type <ChatSpaceType>] [announcement|collaboration]
         [restricted|(audience <String>)]
-        [externalusersrallowed <Boolean>]
+        [externalusersallowed <Boolean>]
         [members <UserTypeEntity>]
         [displayname <String>]
         [description <String>] [guidelines <String>]
@@ -6703,11 +6701,11 @@ gam <UserTypeEntity> info chatspacedm <UserItem>
         [formatjson]
 gam <UserTypeEntity> show chatspaces
         [types <ChatSpaceTypeList>]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson]
 gam <UserTypeEntity> print chatspaces [todrive <ToDriveAttribute>*]
         [types <ChatSpaceTypeList>]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 
 gam <UserItem> info chatspace asadmin <ChatSpace>
@@ -6716,12 +6714,12 @@ gam <UserItem> info chatspace asadmin <ChatSpace>
 gam <UserItem> show chatspaces asadmin
         [query <String>] [querytime<String> <Time>]
         [orderby <ChatSpaceAdminOrderByFieldName> [ascending|descending]]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson]
 gam <UserItem> print chatspaces asadmin [todrive <ToDriveAttribute>*]
         [query <String>] [querytime<String> <Time>]
         [orderby <ChatSpaceAdminOrderByFieldName> [ascending|descending]]
-        [fields <ChatSpaceFieldNameList>] [showaccessssettings]
+        [fields <ChatSpaceFieldNameList>] [showaccesssettings]
         [formatjson [quotechar <Character>]]
 
 gam <UserTypeEntity> create chatsection
@@ -6833,7 +6831,7 @@ gam <UserItem> print chatmembers asadmin [todrive <ToDriveAttribute>*]
 gam <UserTypeEntity> create chatmessage <ChatSpace>
         <ChatContent>
         [messageId <ChatMessageID>] [(thread <ChatThread>)|(threadkey <String>)]
-        [replyoption fail|fallback]
+        [replyoption fail|fallbacktonew]
         [returnidonly]
 gam <UserTypeEntity> update chatmessage name <ChatMessage>
         [<ChatContent>] [clearattachments <String>]
@@ -7165,12 +7163,12 @@ gam <UserTypeEntity> copy drivefile <DriveFileEntity>
         [copymergewithparentfolderpermissions [<Boolean>]]
         [copymergedtopfolderpermissions [<Boolean>]]
         [copytopfolderpermissions [<Boolean>]]
-        [copytopfolderiheritedpermissions [<Boolean>]]
-        [copytopfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+        [copytopfolderinheritedpermissions [<Boolean>]]
+        [copytopfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
         [copymergedsubfolderpermissions [<Boolean>]]
         [copysubfolderpermissions [<Boolean>]]
         [copysubfolderinheritedpermissions [<Boolean>]]
-        [copysubfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+        [copysubfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
         [copypermissionroles <DriveFileACLRoleList>]
         [copypermissiontypes <DriveFileACLTypeList>]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
@@ -7204,12 +7202,12 @@ gam <UserTypeEntity> move drivefile <DriveFileEntity> [newfilename <DriveFileNam
         [copymergewithparentfolderpermissions [<Boolean>]]
         [copymergedtopfolderpermissions [<Boolean>]]
         [copytopfolderpermissions [<Boolean>]]
-        [copytopfolderiheritedpermissions [<Boolean>]]
-        [copytopfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+        [copytopfolderinheritedpermissions [<Boolean>]]
+        [copytopfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
         [copymergedsubfolderpermissions [<Boolean>]]
         [copysubfolderpermissions [<Boolean>]]
         [copysubfolderinheritedpermissions [<Boolean>]]
-        [copysubfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+        [copysubfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
         [movefilepermissions [<Boolean>]]
         [excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
         (mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
@@ -7224,7 +7222,7 @@ gam <UserTypeEntity> get document <DriveFileEntity>
         [targetfolder <FilePath>] [targetname <FileName>]
         [donotfollowshortcuts [<Boolean>]] [overwrite [<Boolean>]]
 
-gam <UserTypeEntity> update docuument <DriveFileEntity>
+gam <UserTypeEntity> update document <DriveFileEntity>
         ((json [charset <Charset>] <SpreadsheetJSONUpdateRequest>) |
          (json file <FileName> [charset <Charset>]))
         [formatjson]
@@ -7648,7 +7646,7 @@ gam <UserTypeEntity> collect orphans
         copyrequireswriterpermission|
         createddate|createdtime|
         description|
-        downloadrestictions|
+        downloadrestrictions|
         <DriveDownloadRestrictionsSubfieldName>|
         driveid|
         drivename|
@@ -8253,7 +8251,7 @@ gam <UserTypeEntity> forward message|messages [recipient|to] <RecipientEntity>
          [labelids <LabelIDList>]
          [quick|notquick] [doit] [max_to_forward all|<Number>])|(ids <MessageIDEntity>)
         [subject <String>] [addorigfieldstosubject [<Boolean>]] [altcharset <String>]
-gam <UserTypeEntity> forward thread|thtreads [recipient|to] <RecipientEntity>
+gam <UserTypeEntity> forward thread|threads [recipient|to] <RecipientEntity>
         (((query <QueryGmail> [querytime<String> <Date>]*) (matchlabel <LabelName>) [or|and])+
          [labelids <LabelIDList>]
          quick|notquick] [doit] [max_to_forward all|<Number>])|(ids <ThreadIDEntity>)
@@ -8699,12 +8697,12 @@ gam <UserTypeEntity> info contacts
 
 gam <UserTypeEntity> show contacts
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|formatjson]
 gam <UserTypeEntity> print contacts [todrive <ToDriveAttribute>*]
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
         [allfields|(fields <PeopleFieldNameList>)] [[showgroups|showgroupnameslist] showmetadata]
         [countsonly|(formatjson [quotechar <Character>])]
 
@@ -9003,7 +9001,7 @@ gam <UserTypeEntity> print shareddriveorganizers [todrive <ToDriveAttribute>*]
         [domainlist <DomainList>]
         [includetypes <OrganizerTypeList>]
         [oneorganizer [<Boolean>]]
-        [shownorganizerdrives [false|true|only]]
+        [shownoorganizerdrives [false|true|only]]
         [includefileorganizers [<Boolean>]]
         [delimiter <Character>]
 
