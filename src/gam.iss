@@ -13,7 +13,8 @@ AppId={{D86B52B2-EFE9-4F9D-8BA3-9D84B9B2D319}
 AppName=GAM7
 AppVersion={#AppVersion}
 AppPublisher=GAM Team - google-apps-manager@googlegroups.com
-DefaultDirName={sd}\GAM7
+; Program Files only lets administrators change the files, and this folder is on the system PATH
+DefaultDirName={autopf}\GAM7
 LicenseFile=dist\gam\gam7\LICENSE
 PrivilegesRequired=admin
 ChangesEnvironment=yes
@@ -114,4 +115,100 @@ begin
     exit;
   end;
   Result := Pos(';' + Param + ';', ';' + OrigPath + ';') = 0;
+end;
+
+// --- 7. MOVE AN OLD {sd}\GAM7 INSTALL TO THE NEW DEFAULT FOLDER ---
+// Earlier installers used {sd}\GAM7 (normally C:\GAM7). A folder in the drive root lets ordinary users change
+// the files in it, and it is on the system PATH. An upgrade of an install in that folder moves GAM to the new
+// default folder: the old program files are uninstalled and the old PATH entry is removed. Files that were
+// not installed by GAM (your own scripts, CSV files) are left where they are.
+// To keep GAM in the old folder run the installer with /DIR="C:\GAM7".
+const
+  UNINSTALL_KEY = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{D86B52B2-EFE9-4F9D-8BA3-9D84B9B2D319}_is1';
+  ENVIRONMENT_KEY = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+function PreviousInstallDir(): String;
+begin
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, UNINSTALL_KEY, 'Inno Setup: App Path', Result) then
+    Result := ''
+  else
+    Result := RemoveBackslashUnlessRoot(Trim(Result));
+end;
+
+function IsOldDefaultDir(Dir: String): Boolean;
+begin
+  Result := (Dir <> '') and (CompareText(Dir, ExpandConstant('{sd}\GAM7')) = 0);
+end;
+
+procedure InitializeWizard();
+begin
+  // A folder given on the command line with /DIR= is used as it is
+  if (ExpandConstant('{param:DIR|}') = '') and IsOldDefaultDir(PreviousInstallDir()) then
+    WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7');
+end;
+
+procedure RemovePathEntry(Dir: String);
+var
+  OrigPath, Rest, Item, NewPath: String;
+  P: Integer;
+  Found: Boolean;
+begin
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, ENVIRONMENT_KEY, 'Path', OrigPath) then
+    Exit;
+  Rest := OrigPath;
+  NewPath := '';
+  Found := False;
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Item := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Item := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    if CompareText(RemoveBackslashUnlessRoot(Trim(Item)), Dir) = 0 then
+      Found := True
+    else
+    begin
+      if NewPath <> '' then
+        NewPath := NewPath + ';';
+      NewPath := NewPath + Item;
+    end;
+  end;
+  if Found then
+  begin
+    Log('Removing ' + Dir + ' from the system PATH');
+    RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, ENVIRONMENT_KEY, 'Path', NewPath);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  OldDir, NewDir: String;
+  Code: Integer;
+begin
+  Result := '';
+  OldDir := PreviousInstallDir();
+  NewDir := RemoveBackslashUnlessRoot(WizardDirValue());
+  if IsOldDefaultDir(OldDir) and (CompareText(OldDir, NewDir) <> 0) then
+  begin
+    Log('Moving GAM from ' + OldDir + ' to ' + NewDir);
+    // Uninstall first: both folders use one uninstall entry, which the new install writes afterwards
+    if FileExists(OldDir + '\unins000.exe') then
+    begin
+      if not Exec(OldDir + '\unins000.exe', '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code)
+         or (Code <> 0) then
+      begin
+        Result := 'The old GAM in ' + OldDir + ' could not be removed. Close any program using it and run this installer again, ' +
+                  'or run it with /DIR="' + OldDir + '" to keep GAM there.';
+        Exit;
+      end;
+    end;
+    RemovePathEntry(OldDir);
+  end;
 end;
