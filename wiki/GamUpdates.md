@@ -14,6 +14,8 @@ See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Ins
 
 Implemented option to prompt for the YubiKey PIN at runtime instead of storing it in oauth2service.json.
 
+See [Using GAM7 with a YubiKey](https://github.com/GAM-team/GAM/wiki/Using-GAM7-with-a-YubiKey)
+
 Thanks to @jay0lee.
 
 7.56.01
