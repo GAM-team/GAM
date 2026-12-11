@@ -10,6 +10,15 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.56.01
+
+Updated `gam <UserTypeEntity> print|show filecounts` to reflect that Shared Drives now
+have a capacity of 1000000 files/folders/shortcuts.
+
+Fall back from glibc 2.43+ on Linux x86_64 CPUs lacking x86-64-v3.
+
+Many documentation fixes thanks to @gurugabe.
+
 7.56.00
 
 Fixed commands that could act on the wrong items:
