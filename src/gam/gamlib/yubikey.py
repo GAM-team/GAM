@@ -20,8 +20,6 @@
 
 import base64
 from datetime import datetime, timedelta
-from getpass import getpass
-import os
 from secrets import SystemRandom
 import string
 import sys
@@ -31,6 +29,8 @@ from gam import mplock
 from gam import systemErrorExit
 from gam import readStdin
 from gam import writeStdout
+from gam import resolveYubiKeyPin
+from gam import clearYubiKeyPin
 
 from gam.gamlib import glmsgs as Msg
 
@@ -60,15 +60,6 @@ YUBIKEY_MULTIPLE_CONNECTED_RC = 86
 YUBIKEY_NOT_FOUND_RC = 87
 
 PIN_PUK_CHARS = string.ascii_letters+string.digits+string.punctuation
-
-# "yubikey_pin": "prompt" in oauth2service.json asks for the PIN instead of storing it
-YUBIKEY_PIN_PROMPT = 'prompt'
-YUBIKEY_PIN_ENV = 'GAM_YUBIKEY_PIN'
-runtimePin = None # Held in memory only; bulk commands hand it to their worker processes
-
-def setRuntimePin(pin):
-  global runtimePin
-  runtimePin = pin
 
 class YubiKey(google.auth.crypt.Signer):
 
@@ -106,67 +97,47 @@ class YubiKey(google.auth.crypt.Signer):
     except CardConnectionException as err:
       systemErrorExit(YUBIKEY_CONNECTION_ERROR_RC, f'YubiKey - {err}')
 
-  def _getPin(self):
-    if self.pin != YUBIKEY_PIN_PROMPT:
-      return self.pin
-    if runtimePin is None:
-      pin = os.environ.get(YUBIKEY_PIN_ENV)
-      if not pin:
-        # A worker process (mplock set) or a script with no terminal must never wait for input
-        if mplock is not None or sys.stdin is None or not sys.stdin.isatty():
-          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {Msg.YUBIKEY_PIN_NOT_AVAILABLE.format(YUBIKEY_PIN_ENV)}')
-        pin = getpass('Enter your YubiKey PIN: ')
-        if not pin:
-          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {Msg.YUBIKEY_PIN_NOT_AVAILABLE.format(YUBIKEY_PIN_ENV)}')
-      setRuntimePin(pin)
-    return runtimePin
+  def _resolve_pin(self):
+    """Resolve PIV PIN from literal config, GAM_YUBIKEY_PIN/cache, or interactive prompt."""
+    if isinstance(self.pin, str) and self.pin.lower() == 'prompt':
+      return resolveYubiKeyPin(allow_prompt=True)
+    if not self.pin:
+      return resolveYubiKeyPin(allow_prompt=False)
+    return self.pin
 
-  def check_pin(self):
-    '''Try the PIN once before worker processes start; 3 wrong attempts block PIV.
-       Returns the PIN that workers need, None if they can read it from oauth2service.json.'''
+  def _run_with_piv(self, action):
+    """Open a PIV session, verify PIN if configured, and run action(session)."""
     try:
-      conn = self._connect()
-      # With a stored PIN, a missing YubiKey is left for the command that needs it to report
-      if conn is None:
-        if self.pin != YUBIKEY_PIN_PROMPT:
-          return None
-        systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {Msg.IS_YUBIKEY_INSERTED}')
-      pin = self._getPin()
-      with conn:
-        try:
-          PivSession(conn).verify_pin(pin)
-        except InvalidPinError as err:
-          systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
-    except ValueError as err:
-      systemErrorExit(YUBIKEY_VALUE_ERROR_RC, f'YubiKey - {err}')
-    except TypeError as err:
-      systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
-    return pin if self.pin == YUBIKEY_PIN_PROMPT else None
-
-  def get_certificate(self):
-    try:
-      pin = self._getPin()
       conn = self._connect()
       with conn:
         session = PivSession(conn)
+        pin = self._resolve_pin()
         if pin:
           try:
             session.verify_pin(pin)
           except InvalidPinError as err:
+            clearYubiKeyPin()
             systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
         try:
-          cert = session.get_certificate(self.slot)
+          return action(session)
         except ApduError as err:
           systemErrorExit(YUBIKEY_APDU_ERROR_RC, f'YubiKey - {err}')
-      cert_pem = cert.public_bytes(serialization.Encoding.PEM).decode()
-      publicKeyData = base64.b64encode(cert_pem.encode())
-      if isinstance(publicKeyData, bytes):
-        publicKeyData = publicKeyData.decode()
-      return publicKeyData
     except ValueError as err:
       systemErrorExit(YUBIKEY_VALUE_ERROR_RC, f'YubiKey - {err}')
     except TypeError as err:
       systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
+
+  def verify_pin(self):
+    """Prompt (if configured) and verify the YubiKey PIV PIN once against the token."""
+    self._run_with_piv(lambda _session: None)
+
+  def get_certificate(self):
+    cert = self._run_with_piv(lambda session: session.get_certificate(self.slot))
+    cert_pem = cert.public_bytes(serialization.Encoding.PEM).decode()
+    publicKeyData = base64.b64encode(cert_pem.encode())
+    if isinstance(publicKeyData, bytes):
+      publicKeyData = publicKeyData.decode()
+    return publicKeyData
 
   def get_serial_number(self):
     try:
@@ -227,31 +198,15 @@ class YubiKey(google.auth.crypt.Signer):
       systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
 
   def sign(self, message):
-    pin = self._getPin()
     if mplock is not None:
       mplock.acquire()
     try:
-      conn = self._connect()
-      with conn:
-        session = PivSession(conn)
-        if pin:
-          try:
-            session.verify_pin(pin)
-          except InvalidPinError as err:
-            systemErrorExit(YUBIKEY_INVALID_PIN_RC, f'YubiKey - {err}')
-        try:
-          signed = session.sign(slot=self.slot,
-                                key_type=self.key_type,
-                                message=message,
-                                hash_algorithm=hashes.SHA256(),
-                                padding=padding.PKCS1v15())
-        except ApduError as err:
-          systemErrorExit(YUBIKEY_APDU_ERROR_RC, f'YubiKey - {err}')
-    except ValueError as err:
-      systemErrorExit(YUBIKEY_VALUE_ERROR_RC, f'YubiKey - {err}')
-    except TypeError as err:
-      systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {err} - {Msg.IS_YUBIKEY_INSERTED}')
-    finally: # Also on error, or every other worker process waits for this lock forever
+      return self._run_with_piv(
+        lambda session: session.sign(slot=self.slot,
+                                     key_type=self.key_type,
+                                     message=message,
+                                     hash_algorithm=hashes.SHA256(),
+                                     padding=padding.PKCS1v15()))
+    finally:
       if mplock is not None:
         mplock.release()
-    return signed

@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.56.01'
+__version__ = '7.56.02'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -46,6 +46,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formatdate
 from email.policy import SMTP as policySMTP
+import getpass
 import hashlib
 from html.entities import name2codepoint
 from html.parser import HTMLParser
@@ -5016,8 +5017,8 @@ def _startGAMUpdateWindows(gamPath, tempPath, latest_version, quiet=False):
   script = GAM_UPDATE_WINDOWS_SCRIPT.replace('@@QUIET@@', '$true' if quiet else '$false')
   for key, value in (('@@PID@@', str(os.getpid())), ('@@GAMPATH@@', gamPath),
                      ('@@TEMPPATH@@', tempPath), ('@@VERSION@@', latest_version)):
-    for quote in "'\u2018\u2019\u201a\u201b": # PowerShell treats all of these as a closing '
-      value = value.replace(quote, quote+quote)
+    for pquote in "'\u2018\u2019\u201a\u201b": # PowerShell treats all of these as a closing '
+      value = value.replace(pquote, pquote+pquote)
     script = script.replace(key, value)
   powershell = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   subprocess.Popen([powershell, '-NoProfile', '-NonInteractive', '-EncodedCommand',
@@ -5322,6 +5323,54 @@ def handleOAuthTokenError(e, softErrors, displayError=False, i=0, count=0):
       expiredRevokedOauth2TxtExit()
   stderrErrorMsg(f'Authentication Token Error - {errMsg}')
   APIAccessDeniedExit()
+
+_SECRET_PROMPT_LOCK = threading.RLock()
+
+def _hasInteractiveTTY():
+  """Return True when stdin is attached to an interactive terminal."""
+  return bool(sys.stdin is not None and hasattr(sys.stdin, 'isatty') and sys.stdin.isatty())
+
+def _resolveSecretPin(gmKey, envVar, promptText, label, rc, allow_prompt=True, exitOnError=True):
+  """Resolve a PIN/passphrase once per command from cache, env var, or TTY getpass."""
+  def _abort(msg):
+    if exitOnError:
+      systemErrorExit(rc, msg)
+
+  with _SECRET_PROMPT_LOCK:
+    cached = GM.Globals[gmKey]
+    if cached is not None:
+      return cached
+    env_val = os.environ.get(envVar) if envVar else None
+    if env_val:
+      GM.Globals[gmKey] = env_val
+      return env_val
+    if not allow_prompt:
+      return None
+    if not _hasInteractiveTTY():
+      _abort(f'{label} requires a PIN prompt, but no interactive TTY is available (set {envVar} or configure a PIN).')
+    try:
+      entered = getpass.getpass(promptText)
+    except (EOFError, KeyboardInterrupt, OSError) as e:
+      _abort(f'{label} PIN prompt aborted: {e}')
+    if not entered:
+      _abort(f'{label} PIN cannot be empty.')
+    GM.Globals[gmKey] = entered
+    return entered
+
+def resolveYubiKeyPin(allow_prompt=True):
+  """Resolve the YubiKey service account PIV PIN (#2021) via cache, GAM_YUBIKEY_PIN, or getpass."""
+  return _resolveSecretPin(
+    GM.YUBIKEY_PIN,
+    'GAM_YUBIKEY_PIN',
+    'Enter YubiKey PIV PIN: ',
+    'YubiKey',
+    YUBIKEY_INVALID_PIN_RC,
+    allow_prompt=allow_prompt,
+    exitOnError=True)
+
+def clearYubiKeyPin():
+  """Clear any cached YubiKey service account PIV PIN."""
+  GM.Globals[GM.YUBIKEY_PIN] = None
 
 def getOauth2TxtCredentials(exitOnError=True, api=None, noDASA=False, refreshOnly=False, noScopes=False):
   if not noDASA and GC.Values[GC.ENABLE_DASA] and api is not None:
@@ -10786,6 +10835,23 @@ def terminateStdQueueHandler(mpQueue, mpQueueHandler):
   mpQueue.put((0, GM.REDIRECT_QUEUE_EOF, None))
   mpQueueHandler.join()
 
+def _prepareBatchPinSecrets(items=None):
+  """Prompt/verify YubiKey (#2021) and DPoP PINs once in parent before spawning batch/csv workers."""
+  sa_data = GM.Globals[GM.OAUTH2SERVICE_JSON_DATA]
+  if not sa_data:
+    sa_file = GC.Values[GC.OAUTH2SERVICE_JSON]
+    if sa_file and os.path.isfile(sa_file):
+      raw = readFile(sa_file, continueOnError=True, displayError=False)
+      if raw:
+        try:
+          sa_data = json.loads(raw)
+        except (ValueError, TypeError):
+          sa_data = None
+  if isinstance(sa_data, dict) and sa_data.get('key_type') == 'yubikey' and GM.Globals[GM.YUBIKEY_PIN] is None:
+    pin_cfg = sa_data.get('yubikey_pin')
+    if (isinstance(pin_cfg, str) and pin_cfg.lower() == 'prompt') or os.environ.get('GAM_YUBIKEY_PIN'):
+      yubikey.YubiKey(sa_data).verify_pin()
+
 def ProcessGAMCommandMulti(pid, numItems, logCmd, mpQueueCSVFile, mpQueueStdout, mpQueueStderr,
                            debugLevel, todrive, printAguDomains,
                            printCrosOUs, printCrosOUsAndChildren,
@@ -10797,6 +10863,7 @@ def ProcessGAMCommandMulti(pid, numItems, logCmd, mpQueueCSVFile, mpQueueStdout,
                            csvRowFilter, csvRowFilterMode, csvRowDropFilter, csvRowDropFilterMode,
                            csvRowLimit,
                            showGettings, showGettingsGotNL,
+                           yubikeyPin,
                            args):
   global mplock
 
@@ -10804,6 +10871,7 @@ def ProcessGAMCommandMulti(pid, numItems, logCmd, mpQueueCSVFile, mpQueueStdout,
     initializeLogging()
     if multiprocessing.get_start_method() != 'fork':
       signal.signal(signal.SIGINT, signal.SIG_IGN)
+    GM.Globals[GM.YUBIKEY_PIN] = yubikeyPin
     GM.Globals[GM.API_CALLS_RETRY_DATA] = {}
     GM.Globals[GM.CMDLOG_LOGGER] = None
     GM.Globals[GM.CSVFILE] = {}
@@ -10897,22 +10965,9 @@ def checkChildProcessRC(rc):
     return not low <= rc <= high
   return low <= rc <= high
 
-def initGamWorker(l, yubiKeyPin=None):
+def initGamWorker(l):
   global mplock
   mplock = l
-  if yubiKeyPin is not None:
-    yubikey.setRuntimePin(yubiKeyPin)
-
-# Before bulk commands fan out: ask for and try the YubiKey PIN once, in this process
-def getYubiKeyPinForWorkers():
-  jsonData = readFile(GC.Values[GC.OAUTH2SERVICE_JSON], continueOnError=True, displayError=False)
-  try:
-    info = json.loads(jsonData) if jsonData else None
-  except ValueError:
-    info = None
-  if not isinstance(info, dict) or info.get('key_type') != 'yubikey' or not info.get('yubikey_pin'):
-    return None
-  return yubikey.YubiKey(info).check_pin()
 
 def MultiprocessGAMCommands(items, showCmds):
   def poolCallback(result):
@@ -10940,6 +10995,7 @@ def MultiprocessGAMCommands(items, showCmds):
 
   if not items:
     return
+  _prepareBatchPinSecrets(items)
   GM.Globals[GM.NUM_BATCH_ITEMS] = numItems = len(items)
   numPoolProcesses = min(numItems, GC.Values[GC.NUM_THREADS])
   if GC.Values[GC.MULTIPROCESS_POOL_LIMIT] == -1:
@@ -10948,16 +11004,15 @@ def MultiprocessGAMCommands(items, showCmds):
     parallelPoolProcesses = numPoolProcesses
   else:
     parallelPoolProcesses = min(numItems, GC.Values[GC.MULTIPROCESS_POOL_LIMIT])
-  workerPin = getYubiKeyPinForWorkers() # Before SIGINT is ignored so the prompt can be cancelled
 #  origSigintHandler = signal.signal(signal.SIGINT, signal.SIG_IGN)
   signal.signal(signal.SIGINT, signal.SIG_IGN)
   try:
     mpManager = multiprocessing.Manager()
     l = mpManager.Lock()
     if multiprocessing.get_start_method() != 'fork':
-      pool = mpManager.Pool(processes=numPoolProcesses, initializer=initGamWorker, initargs=(l, workerPin), maxtasksperchild=200)
+      pool = mpManager.Pool(processes=numPoolProcesses, initializer=initGamWorker, initargs=(l,), maxtasksperchild=200)
     else:
-      pool = multiprocessing.Pool(processes=numPoolProcesses, initializer=initGamWorker, initargs=(l, workerPin), maxtasksperchild=200)
+      pool = multiprocessing.Pool(processes=numPoolProcesses, initializer=initGamWorker, initargs=(l,), maxtasksperchild=200)
   except IOError as e:
     systemErrorExit(FILE_ERROR_RC, e)
   except AssertionError as e:
@@ -11059,6 +11114,7 @@ def MultiprocessGAMCommands(items, showCmds):
                                                   GC.Values[GC.CSV_OUTPUT_ROW_DROP_FILTER_MODE],
                                                   GC.Values[GC.CSV_OUTPUT_ROW_LIMIT],
                                                   GC.Values[GC.SHOW_GETTINGS], GC.Values[GC.SHOW_GETTINGS_GOT_NL],
+                                                  GM.Globals[GM.YUBIKEY_PIN],
                                                   item])
       poolProcessResults[0] += 1
       if parallelPoolProcesses > 0:
@@ -11130,10 +11186,11 @@ def MultiprocessGAMCommands(items, showCmds):
 
 def threadBatchWorker(showCmds=False, numItems=0):
   while True:
-    pid, item, logCmd = GM.Globals[GM.TBATCH_QUEUE].get()
+    pid, item, logCmd, childEnv = GM.Globals[GM.TBATCH_QUEUE].get()
     try:
       sysRC = subprocess.call(item, stdout=GM.Globals[GM.STDOUT].get(GM.REDIRECT_MULTI_FD, sys.stdout),
-                              stderr=GM.Globals[GM.STDERR].get(GM.REDIRECT_MULTI_FD, sys.stderr))
+                              stderr=GM.Globals[GM.STDERR].get(GM.REDIRECT_MULTI_FD, sys.stderr),
+                              env=childEnv)
       if showCmds:
         batchWriteStderr(f'{currentISOformatTimeStamp()},{pid}/{numItems},End,{sysRC},{logCmd}\n')
       if GM.Globals[GM.MULTIPROCESS_EXIT_CONDITION] is not None and checkChildProcessRC(sysRC):
@@ -11148,6 +11205,11 @@ TBATCH_COMMANDS = [Cmd.GAM_CMD, Cmd.COMMIT_BATCH_CMD, Cmd.EXECUTE_CMD, Cmd.PRINT
 def ThreadBatchGAMCommands(items, showCmds):
   if not items:
     return
+  _prepareBatchPinSecrets(items)
+  gamChildEnv = None
+  if GM.Globals[GM.YUBIKEY_PIN] is not None:
+    gamChildEnv = os.environ.copy()
+    gamChildEnv['GAM_YUBIKEY_PIN'] = GM.Globals[GM.YUBIKEY_PIN]
   pythonCmd = [sys.executable]
   if not getattr(sys, 'frozen', False): # we're not frozen
     pythonCmd.append(os.path.realpath(Cmd.Argument(0)))
@@ -11193,9 +11255,9 @@ def ThreadBatchGAMCommands(items, showCmds):
     else:
       logCmd = ''
     if item[0] == Cmd.GAM_CMD:
-      GM.Globals[GM.TBATCH_QUEUE].put((pid, pythonCmd+item[1:], logCmd))
+      GM.Globals[GM.TBATCH_QUEUE].put((pid, pythonCmd+item[1:], logCmd, gamChildEnv))
     else:
-      GM.Globals[GM.TBATCH_QUEUE].put((pid, item[1:], logCmd))
+      GM.Globals[GM.TBATCH_QUEUE].put((pid, item[1:], logCmd, None))
     numThreadsInUse += 1
   GM.Globals[GM.TBATCH_QUEUE].join()
   if showCmds:
@@ -12963,7 +13025,7 @@ def doCreateGCPFolder():
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
 #	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)|
+#	 (yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])|
 #	 nokey]
 def doCreateProject():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON], GC.Values[GC.CLIENT_SECRETS_JSON]])
@@ -13062,7 +13124,7 @@ def doCreateProject():
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
 #	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)]
+#	 (yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])]
 def doUseProject():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON], GC.Values[GC.CLIENT_SECRETS_JSON]])
   _, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key = _getLoginHintProjectInfo(False)
@@ -13268,7 +13330,7 @@ def doInfoCurrentProjectId():
 #	[saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>] [sadescription <ServiceAccountDescription>]
 #	[(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	 (localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	 (yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)]
+#	 (yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])]
 def doCreateSvcAcct():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON]])
   _, httpObj, login_hint, projects = _getLoginHintProjects(createSvcAcctCmd=True)
@@ -13799,7 +13861,7 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
       elif myarg == 'yubikeyslot':
         new_data['yubikey_slot'] = getString(Cmd.OB_STRING).upper()
       elif myarg == 'yubikeypin':
-        new_data['yubikey_pin'] = readStdin('Enter your YubiKey PIN: ')
+        new_data['yubikey_pin'] = readStdin('Enter your YubiKey PIN (or "prompt" to ask at runtime): ')
       elif myarg == 'yubikeyserialnumber':
         new_data['yubikey_serial_number'] = getInteger()
       else:
@@ -13966,7 +14028,7 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
 # gam rotate sakey|sakeys retain_existing
 #	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	(localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
+#	(yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])
 def doCreateSvcAcctKeys():
   doProcessSvcAcctKeys(mode='retainexisting')
 
@@ -13974,7 +14036,7 @@ def doCreateSvcAcctKeys():
 # gam rotate sakey|sakeys replace_current
 #	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	(localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
+#	(yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])
 def doUpdateSvcAcctKeys():
   doProcessSvcAcctKeys(mode='replacecurrent')
 
@@ -13982,14 +14044,14 @@ def doUpdateSvcAcctKeys():
 # gam rotate sakey|sakeys retain_none
 #	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	(localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
+#	(yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])
 def doReplaceSvcAcctKeys():
   doProcessSvcAcctKeys(mode='retainnone')
 
 # gam upload sakey|sakeys [admin <EmailAddress>]
 #	(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
 #	(localkeysize 1024|2048|4096 [validityhours <Number>])|
-#	(yubikey yubikey_pin yubikey_slot AUTHENTICATION yubikey_serialnumber <String>)
+#	(yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])
 def doUploadSvcAcctKeys():
   login_hint = getEmailAddress(noUid=True) if checkArgumentPresent(['admin']) else None
   httpObj, _ = getCRMService(login_hint)
@@ -45453,7 +45515,7 @@ VAULT_QUERY_ARGS = [
 # drive
   'driveclientsideencryption', 'driveversiondate', 'includeshareddrives', 'includeteamdrives', 'shareddrivesoption',
 # hangoutsChat
-  'includerooms', 
+  'includerooms',
 # mail
   'mailclientsideencryption', 'excludedrafts',
 # voice
