@@ -4,7 +4,7 @@ and all necessary authentications.
 
 - [Drive API v2 to Drive API v3](Drive-REST-API-v3)
 - [Downloads-Installs](Downloads-Installs)
-- [Linux and MacOS and Google Cloud Shell](#linux-and-mac-os-and-google-cloud-shell)
+- [Linux and MacOS and Google Cloud Shell](#linux-and-macos-and-google-cloud-shell)
 - [Windows](#windows)
 - [GAM Configuration](gam.cfg)
 

@@ -8,7 +8,7 @@
 - [Move Chrome browsers from one OU to another](#move-chrome-browsers-from-one-ou-to-another)
 - [Delete Chrome browsers](#delete-chrome-browsers)
 - [Display Chrome browsers](#display-chrome-browsers)
-  - [Examples](#examples)
+  - [Examples](#example-add-a-new-note-to-existing-notes)
 - [Browser Query Searchable Fields](#browser-query-searchable-fields)
 - [Create Chrome browser enrollment tokens](#create-chrome-browser-enrollment-tokens)
 - [Revoke Chrome browser enrollment tokens](#revoke-chrome-browser-enrollment-tokens)

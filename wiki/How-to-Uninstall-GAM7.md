@@ -4,7 +4,7 @@
 - [Remove Client API access](#remove-client-api-access)
 - [Remove Service Account API access](#remove-service-account-api-access)
 - [Delete GAM Project](#delete-gam-project)
-- [Linux and MacOS and Google Cloud Shell](#linux-and-mac-os-and-google-cloud-shell)
+- [Linux and MacOS and Google Cloud Shell](#linux-and-macos-and-google-cloud-shell)
 - [Windows](#windows)
 
 ## Get Project Info

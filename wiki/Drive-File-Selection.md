@@ -306,7 +306,7 @@ The Google Drive API has limited name matching in the query; Limit the display t
 filenamematchpattern <REMatchPattern>`
 ```
 ## Select based on permission matching
-Use [Permission matches](#permission-matches) to limit the display to files with matching permissions.
+Use [Permission matches](Permission-Matches) to limit the display to files with matching permissions.
 
 ### Examples
 ```
