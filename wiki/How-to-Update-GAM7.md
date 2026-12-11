@@ -1,6 +1,9 @@
 # Updating GAM7
 Use these steps to update your version of GAM7.
 
+If your version of GAM7 is `7.52.01` or higher, you can update to the latest version with:
+`gam version update`.
+
 - [Downloads-Installs](Downloads-Installs)
 - [Linux and MacOS and Google Cloud Shell](#linux-and-macos-and-google-cloud-shell)
 - [Windows](#windows)

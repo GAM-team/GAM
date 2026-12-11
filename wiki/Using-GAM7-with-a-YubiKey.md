@@ -57,9 +57,12 @@ When using domain-wide delegation with GAM7, the service account and anyone poss
 4. Now that you have a private key on your YubiKey, tell GAM7 to use that instead of the private_key stored in oauth2service.json. We can do that by rotating the key:
 ```
 copy oauth2service.json to oauth2service.save
-gam create sakey yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE
+gam create sakey yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <String>
 ```
-The yubikey argument tells GAM7 to use a private key on a plugged in YubiKey. The yubikey_pin argument tells GAM7 to prompt you to input the PIN that was set in the previous step. The yubikey_slot argument tells GAM7 which PIV slot to use on the YubiKey.
+The yubikey argument tells GAM7 to use a private key on a plugged in YubiKey.
+* `yubikey_pin` - GAM7 prompts you for the PIN that was set in the previous step.
+* `yubikey_slot AUTHENTICATION|SIGNATURE` - Specifies which PIV slot to use on the YubiKey.
+* `yubikey_serialnumber <String>` - Specifies the serial number of the YubiKey to use.
 
 If there are problems, you can go back to the original oauth2service.json.
 ```
@@ -73,4 +76,15 @@ gam user admin@example.com check serviceaccount
 ```
 and see the YubiKey lights flash as the YubiKey interacts with GAM7 to sign the GAM7 authentication requests. If you look at the oauth2service.json file, you'll see it contains some new fields like yubikey_serial and yubikey_pin but no longer contains the private_key field where GAM7 would normally store the private key data.
 
-6. As a last step, since YubiKey-stored private keys do not need to be and should not be rotated, you can remove the service account's permissions to change it's own key. Navigate to the [Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts) select the correct project and service account and on the Permissions tab, edit and remove the "Service Account Key Admin" permission that the service account has to itself.
+6. The YubiKey data is stored in oauth2service.json like this:
+```
+  "yubikey_key_type": "RSA2048",                                                                                                                                                                          
+  "yubikey_pin": "123456",                                                                                                                                                                                
+  "yubikey_serial_number": 13151522,                                                                                                                                                                      
+  "yubikey_slot": "AUTHENTICATION"                                                                                                                                                                        
+```
+You can replace `"yubikey_pin": "123456"` with `"yubikey_pin": "prompt"` and GAM7
+will prompt you for the pin each time it is required.
+Alternatively, you can set the environment variable `GAM_YUBIKEY_PIN=123456` to avoid the prompts.
+
+7. As a last step, since YubiKey-stored private keys do not need to be and should not be rotated, you can remove the service account's permissions to change it's own key. Navigate to the [Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts) select the correct project and service account and on the Permissions tab, edit and remove the "Service Account Key Admin" permission that the service account has to itself.
