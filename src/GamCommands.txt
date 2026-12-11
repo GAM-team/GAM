@@ -1459,8 +1459,8 @@ gam create project [admin <EmailAddress>] [project <ProjectID>]
         [projectname <ProjectName>] [parent <String>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)|
          nokey]
 gam use project [<EmailAddress>] [<ProjectID>]
@@ -1468,8 +1468,8 @@ gam use project [admin <EmailAddress>] [project <ProjectID>]
         [appname <String>] [supportemail <EmailAddress>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)]
 gam update project [[admin] <EmailAddress>] [<ProjectIDEntity>]
 gam delete project [[admin] <EmailAddress>] [<ProjectIDEntity>]
@@ -1483,8 +1483,8 @@ gam info currentprojectid
 gam create|add svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
         [sadescription <ServiceAccountDescription>]
-        [(algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-         (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        [(algorithm KEY_ALG_RSA_2048)|
+         (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)]
 gam delete svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
         (saemail <ServiceAccountEmail>)|(saname <ServiceAccountName>)|(sauniqueid <ServiceAccountUniqueID>)
@@ -1498,35 +1498,35 @@ gam print svcaccts [[admin] <EmailAddress>] [all|<ProjectIDEntity>]
         [formatjson [quotechar <Character>]]
 
 gam create sakey
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakey|sakeys retain_existing
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 
 gam update sakey
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakey|sakeys replace_current
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 
 gam replace sakeys
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 gam rotate sakey|sakeys retain_none
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 
 gam upload sakey [admin <EmailAddress>]
-        (algorithm KEY_ALG_RSA_1024|KEY_ALG_RSA_2048)|
-        (localkeysize 1024|2048|4096 [validityhours <Number>])|
+        (algorithm KEY_ALG_RSA_2048)|
+        (localkeysize 2048|3072|4096 [validityhours <Number>])|
         (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)
 
 gam delete sakeys <ServiceAccountKeyList>+ [doit]
@@ -4457,7 +4457,7 @@ gam print inboundssoprofiles [all|saml|oidc] [todrive <ToDriveAttribute>*]
 <SSOCredentialsName> ::= [id:]inboundSamlSsoProfiles/<String>/idpCredentials/<String>
 
 gam create inboundssocredential profile <SSOProfileItem>
-        (pemfile <FileName>)|(generatekey [keysize 1024|2048|4096]) [replaceolddest]
+        (pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceolddest]
 gam delete inboundssocredential <SSOCredentialsName>
 
 gam info inboundssocredential <SSOCredentialsName>
