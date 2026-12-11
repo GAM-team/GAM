@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.56.00'
+__version__ = '7.56.01'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -234,7 +234,7 @@ SECONDS_PER_WEEK = 604800
 SECONDS_PER_YEAR = 31536000
 MAX_GOOGLE_SHEET_CELLS = 20000000 # See https://workspaceupdates.googleblog.com/2026/09/doubled-cell-limits-in-google-sheets-now-generally-available.html
 MAX_LOCAL_GOOGLE_TIME_OFFSET = 30
-SHARED_DRIVE_MAX_FILES_FOLDERS = 500000
+SHARED_DRIVE_MAX_FILES_FOLDERS = 1000000
 UTF8 = 'utf-8'
 UTF8_SIG = 'utf-8-sig'
 EV_GAMCFGDIR = 'GAMCFGDIR'
