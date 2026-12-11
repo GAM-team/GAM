@@ -336,7 +336,7 @@ You can remove all instances of a `<UserMultiAttribute>` with `<UserClearAttribu
         im|ims|
         keyword|keywords|
         location|locations|
-        orgainzation|organizations|
+        organization|organizations|
         otheremail|otheremails|
         phone|phones|
         relation|relations|

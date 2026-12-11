@@ -63,7 +63,7 @@ See: https://cloud.google.com/identity/docs/concepts/supported-policy-api-settin
 Display selected policies.
 ```
 gam info policies <CIPolicyEntity>
-        [nowarnings] [noappnames] [noidmappimg]
+        [nowarnings] [noappnames] [noidmapping]
         [formatjson]
 ```
 
@@ -87,7 +87,7 @@ By default, Gam displays the information as an indented list of keys and values.
 Display all or filtered policies.
 ```
 gam show policies
-        [filter <String>] [nowarnings] [noappnames] [noidmappimg]
+        [filter <String>] [nowarnings] [noappnames] [noidmapping]
         [group <REMatchPattern>] [ou|org|orgunit <REMatchPattern>]
         [formatjson]
 ```
@@ -110,7 +110,7 @@ By default, Gam displays the information as an indented list of keys and values.
 
 ```
 gam print policies [todrive <ToDriveAttribute>*]
-        [filter <String>] [nowarnings] [noappnames] [noidmappimg]
+        [filter <String>] [nowarnings] [noappnames] [noidmapping]
         [group <REMatchPattern>] [ou|org|orgunit <REMatchPattern>]
         [formatjson [quotechar <Character>]]
 ```

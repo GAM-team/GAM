@@ -74,7 +74,7 @@
 <DriveFileID> ::= <String>
 <DriveFileIDList> ::= "<DriveFileID>(,<DriveFileID>)*"
 <ExportItem> ::= <UniqueID>|<String>
-<ExportStatus> ::= completed|failed|inprogrsss
+<ExportStatus> ::= completed|failed|inprogress
 <ExportStatusList> ::= "<ExportStatus>(,<ExportStatus>)*"
 <HoldItem> ::= <UniqueID>|<String>
 <MatterItem> ::= <UniqueID>|<String>

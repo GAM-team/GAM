@@ -295,7 +295,7 @@ Client access works when accessing Resource calendars.
 The following attributes are equivalent:
         available - transparency transparent
         guestscantinviteothers - guestscaninviteothers False
-        guestscantseeothers - guestscanseeotherguests False
+        guestscantseeotherguests - guestscanseeotherguests False
         tentative - status tentative
 
 <EventImportAttribute> ::=
@@ -317,7 +317,7 @@ The following attributes are equivalent:
         (selectremoveattendees <UserTypeEntity>)
 
 <EventNotificationAttribute> ::=
-        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|enternalonly|none)
+        notifyattendees|(sendnotifications <Boolean>)|(sendupdates all|externalonly|none)
 
 The following attributes are equivalent:
         notifyattendees - sendupdates all

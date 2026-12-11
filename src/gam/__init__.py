@@ -582,7 +582,7 @@ class LazyLoader(types.ModuleType):
 
 yubikey = LazyLoader('yubikey', globals(), 'gam.gamlib.yubikey')
 
-# gam yubikey resetpvi [yubikey_serialnumber <String>]
+# gam yubikey resetpiv [yubikey_serialnumber <String>]
 def doResetYubiKeyPIV():
   new_data = {}
   while Cmd.ArgumentsRemaining():
@@ -17235,7 +17235,7 @@ def doPrintShowChannelItems(entityType):
 def doPrintShowChannelCustomers():
   doPrintShowChannelItems(Ent.CHANNEL_CUSTOMER)
 
-# gam print channelcustomercentitlements [todrive <ToDriveAttribute>*]
+# gam print channelcustomerentitlements [todrive <ToDriveAttribute>*]
 #	([resellerid <ResellerID>] [customerid <ChannelCustomerID>])|
 #	(name accounts/<ResellerID>/customers/<ChannelCustomerID>)
 #	[fields <ChannelCustomerEntitlementFieldList>]
@@ -23929,11 +23929,11 @@ def infoUserPeopleContacts(users):
   _infoPeople(users, Ent.USER, 'contact')
 
 # gam <UserTypeEntity> print contacts [todrive <ToDriveAttribute>*] <PeoplePrintShowUserContactSelection>
-#	[showgroups|showgroupnameslist] [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+#	[showgroups|showgroupnameslist] [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
 #	[allfields|fields <PeopleFieldNameList>] [showmetadata]
 #	[countsonly|(formatjson [quotechar <Character>])]
 # gam <UserTypeEntity> show contacts <PeoplePrintShowUserContactSelection>
-#	[showgroups] [orderby firstname|lastname|(lastmodified ascending)|(lastnodified descending)
+#	[showgroups] [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
 #	[allfields|(fields <PeopleFieldNameList>)] [showmetadata]
 #	[countsonly|formatjson]
 def printShowUserPeopleContacts(users):
@@ -27228,7 +27228,7 @@ UPDATE_BROWSER_ARGUMENT_TO_PROPERTY_MAP = {
 
 CHROMEBROWSER_ANNOTATED_FIELDS = 'annotatedAssetId,annotatedLocation,annotatedNotes,annotatedUser'
 
-# gam update browser <BrowserEntity> <BrowserAttibute>+ [updatenotes <String>]
+# gam update browser <BrowserEntity> <BrowserAttribute>+ [updatenotes <String>]
 def doUpdateChromeBrowsers():
   cm = buildGAPIObject(API.CHROMEMANAGEMENT_CHROMEBROWSERS)
   parent = _getCustomersCustomerIdWithC()
@@ -32206,7 +32206,7 @@ def doInfoChromePolicySchemas():
 #	[filter <String>]
 #	<ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
 #	[formatjson]
-# gam print chromschemas [todrive <ToDriveAttribute>*]
+# gam print chromeschemas [todrive <ToDriveAttribute>*]
 #	[filter <String>]
 #	<ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
 #	[[formatjson [quotechar <Character>]]
@@ -65556,7 +65556,7 @@ copyReturnItemMap = {
 #	[excludetrashed]
 #	[(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)) |
 #	 (returnidonly|returnlinkonly)]
-#	[summary [<Boolean>]] [showpermissionsmessages [<Boolean>]]
+#	[summary [<Boolean>]] [showpermissionmessages [<Boolean>]]
 #	[<DriveFileParentAttribute>]
 #	[mergewithparent [<Boolean>]] [recursive [depth <Number>]]
 #	<DriveFileCopyAttribute>*
@@ -65583,12 +65583,12 @@ copyReturnItemMap = {
 #	[copymergewithparentfolderpermissions [<Boolean>]]
 #	[copymergedtopfolderpermissions [<Boolean>]]
 #	[copytopfolderpermissions [<Boolean>]]
-#	[copytopfolderiheritedpermissions [<Boolean>]]
-#	[copytopfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+#	[copytopfolderinheritedpermissions [<Boolean>]]
+#	[copytopfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
 #	[copymergedsubfolderpermissions [<Boolean>]]
 #	[copysubfolderpermissions [<Boolean>]]
 #	[copysubfolderinheritedpermissions [<Boolean>]]
-#	[copysubfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+#	[copysubfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
 #	[copypermissionroles <DriveFileACLRoleList>]
 #	[copypermissiontypes <DriveFileACLTypeList>]
 #	[excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
@@ -66465,7 +66465,7 @@ def _recursiveUpdateMovePermissions(drive, user, i, count,
     Ind.Decrement()
 
 # gam <UserTypeEntity> move drivefile <DriveFileEntity> [newfilename <DriveFileName>]
-#	[summary [<Boolean>]] [showpermissionsmessages [<Boolean>]]
+#	[summary [<Boolean>]] [showpermissionmessages [<Boolean>]]
 #	[<DriveFileParentAttribute>]
 #       [mergewithparent|mergewithparentretain [<Boolean>]]
 #	[createshortcutsfornonmovablefiles [<Boolean>]]
@@ -66485,15 +66485,15 @@ def _recursiveUpdateMovePermissions(drive, user, i, count,
 #	[copymergewithparentfolderpermissions [<Boolean>]]
 #	[copymergedtopfolderpermissions [<Boolean>]]
 #	[copytopfolderpermissions [<Boolean>]]
-#	[copytopfolderiheritedpermissions [<Boolean>]]
-#	[copytopfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+#	[copytopfolderinheritedpermissions [<Boolean>]]
+#	[copytopfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
 #	[copymergedsubfolderpermissions [<Boolean>]]
 #	[copysubfolderpermissions [<Boolean>]]
 #	[copysubfolderinheritedpermissions [<Boolean>]]
-#	[copysubfoldernoniheritedpermissions never|always|syncallfolders|syncupdatedfolders]
+#	[copysubfoldernoninheritedpermissions never|always|syncallfolders|syncupdatedfolders]
 #	[copypermissionroles <DriveFileACLRoleList>]
 #	[copypermissiontypes <DriveFileACLTypeList>]
-#	[synctopfoldernoniheritedpermissions [<Boolean>]] [syncsubfoldernoninheritedpermissions [<Boolean>]]
+#	[synctopfoldernoninheritedpermissions [<Boolean>]] [syncsubfoldernoninheritedpermissions [<Boolean>]]
 #	[movefilepermissions [<Boolean>]]
 #	[excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
 #	(mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
@@ -67624,7 +67624,7 @@ def getGoogleDocument(users):
   if csvPF:
     csvPF.writeCSVfile('Document Comments Suggestions')
 
-# gam <UserTypeEntity> update docuument <DriveFileEntity>
+# gam <UserTypeEntity> update document <DriveFileEntity>
 #	((json [charset <Charset>] <SpreadsheetJSONUpdateRequest>) |
 #	 (json file <FileName> [charset <Charset>]))
 #	[formatjson]
@@ -72191,13 +72191,13 @@ def doPrintShowOrgunitSharedDrives():
 
 # gam [<UserTypeEntity>] copy shareddriveacls <SharedDriveEntity> to <SharedDriveEntity>
 #	[asadmin]
-#	[showpermissionsmessages [<Boolean>]]
+#	[showpermissionmessages [<Boolean>]]
 #	[excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
 #	(mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
 #	(mappermissionsdomain <DomainName> <DomainName>)*
 # gam [<UserTypeEntity>] sync shareddriveacls <SharedDriveEntity> with <SharedDriveEntity>
 #	[asadmin]
-#	[showpermissionsmessages [<Boolean>]]
+#	[showpermissionmessages [<Boolean>]]
 #	[excludepermissionsfromdomains|includepermissionsfromdomains <DomainNameList>]
 #	(mappermissionsemail <EmailAddress> <EmailAddress>)* [mappermissionsemailfile <CSVFileInput> endcsv]
 #	(mappermissionsdomain <DomainName> <DomainName>)*
@@ -72549,7 +72549,7 @@ PRINT_ORGANIZER_TYPES = {'group', 'user'}
 #	[domainlist <DomainList>]
 #	[includetypes user|group]
 #	[oneorganizer [<Boolean>]]
-#	[shownorganizerdrives false|true|only]
+#	[shownoorganizerdrives false|true|only]
 #	[includefileorganizers [<Boolean>]]
 #	[showorgunits [<Boolean>]]
 #	[delimiter <Character>]
