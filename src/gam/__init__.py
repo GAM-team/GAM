@@ -494,6 +494,8 @@ def printWarningMessage(sysRC, message):
   setSysExitRC(sysRC)
   writeStderr(f'\n{Ind.Spaces()}{WARNING_PREFIX}{message}\n')
 
+_WIN_VT_SUPPORTED = None
+
 def supportsColoredText():
   """Determines if the current terminal environment supports colored text.
 
@@ -501,10 +503,29 @@ def supportsColoredText():
     Bool, True if the current terminal environment supports colored text via
     ANSI escape characters.
   """
-  # Make a rudimentary check for Windows. Though Windows does seem to support
-  # colorization with VT100 emulation, it is disabled by default. Therefore,
-  # we'll simply disable it in GAM on Windows for now.
-  return not sys.platform.startswith('win')
+  global _WIN_VT_SUPPORTED
+  if os.environ.get('NO_COLOR'):
+    return False
+  if not sys.platform.startswith('win'):
+    return True
+  if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS') or os.environ.get('FORCE_COLOR'):
+    return True
+  if _WIN_VT_SUPPORTED is not None:
+    return _WIN_VT_SUPPORTED
+  supported = bool(os.environ.get('WT_SESSION') or os.environ.get('ANSICON'))
+  try:
+    import ctypes
+    import ctypes.wintypes as wintypes
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
+    mode = wintypes.DWORD()
+    if handle and handle != -1 and kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+      if kernel32.SetConsoleMode(handle, mode.value | 0x0004):  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        supported = True
+  except Exception:
+    pass
+  _WIN_VT_SUPPORTED = supported
+  return supported
 
 def createColoredText(text, color):
   """Uses ANSI escape characters to create colored text in supported terminals.
@@ -536,6 +557,19 @@ def createGreenText(text):
 def createYellowText(text):
   """Uses ANSI encoding to create yellow text if supported."""
   return createColoredText(text, '\u001b[33m')
+
+def _getCheckStatusLabels(useColor):
+  """Return (pass_label, fail_label, warn_label, deprecated_label), colorized when enabled."""
+  if useColor:
+    return (createGreenText('PASS'),
+            createRedText('FAIL'),
+            createYellowText('WARN'),
+            createRedText('DEPRECATED'))
+  return ('PASS', 'FAIL', 'WARN', 'DEPRECATED')
+
+def _printCheckStatus(description, result):
+  """Print an aligned check description and PASS/FAIL/WARN result."""
+  writeStdout(f'{Ind.Spaces()+description:75} {result}\n')
 
 def executeBatch(dbatch):
   dbatch.execute()
@@ -5326,15 +5360,18 @@ def handleOAuthTokenError(e, softErrors, displayError=False, i=0, count=0):
 
 _SECRET_PROMPT_LOCK = threading.RLock()
 
+
 def _hasInteractiveTTY():
   """Return True when stdin is attached to an interactive terminal."""
   return bool(sys.stdin is not None and hasattr(sys.stdin, 'isatty') and sys.stdin.isatty())
+
 
 def _resolveSecretPin(gmKey, envVar, promptText, label, rc, allow_prompt=True, exitOnError=True):
   """Resolve a PIN/passphrase once per command from cache, env var, or TTY getpass."""
   def _abort(msg):
     if exitOnError:
       systemErrorExit(rc, msg)
+#    raise DPoPSignerError(msg)
 
   with _SECRET_PROMPT_LOCK:
     cached = GM.Globals[gmKey]
@@ -5357,6 +5394,7 @@ def _resolveSecretPin(gmKey, envVar, promptText, label, rc, allow_prompt=True, e
     GM.Globals[gmKey] = entered
     return entered
 
+
 def resolveYubiKeyPin(allow_prompt=True):
   """Resolve the YubiKey service account PIV PIN (#2021) via cache, GAM_YUBIKEY_PIN, or getpass."""
   return _resolveSecretPin(
@@ -5367,6 +5405,7 @@ def resolveYubiKeyPin(allow_prompt=True):
     YUBIKEY_INVALID_PIN_RC,
     allow_prompt=allow_prompt,
     exitOnError=True)
+
 
 def clearYubiKeyPin():
   """Clear any cached YubiKey service account PIV PIN."""
@@ -10863,7 +10902,7 @@ def ProcessGAMCommandMulti(pid, numItems, logCmd, mpQueueCSVFile, mpQueueStdout,
                            csvRowFilter, csvRowFilterMode, csvRowDropFilter, csvRowDropFilterMode,
                            csvRowLimit,
                            showGettings, showGettingsGotNL,
-                           yubikeyPin,
+                           dpopPin, yubikeyPin,
                            args):
   global mplock
 
@@ -10871,6 +10910,7 @@ def ProcessGAMCommandMulti(pid, numItems, logCmd, mpQueueCSVFile, mpQueueStdout,
     initializeLogging()
     if multiprocessing.get_start_method() != 'fork':
       signal.signal(signal.SIGINT, signal.SIG_IGN)
+    GM.Globals[GM.DPOP_PIN] = dpopPin
     GM.Globals[GM.YUBIKEY_PIN] = yubikeyPin
     GM.Globals[GM.API_CALLS_RETRY_DATA] = {}
     GM.Globals[GM.CMDLOG_LOGGER] = None
@@ -11114,7 +11154,7 @@ def MultiprocessGAMCommands(items, showCmds):
                                                   GC.Values[GC.CSV_OUTPUT_ROW_DROP_FILTER_MODE],
                                                   GC.Values[GC.CSV_OUTPUT_ROW_LIMIT],
                                                   GC.Values[GC.SHOW_GETTINGS], GC.Values[GC.SHOW_GETTINGS_GOT_NL],
-                                                  GM.Globals[GM.YUBIKEY_PIN],
+                                                  GM.Globals[GM.DPOP_PIN], GM.Globals[GM.YUBIKEY_PIN],
                                                   item])
       poolProcessResults[0] += 1
       if parallelPoolProcesses > 0:
@@ -11207,9 +11247,12 @@ def ThreadBatchGAMCommands(items, showCmds):
     return
   _prepareBatchPinSecrets(items)
   gamChildEnv = None
-  if GM.Globals[GM.YUBIKEY_PIN] is not None:
+  if GM.Globals[GM.DPOP_PIN] is not None or GM.Globals[GM.YUBIKEY_PIN] is not None:
     gamChildEnv = os.environ.copy()
-    gamChildEnv['GAM_YUBIKEY_PIN'] = GM.Globals[GM.YUBIKEY_PIN]
+    if GM.Globals[GM.DPOP_PIN] is not None:
+      gamChildEnv['GAM_DPOP_PIN'] = GM.Globals[GM.DPOP_PIN]
+    if GM.Globals[GM.YUBIKEY_PIN] is not None:
+      gamChildEnv['GAM_YUBIKEY_PIN'] = GM.Globals[GM.YUBIKEY_PIN]
   pythonCmd = [sys.executable]
   if not getattr(sys, 'frozen', False): # we're not frozen
     pythonCmd.append(os.path.realpath(Cmd.Argument(0)))
@@ -12177,15 +12220,17 @@ class Credentials(google.oauth2.credentials.Credentials):
         }
     }
 
+    flow_create_kwargs = {'autogenerate_code_verifier': True}
     flow = _GamOauthFlow.from_client_config(client_config,
                                             scopes,
-                                            autogenerate_code_verifier=True)
+                                            **flow_create_kwargs)
     flow_kwargs = {'access_type': access_type,
                    'open_browser': open_browser}
     if login_hint:
       flow_kwargs['login_hint'] = login_hint
     flow.run_dual(**flow_kwargs)
-    return cls.from_google_oauth2_credentials(flow.credentials, filename=filename)
+    creds = cls.from_google_oauth2_credentials(flow.credentials, filename=filename)
+    return creds
 
   def to_json(self, strip=None):
     """Creates a JSON representation of a Credentials.
@@ -12332,10 +12377,10 @@ def doOAuthDelete():
     deleteFile(GC.Values[GC.OAUTH2_TXT], continueOnError=True)
     entityActionPerformed([entityType, entityName])
 
-# gam oauth|oauth2 info|verify [showsecret] [accesstoken <AccessToken> idtoken <IDToken>] [showdetails]
+# gam oauth|oauth2 info|verify [showsecret] [accesstoken <AccessToken> idtoken <IDToken>] [showdetails] [usecolor]
 def doOAuthInfo():
   credentials = access_token = id_token = None
-  showDetails = showSecret = False
+  showDetails = showSecret = forceColor = False
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'accesstoken':
@@ -12346,40 +12391,70 @@ def doOAuthInfo():
       showDetails = True
     elif myarg == 'showsecret':
       showSecret = True
+    elif myarg == 'usecolor':
+      forceColor = True
     else:
       unknownArgumentExit()
+  useColor = forceColor or supportsColoredText()
   exitIfNoOauth2Txt()
+  saved_scopes = []
   if not access_token and not id_token:
-    credentials = getClientCredentials(noScopes=True)
-    access_token = credentials.token
     printEntity([Ent.OAUTH2_TXT_FILE, GC.Values[GC.OAUTH2_TXT]])
-  oa2 = buildGAPIObject(API.OAUTH2)
+    _, credentials = getOauth2TxtCredentials(exitOnError=False, refreshOnly=True, noScopes=False)
+    if credentials:
+      saved_scopes = GM.Globals[GM.CREDENTIALS_SCOPES]
+      if credentials.expired:
+        try:
+          request = transportCreateRequest()
+          credentials.refresh(request)
+        except Exception:
+          pass
+      access_token = credentials.token
+  oa2 = buildGAPIObjectNoAuthentication(API.OAUTH2)
+  token_info = None
   try:
     token_info = callGAPI(oa2, 'tokeninfo',
                           throwReasons=[GAPI.INVALID],
                           access_token=access_token, id_token=id_token)
   except GAPI.invalid as e:
-    entityActionFailedExit([Ent.OAUTH2_TXT_FILE, GC.Values[GC.OAUTH2_TXT]], str(e))
-  if 'issued_to' in token_info:
+    if not credentials:
+      entityActionFailedExit([Ent.OAUTH2_TXT_FILE, GC.Values[GC.OAUTH2_TXT]], str(e))
+  if token_info and 'issued_to' in token_info:
     printKeyValueList(['Client ID', token_info['issued_to']])
+  elif credentials is not None and getattr(credentials, 'client_id', None):
+    printKeyValueList(['Client ID', credentials.client_id])
   if credentials is not None and showSecret:
     printKeyValueList(['Secret', credentials.client_secret])
-  if 'scope' in token_info:
-    scopes = token_info['scope'].split(' ')
+  scopes = None
+  if token_info and 'scope' in token_info:
+    scopes = sorted(token_info['scope'].split(' '))
+  elif saved_scopes:
+    scopes = sorted(saved_scopes)
+  if scopes is not None:
     printKeyValueList(['Scopes', len(scopes)])
     Ind.Increment()
-    for scope in sorted(scopes):
+    for scope in scopes:
       printKeyValueList([scope])
     Ind.Decrement()
-  if 'email' in token_info:
+  if token_info and 'email' in token_info:
     printKeyValueList(['Google Workspace Admin', f'{token_info["email"]}'])
-  if 'expires_in' in token_info:
+  elif GM.Globals[GM.DECODED_ID_TOKEN] and GM.Globals[GM.DECODED_ID_TOKEN].get('email'):
+    printKeyValueList(['Google Workspace Admin', GM.Globals[GM.DECODED_ID_TOKEN]['email']])
+  elif GC.Values[GC.ADMIN_EMAIL]:
+    printKeyValueList(['Google Workspace Admin', GC.Values[GC.ADMIN_EMAIL]])
+  if token_info and 'expires_in' in token_info:
     printKeyValueList(['Expires', ISOformatTimeStamp(arrow.now(GC.Values[GC.TIMEZONE]).shift(seconds=token_info['expires_in']))])
-  if showDetails:
+  elif credentials is not None and getattr(credentials, 'expiry', None):
+    exp_arrow = arrow.get(credentials.expiry, tzinfo='UTC').to(GC.Values[GC.TIMEZONE])
+    if exp_arrow < arrow.now(GC.Values[GC.TIMEZONE]):
+      printKeyValueList(['Expires', f'{ISOformatTimeStamp(exp_arrow)} (Expired)'])
+    else:
+      printKeyValueList(['Expires', ISOformatTimeStamp(exp_arrow)])
+  if showDetails and token_info:
     for k, v in sorted(token_info.items()):
-      if k not in  ['email', 'expires_in', 'issued_to', 'scope']:
+      if k not in ['email', 'expires_in', 'issued_to', 'scope']:
         printKeyValueList([k, v])
-  printBlankLine()
+#  _doDPoPOAuthInfo(credentials, already_dpop_refreshed=already_dpop_refreshed, useColor=useColor  printBlankLine()
 
 # gam oauth|oauth2 update [<EmailAddress>]
 # gam oauth|oauth2 update [admin <EmailAddress>]
@@ -13417,8 +13492,7 @@ def checkServiceAccount(users):
   def printMessage(message):
     writeStdout(Ind.Spaces()+message+'\n')
 
-  def printPassFail(description, result):
-    writeStdout(Ind.Spaces()+f'{description:73} {result}'+'\n')
+  printPassFail = _printCheckStatus
 
   def authorizeScopes(message):
     long_url = ('https://admin.google.com/ac/owl/domainwidedelegation'
@@ -13453,16 +13527,7 @@ def checkServiceAccount(users):
       useColor = True
     else:
       unknownArgumentExit()
-  if useColor:
-    testPass = createGreenText('PASS')
-    testFail = createRedText('FAIL')
-    testWarn = createYellowText('WARN')
-    testDeprecated = createRedText('DEPRECATED')
-  else:
-    testPass = 'PASS'
-    testFail = 'FAIL'
-    testWarn = 'WARN'
-    testDeprecated = 'DEPRECATED'
+  testPass, testFail, testWarn, testDeprecated = _getCheckStatusLabels(useColor)
 #  if Act.Get() == Act.CHECK and GM.Globals[GM.SVCACCT_SCOPES_DEFINED]:
   if Act.Get() == Act.CHECK:
     if not checkScopesSet:
