@@ -10,6 +10,12 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.56.03
+
+Remove RSA-1024 key options, warn on MD5/SHA-1 password hashes.
+
+Thanks to @gurugabe.
+
 7.56.02
 
 Implemented option to prompt for the YubiKey PIN at runtime instead of storing it in oauth2service.json.
