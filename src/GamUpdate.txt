@@ -1,6 +1,14 @@
+7.56.03
+
+Remove RSA-1024 key options, warn on MD5/SHA-1 password hashes.
+
+Thanks to @gurugabe.
+
 7.56.02
 
 Implemented option to prompt for the YubiKey PIN at runtime instead of storing it in oauth2service.json.
+
+See [Using GAM7 with a YubiKey](https://github.com/GAM-team/GAM/wiki/Using-GAM7-with-a-YubiKey)
 
 Thanks to @jay0lee.
 
