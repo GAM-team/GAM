@@ -109,6 +109,8 @@ class YubiKey(google.auth.crypt.Signer):
     """Open a PIV session, verify PIN if configured, and run action(session)."""
     try:
       conn = self._connect()
+      if conn is None:
+        systemErrorExit(YUBIKEY_NOT_FOUND_RC, f'YubiKey - {Msg.IS_YUBIKEY_INSERTED}')
       with conn:
         session = PivSession(conn)
         pin = self._resolve_pin()
