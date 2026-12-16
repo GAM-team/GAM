@@ -14,6 +14,12 @@ bash <(curl -s -S -L https://gam-shortn.appspot.com/gam-install)
 
 this will download GAM, install it and start setup.
 
+If you use the fish shell, replace process substitution with `psub`:
+
+```fish
+bash (curl -s -S -L https://gam-shortn.appspot.com/gam-install | psub)
+```
+
 ## Windows
 
 Download the EXE Installer from the [GitHub Releases] page. Run it and you'll be prompted to setup GAM.
