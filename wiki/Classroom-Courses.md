@@ -338,7 +338,7 @@ gam update courses <CourseEntity> <CourseAttribute>+
         * `individualstudentannouncements delete` - Delete individual student announcements
         * `individualstudentannouncements maptoall` - Map individual student announcements to all student announcements
 * Materials - By default, no course materials are copied
-    * `materialstates <CourseMaterialsStateList>` - Copy class materials with the specified states
+    * `materialstates <CourseMaterialStateList>` - Copy class materials with the specified states
         * `individualstudentmaterials copy` - Copy individual student materials; this is the default. You will get an error if a student is not a member of the course
         * `individualstudentmaterials delete` - Delete individual student materials
         * `individualstudentmaterials maptoall` - Map individual student materials to all student materials
@@ -483,7 +483,7 @@ By default, all basic course fields are displayed; use the following options to 
     * These options require an additional API call per course.
 * `alias|aliases` - Display course aliases; all aliases are in the single column `Aliases` separated by a delimiter; requires an additional API call per course.
     * `delimiter <Character>` - Delimiter between aliases with `print` command.
-* `aliasesincolumn` - Display course aliases; the `Aliases` column contains the number of aliases and `Aliases.0`, `Aliases.1`, ... contain the individual aliases; requires an additional API call per course.
+* `aliasesincolumns` - Display course aliases; the `Aliases` column contains the number of aliases and `Aliases.0`, `Aliases.1`, ... contain the individual aliases; requires an additional API call per course.
 * `show all|students|teachers` - Show class participants profile information; requires an additional API call per course.
     * `countsonly` - Eliminates the student/teacher profile information and outputs only the student/teacher counts.
 * `fields <CourseFieldNameList>` - Select specific basic fields to display.
@@ -612,8 +612,8 @@ To get information about course materials created/updated/scheduled within a par
 For the filter to apply, `timefilter` and at least one of `start|starttime` and `end|endtime` must be specified.
 
 By default, all published course materials for a course are displayed; use the following options to select specific course materials.
-* `materialsids <CourseMaterialsIDEntity>` - Display course materials with the IDs specified in `<CourseMaterialsIDEntity>`.
-* `materialsstates <CourseMaterialsStateList>` - Display course materials with any of the specified states.
+* `materialids <CourseMaterialIDEntity>` - Display course materials with the IDs specified in `<CourseMaterialIDEntity>`.
+* `materialstates <CourseMaterialStateList>` - Display course materials with any of the specified states.
 
 By default, all course materials fields are displayed; use the following options to modify the output.
 * `showcreatoremails|creatoremail` - Display course materials creator email.
@@ -641,7 +641,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ```
 gam print course-topics [todrive <ToDriveAttribute>*]
         (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
-        (coursetopicids <CourseTopicIDEntity>)
+        [topicids <CourseTopicIDEntity>]
         [timefilter updatetime] [start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>]
         [countsonly] [formatjson [quotechar <Character>]]
 ```
@@ -659,8 +659,7 @@ By default, all course states are selected.
 * `states <CourseStateList>` - Display courses with any of the specified states.
 
 By default, all published course topics for a course are displayed; use the following options to select specific course topics.
-* `coursetopicids <CourseTopicIDEntity>` - Display course topics with the IDs specified in `<CourseTopicIDEntity>`.
-* `topicstates <CourseTopicStateList>` - Display course topics with any of the specified states.
+* `topicids <CourseTopicIDEntity>` - Display course topics with the IDs specified in `<CourseTopicIDEntity>`.
 
 To get information about course topics updated within a particular time frame, use the following options.
 * `timefilter updatetime` - select which event to filter

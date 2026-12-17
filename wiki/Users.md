@@ -474,9 +474,9 @@ Note that the only user field values that are available are those specified in t
 When no hash method is specified or hash method `nohash` is specified, the `<Password>` string can be sent in the notification.
 
 When you specify a hash method, the `<Password>` string is not interpretable by the user; you should use the following option:
-* `notifiypassword <String>` - `<String>`, which should be the plain text version of `<Password>`, is sent in the notification
+* `notifypassword <String>` - `<String>`, which should be the plain text version of `<Password>`, is sent in the notification
 
-If `<Password>` is hashed and you don't set `notifiypassword <String>`, `Contact administrator for password` is sent in the notification.
+If `<Password>` is hashed and you don't set `notifypassword <String>`, `Contact administrator for password` is sent in the notification.
 
 By default, when options `notify <EmailAddressList> notifypassword <String>` are specified, an email notification
 is sent when the user is updated or created. Use `notifyonupdate false` to suppress the notification on an update.

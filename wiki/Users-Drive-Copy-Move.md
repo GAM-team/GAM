@@ -186,9 +186,9 @@ You can specify whether sub files, folders and shortcuts are copied. If sub fold
 
 ### By default, when copying sub files, all files, regardless of MIME type, are copied.
 You can specify restrictions on the MIME types to be copied.
-* `filemimetypes <MimeTypeList>` - Copy sub files with the specified MIME types
-* `filemimetypes not <MimeTypeList>` - Copy sub files with MIME types other than those specified 
-* `filemimetypes category <MimeTypeNameList>` - Copy sub files with the specified MIME type categories
+* `filemimetype <MimeTypeList>` - Copy sub files with the specified MIME types
+* `filemimetype not <MimeTypeList>` - Copy sub files with MIME types other than those specified 
+* `filemimetype category <MimeTypeNameList>` - Copy sub files with the specified MIME type categories
 
 ### By default, when copying sub files, all files, regardless of their `modifiedTime`, are copied.
 You can specify restrictions on the `modifiedTime` to be copied.
@@ -657,9 +657,9 @@ folder structure is retained.
 ### By default, when moving sub files, all files, regardless of MIME type, are moved.
 You can specify restrictions on the MIME types to be moved.
 Specifying these options sets `retainsourcefolders true`.
-* `filemimetypes <MimeTypeList>` - Move sub files with the specified MIME types
-* `filemimetypes not <MimeTypeList>` - Move sub files with MIME types other than those specified 
-* `filemimetypes category <MimeTypeNameList>` - Move sub files with the specified MIME type categories
+* `filemimetype <MimeTypeList>` - Move sub files with the specified MIME types
+* `filemimetype not <MimeTypeList>` - Move sub files with MIME types other than those specified 
+* `filemimetype category <MimeTypeNameList>` - Move sub files with the specified MIME type categories
 
 ### By default, when moving sub files, all files, regardless of their `modifiedTime`, are moved.
 You can specify restrictions on the `modifiedTime` to be moved.
