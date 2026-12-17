@@ -27162,7 +27162,7 @@ def _showChromeBrowser(browser, cd, FJQC, i=0, count=0):
 
 BROWSER_FIELDS_CHOICE_MAP = {
   'annotatedlocation': 'annotatedLocation',  'location': 'annotatedLocation',
-  'annotateduser': 'annotatedUser',
+  'annotateduser': 'annotatedUser', 'user': 'annotatedUser',
   'annotatedassetid': 'annotatedAssetId', 'asset': 'annotatedAssetId', 'assetid': 'annotatedAssetId',
   'annotatednotes': 'annotatedNotes', 'notes': 'annotatedNotes',
   'attestationcredential': 'attestationCredential',
@@ -27415,7 +27415,7 @@ BROWSER_ORDERBY_CHOICE_MAP = {
   'lastregistrationtime': 'lastRegistrationTime', 'enrollmentdate': 'lastRegistrationTime',
   'lastdeviceuser': 'lastDeviceUser', 'lastsignedinuser': 'lastDeviceUser',
   'machinename': 'machineName',
-  'orgunitpath': 'orgUnitPath', 'orgunitid': 'orgUnitPath', 'org': 'orgUnitPath', 'ou': 'orgUnitPath',
+  'orgunitpath': 'orgUnitPath', 'orgunitid': 'orgUnitPath', 'orgunit': 'orgUnitPath', 'org': 'orgUnitPath', 'ou': 'orgUnitPath',
   'osplatformversion': 'osPlatformVersion', 'platformmajorversion': 'osPlatformVersion',
   'osversion': 'osVersion', 'osversionsortable':  'osVersion',
   'policycount': 'policyCount',
