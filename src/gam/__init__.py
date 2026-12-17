@@ -51056,7 +51056,7 @@ def _processInboundSSOCredentialsResult(result, kvlist, function):
     entityActionPerformedMessage(kvlist, Msg.ACTION_IN_PROGRESS.format(f'{function} inboundssocredentials'))
 
 # gam create inboundssocredentials profile <SSOProfileItem>
-#	(pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceolddest]
+#	(pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceoldest]
 def doCreateInboundSSOCredential():
   ci = buildGAPIObject(API.CLOUDIDENTITY_INBOUND_SSO)
   mode = 'saml'
@@ -53488,6 +53488,7 @@ COURSE_MATERIAL_FIELDS_CHOICE_MAP = {
   'assigneemode': 'assigneeMode',
   'courseid': 'courseId',
   'coursematerialid': 'id',
+  'courseworkmaterialid': 'id',
   'creationtime': 'creationTime',
   'creator': 'creatorUserId',
   'creatoruserid': 'creatorUserId',
@@ -53501,6 +53502,7 @@ COURSE_MATERIAL_FIELDS_CHOICE_MAP = {
   'title': 'title',
   'topicid': 'topicId',
   'updatetime': 'updateTime',
+  'workmaterialid': 'id',
   }
 COURSE_MATERIAL_ORDERBY_CHOICE_MAP = {'updatetime': 'updateTime', 'updatedate': 'updateTime'}
 COURSE_MATERIAL_TIME_OBJECTS = {'creationTime', 'scheduledTime', 'updateTime'}
