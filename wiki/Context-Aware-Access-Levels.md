@@ -181,7 +181,7 @@ gam update caalevel <CAALevelName> [description <String>] (basic <CAABasicAttrib
 ## Examples
 This example adds UK to the allowed regions for CORP_COUNTRIES
 ```
-gam update caalevel CORP_COUNTRIES basic condition regions US,CA,UK endcondition
+gam update caalevel CORP_COUNTRIES basic condition regions US,CA,GB endcondition
 ```
 
 ## Update Access Levels with JSON
