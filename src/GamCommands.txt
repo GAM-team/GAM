@@ -5599,7 +5599,7 @@ gam create vaultexport|export matter <MatterItem> [name <String>]
         [region any|europe|us] [showdetails|returnidonly]
 
 gam create vaultexport|export matter <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|groups|hangouts_chat|mail|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|groups|hangouts_chat|mail|voice
         [scope all_data|held_data|unprocessed_data]
         (accounts <EmailAddressEntity>) | (orgunit|org|ou <OrgUnitPath>) | everyone
         (documentids  (<DriveFileIDList>|(select <FileSelector>|<CSVFileSelector>))) |
@@ -5676,7 +5676,7 @@ gam create vaulthold|hold matter <MatterItem> [name <String>]
         vaultquery <QueryItem>
         [showdetails|returnidonly]
 gam create vaulthold|hold matter <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|mail|groups|hangouts_chat|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|mail|groups|hangouts_chat|voice
         [(accounts|groups|users <EmailItemList>) | (orgunit|org|ou <OrgUnit>)]
         [query <QueryVaultCorpus>]
         [terms <String>] [start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>]
@@ -5728,7 +5728,7 @@ gam <UserTypeEntity> print vaultholds|holds [todrive <ToDriveAttribute>*]
 gam <UserTypeEntity> show vaultholds|holds
 
 gam create vaultquery <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|groups|hangouts_chat|mail|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|groups|hangouts_chat|mail|voice
         [scope all_data|held_data|unprocessed_data]
         (accounts <EmailAddressEntity>) | (orgunit|org|ou <OrgUnitPath>) | everyone
         (documentids  (<DriveFileIDList>|(select <FileSelector>|<CSVFileSelector>))) |

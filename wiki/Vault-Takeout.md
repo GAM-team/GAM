@@ -301,7 +301,7 @@ gam create vaultexport|export matter <MatterItem> [name <String>]
 Create a Google Vault export request by specifying the query parameters.
 ```
 gam create vaultexport|export matter <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|groups|hangouts_chat|mail|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|groups|hangouts_chat|mail|voice
         [scope all_data|held_data|unprocessed_data]
         (accounts <EmailAddressEntity>) | (orgunit|org|ou <OrgUnitPath>) | everyone
         (documentids  (<DriveFileIDList>|(select <FileSelector>|<CSVFileSelector>))) |
@@ -333,6 +333,7 @@ Specify the corpus of data, this option is required:
 * `calendar`
 * `drive`
 * `gemini`
+* `gemini_in_workspace`
 * `groups`
 * `mail`
 * `hangouts_chat`
@@ -435,6 +436,8 @@ For `corpus calendar`, you can specify the format of the exported data:
 For `corpus drive`, you can not specify the format of the exported data,
 
 For `corpus gemini`, `format xml` is the only supported format of the exported data,
+
+For `corpus gemini_in_workspace`, `format json` is the only supported format of the exported data,
 
 For `corpus groups`, `corpus hangouts_chat`, `corpus mail` and `corpus voice`, you can specify the format of the exported data:
 * `format mbox` - Export in MBOX format, this is the default
@@ -684,7 +687,7 @@ Use the `returnidonly` option to have only the hold ID displayed.
 ### Create a hold from parameters.
 ```
 gam create vaulthold|hold matter <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|mail|groups|hangouts_chat|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|mail|groups|hangouts_chat|voice
         [(accounts|groups|users <EmailItemList>) | (orgunit|org|ou <OrgUnit>)]
         [query <QueryVaultCorpus>]
         [terms <String>] [start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>]
@@ -834,7 +837,7 @@ gam <UserTypeEntity> show vaultholds|holds
 ## Create Vault Saved Queries
 ```
 gam create vaultquery <MatterItem> [name <String>]
-        corpus calendar|drive|gemini|groups|hangouts_chat|mail|voice
+        corpus calendar|drive|gemini|gemini_in_workspace|groups|hangouts_chat|mail|voice
         [scope all_data|held_data|unprocessed_data]
         (accounts <EmailAddressEntity>) | (orgunit|org|ou <OrgUnitPath>) | everyone
         (documentids  (<DriveFileIDList>|(select <FileSelector>|<CSVFileSelector>))) |
