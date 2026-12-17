@@ -29276,10 +29276,13 @@ CHAT_SPACES_FIELDS_CHOICE_MAP = {
   "displayname": "displayName",
   "externaluserallowed": "externalUserAllowed",
   "importmode": "importMode",
+  "importmodeexpiretime": "importModeExpireTime",
   "lastactivetime": "lastActiveTime",
   "membershipcount": "membershipCount",
   "name": "name",
   "permissionsettings": "permissionSettings",
+  "sessionenabletime": "sessionEnableTime",
+  "sessionstate": "sessionState",
   "singleuserbotdm": "singleUserBotDm",
   "spacedetails": "spaceDetails",
   "spacehistorystate": "spaceHistoryState",
@@ -45843,6 +45846,7 @@ VAULT_EXPORT_FIELDS_CHOICE_MAP = {
   'stats.sizeinbytes': 'stats.sizeInBytes',
   'stats.totalartifactcount': 'stats.totalArtifactCount',
   'status': 'status',
+  'parentexportid': 'parentExportId',
   }
 
 # gam info vaultexport|export <ExportItem> matter <MatterItem>
@@ -47329,6 +47333,7 @@ VAULT_MATTER_FIELDS_CHOICE_MAP = {
   'description': 'description',
   'state': 'state',
   'matterpermissions': 'matterPermissions',
+  'matterregion': 'matterRegion',
   }
 
 # gam info vaultmatter|matter <MatterItem>
@@ -60100,6 +60105,7 @@ DRIVE_CONTENT_RESTRICTIONS_SUBFIELDS_CHOICE_MAP = {
   'reason': 'reason',
   'restrictinguser': 'restrictingUser',
   'restrictiontime': 'restrictionTime',
+  'systemrestricted': 'systemRestricted',
   'type': 'type',
   }
 
@@ -62481,6 +62487,7 @@ FILECOMMENTS_FIELDS_CHOICE_MAP = {
   'deleted': 'deleted',
   'htmlcontent': 'htmlContent',
   'id': 'id',
+  'mentionedemailaddresses': 'mentionedEmailAddresses',
   'modifieddate': 'modifiedTime',
   'modifiedtime': 'modifiedTime',
   'quotedfilecontent': 'quotedFileContent',

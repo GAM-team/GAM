@@ -2056,10 +2056,13 @@ gam setup chat
         displayname|
         externaluserallowed|
         importmode|
+        importmodeexpiretime|
         lastactivetime|
         membershipcount|
         name|
         permissionsettings|
+        sessionenabletime|
+        sessionstate|
         singleuserbotdm|
         spacedetails|
         spacehistorystate|
@@ -5559,6 +5562,7 @@ gam undelete vaultmatter|matter <MatterItem>
         description|
         matterid|
         matterpermissions|
+        matterregion|
         name|
         state
 <VaultMatterFieldNameList> ::= "<VaultMatterFieldName>(,<VaultMatterFieldName>)*"
@@ -5645,6 +5649,7 @@ gam copy vaultexport|export <MatterItem> <ExportItem>
         id|
         matterid|
         name|
+        parentexportid|
         query|
         requester|
         requester.displayname|
@@ -6682,9 +6687,12 @@ gam <UserItem> delete chatspace asadmin <ChatSpace>
         displayname|
         externaluserallowed|
         importmode|
+        importmodeexpiretime|
         lastactivetime|
         membershipcount|
         name|
+        sessionenabletime|
+        sessionstate|
         singleuserbotdm|
         spacedetails|
         spacehistorystate|
@@ -7398,6 +7406,7 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
         deleted|
         htmlcontent|
         id|
+        mentionedemailaddresses|
         modifieddate|modifiedtime|
         quotedfilecontent|
         reply|replies|
@@ -7546,6 +7555,7 @@ gam <UserTypeEntity> collect orphans
         contentrestrictions.reason|
         contentrestrictions.restrictinguser|
         contentrestrictions.restrictiontime|
+        contentrestrictions.systemrestricted|
         contentrestrictions.type
 
 <DriveDownloadRestrictionsSubfieldName> ::=
