@@ -138,7 +138,7 @@ Specify `./<FileName>` to put the file in your current working directory.
 
 In versions prior to 7.42.00, when `redirect csv <FileName>` was used, GAM did not open and write `<FileName>`
 until all processing was complete; if `<FileName>` was not accessible, an error was generated and no results were saved.
-Now, `<FileName>` is opened initially to verify accessiblity and then written when processing is complete.
+Now, `<FileName>` is opened initially to verify accessibility and then written when processing is complete.
 
 In the unlikely event that this causes issues, you can do `redirect csv <FileName> delayopen`
 to get the previous behavior.
@@ -161,7 +161,7 @@ The `columndelimiter <Character>` subargument sets the intercolumn delimiter of 
 is the value of `csv_output_column_delimiter` in `gam.cfg` which defaults to comma.
 
 The `quotechar <Character>` subargument sets the character used to quote fields in the CSV file
-that contain special charactere; the default value is the value of `csv_output_quote_char` in `gam.cfg`
+that contain special characters; the default value is the value of `csv_output_quote_char` in `gam.cfg`
 which defaults to double quote.
 
 The `noescapechar <Boolean>` subargument controls whether `\` is used as an escape character when writing the CSV file; the default value
@@ -193,7 +193,7 @@ gam redirect csv ./CourseInfo.csv multiprocess csv CourseList.csv gam print cour
 ```
 `redirect csv ./CourseInfo.csv multiprocess` causes gam to collect output from all of the processes started by `csv CourseList.csv gam print course-participants course "~CourseId"` and produces a single CSV file CourseInfo.csv.
 
-Generate a list of CrOS devices and update an existing sheet in a Google spreadsheet. The file ID and sheet IDs are preserved so other appplications can access the data using the file ID and sheet ID.
+Generate a list of CrOS devices and update an existing sheet in a Google spreadsheet. The file ID and sheet IDs are preserved so other applications can access the data using the file ID and sheet ID.
 By setting 'tdtimestamp true`, the file name will the updated to reflect the time of execution, but the file ID will not change.
 ```
 gam redirect csv - todrive tdtitle "CrOS" tdtimestamp true tdfileid 12345-mizZ6Q2vP1rcHQH3tAZQt_NVB2EOxmS2SU3yM tdsheet id:0 tdupdatesheet true print cros fields deviceId,notes,orgUnitPath,serialNumber,osversion

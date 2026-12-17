@@ -196,7 +196,7 @@ You can specify where the new file is to be located:
 * `parentid <DriveFolderID>` - Folder ID.
 * `parentname <DriveFolderName>` - Folder name; the folder must be owned by `<UserTypeEntity>`.
 * `anyownerparentname <DriveFolderName>` - Folder name; the folder can be owned by any user, `<UserTypeEntity>` must be able to write to the folder.
-* `shareddriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specfic Shared Drive folder.
+* `shareddriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specific Shared Drive folder.
 * `shareddriveparent <SharedDriveName>` - Shared Drive name; when used alone, this indicates the root level of the Shared Drive.
 * `shareddriveparentid <SharedDriveID> shareddriveparentname <DriveFolderName>` - A Shared Drive ID and a folder name  on that Shared Drive.
 * `shareddriveparent <SharedDriveName> shareddriveparentname <DriveFolderName>` - A Shared Drive name and a folder name on that Shared Drive.
@@ -221,7 +221,7 @@ You can add a timestamp to the FileName.
 * `tdtimeformat` - Format of the timestamp added to the title of the uploaded file; if not specified, an ISO format timestamp is added.
   * See: https://docs.python.org/3/library/datetime.html#strftime-strptime-behavior
 
-If `noduplicate` is specfied, GAM will issue a warning and not perform the create if a non-trashed item with the same name (regardless of MIME type)
+If `noduplicate` is specified, GAM will issue a warning and not perform the create if a non-trashed item with the same name (regardless of MIME type)
 exists in the parent folder.
 
 By default, when files are uploaded from local content, they are created with `binary` format, i.e., the data is uploaded
@@ -324,7 +324,7 @@ gam <UserTypeEntity> create|add drivefolderpath
 `pathdelimiter <Character>` to specify a character that does not appear in the folder names to delimit
 components of the path.
 
-You must specify the folder hiearchy with one of the following options:
+You must specify the folder hierarchy with one of the following options:
 * `fullpath "My Drive/<DriveFolderPath>"` - Build path in root of My Drive
 * `fullpath "SharedDrives/<SharedDriveName>/<DriveFolderPath>"` - Build path in root of Shared Drive `<SharedDriveName>`
 * `path "<DriveFolderPath>" [<DriveFileParentAttribute>]` - Build path in location specified by `<DriveFileParentAttribute>`; if omitted, `My Drive` is used
@@ -495,7 +495,7 @@ You can change where the new file is to be located; this removes all other paren
 * `parentid <DriveFolderID>` - Folder ID.
 * `parentname <DriveFolderName>` - Folder name; the folder must be owned by `<UserTypeEntity>`.
 * `anyownerparentname <DriveFolderName>` - Folder name; the folder can be owned by any user, `<UserTypeEntity>` must be able to write to the folder.
-* `shareddriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specfic Shared Drive folder.
+* `shareddriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specific Shared Drive folder.
 * `shareddriveparent <SharedDriveName>` - Shared Drive name; when used alone, this indicates the root level of the Shared Drive.
 * `shareddriveparentid <SharedDriveID> shareddriveparentname <DriveFolderName>` - A Shared Drive ID and a folder name  on that Shared Drive.
 * `shareddriveparent <SharedDriveName> shareddriveparentname <DriveFolderName>` - A Shared Drive name and a folder name on that Shared Drive.
@@ -603,7 +603,7 @@ You can download Google Sheets into PDF files; `exportsheetaspdf <String>` speci
 * Print title: &printtitle=true|false
 * Print page numbers: &pagenum=CENTER|UNDEFINED
     * CENTER = include page numbers, but they always seem to be in the bottom right
-    * UNDEFINED = do not include page numbera
+    * UNDEFINED = do not include page numbers
 * Print gridlines: &gridlines=true|false
 * Frozen columns: &fzc=true|false
 * Frozen rows: &fzr=true|false
@@ -631,7 +631,7 @@ If you do not want this behavior and want GAM to report an error, use the option
 By default, when getting a drivefile, an existing local file will not be overwritten; a numeric prefix is added to the filename.
 * `overwrite` - Overwite an existing file
 * `overwrite true` - Overwite an existing file
-* `overwrite false` - Do not overwite an existing file; add a numeric prefix and create a new file
+* `overwrite false` - Do not overwrite an existing file; add a numeric prefix and create a new file
 
 When getting a drivefile, you can show download progress information with the `showprogress` option.
 * `showprogress` - Show download progress information
@@ -713,7 +713,7 @@ If you do not want this behavior and want GAM to report an error, use the option
 By default, when getting a document, an existing local file will not be overwritten; a numeric prefix is added to the filename.
 * `overwrite` - Overwite an existing file
 * `overwrite true` - Overwite an existing file
-* `overwrite false` - Do not overwite an existing file; add a numeric prefix and create a new file
+* `overwrite false` - Do not overwrite an existing file; add a numeric prefix and create a new file
 
 ## Upload changes to Google Documents
 

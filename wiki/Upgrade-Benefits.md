@@ -45,7 +45,7 @@ GAM7 produces better error messages when syntax errors are found on the command 
 
 In GAM, most API calls are made without error handling; if an API call fails for a particular item and the command
 was an operation on multiple items, the items after the failing item are not processed. The GAM solution is to have
-you produce a CSV file containing the items you want to process; as each item is an independent excution, API failures for some items
+you produce a CSV file containing the items you want to process; as each item is an independent execution, API failures for some items
 do not affect other items. Capturing meaningful output from the CSV execution is hard and you have to create the CSV file as a separate step.
 
 In GAM7, every API call is made with error handling; if an API call fails, a message is output and execution continues with additional items if possible.
@@ -56,7 +56,7 @@ GAM uses multiprocessing for processing batch files and CSV files; this offers b
 multiprocess subprocess can not create another subprocess; this prevents using gam csv commands inside GAM batch files.
 
 GAM7 supports two commands for processing batch files, batch and tbatch. gam batch uses multiprocessing and gam tbatch uses threads.
-If you have a batch file that contains gam csv commands, gam tbatch can successfuly process the batch file.
+If you have a batch file that contains gam csv commands, gam tbatch can successfully process the batch file.
 
 See: [Bulk Processing](Bulk-Processing)
 
@@ -179,7 +179,7 @@ GAM7 can manage drive file revisions.
 
 ## Drive File Transfer
 
-GAM7 has more capabilites for transferring the Google Drive of a source user to a target user.
+GAM7 has more capabilities for transferring the Google Drive of a source user to a target user.
 
 See: [Users - Drive - Transfer](Users-Drive-Transfer)
 

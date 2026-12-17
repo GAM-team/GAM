@@ -233,7 +233,7 @@ The `querytime<String> <Date>` value replaces the string `#querytime<String>#` i
 The characters following `querytime` can be any combination of lowercase letters and numbers. This is most useful in scripts
 where you can specify a relative date without having to change the script.
 
-For example, query for messages from moree than 5 years ago:
+For example, query for messages from more than 5 years ago:
 ```
 querytime5years -5y query "before:#querytime5years#"
 ```
@@ -463,7 +463,7 @@ in `targetfolder <FilePath>` and `targetname <FileName>`.
 By default, when exporting a message, an existing local file will not be overwritten; a numeric prefix is added to the filename.
 * `overwrite` - Overwite an existing file
 * `overwrite true` - Overwite an existing file
-* `overwrite false` - Do not overwite an existing file; add a numeric prefix and create a new file
+* `overwrite false` - Do not overwrite an existing file; add a numeric prefix and create a new file
 
 ### Export a specific set of messages
 * `ids <MessageIDEntity>` - A list of message ids
@@ -471,7 +471,7 @@ By default, when exporting a message, an existing local file will not be overwri
 ### Export a selected set of messages
 * `((query <QueryGmail> [querytime<String> <Date>]*) (matchlabel <LabelName>) [or|and])+` - Criteria to select messages
 * `labelids <LabelIDList>` - Select messages with labels that match all of the specified label IDs.
-* `max_to_export all|<Number>` - Limit the number of messages that will be exported; the defalt value is 1, use `all` or a value of 0 for no limit
+* `max_to_export all|<Number>` - Limit the number of messages that will be exported; the default value is 1, use `all` or a value of 0 for no limit
 
 When `matchlabel <LabelName>` is specified, the following characters are replaced with a `-` in the generated query.
 ```
@@ -692,7 +692,7 @@ gam user user@domain.com print|show threads maxmessagesperthread 1
   * `labelmatchpattern xyz` - Label must start with xyz
   * `labelmatchpattern .*xyz.*` - Label must contain xyz
   * `labelmatchpattern .*xyz` - Label must end with xyz
-  * `labelmatchpattern ^xyz$` - Label must extctly match xyz
+  * `labelmatchpattern ^xyz$` - Label must exactly match xyz
 * `sendermatchpattern <REMatchPattern>` - Only display messages if the sender matches the `<REMatchPattern>`
 
 When `matchlabel <LabelName>` is specified, the following characters are replaced with a `-` in the generated query.
@@ -784,7 +784,7 @@ in `targetfolder <FilePath>`.
 By default, when downloading attachments, an existing local file will not be overwritten; a numeric prefix is added to the filename.
 * `overwrite` - Overwite an existing file
 * `overwrite true` - Overwite an existing file
-* `overwrite false` - Do not overwite an existing file; add a numeric prefix and create a new file
+* `overwrite false` - Do not overwrite an existing file; add a numeric prefix and create a new file
 
 ## Upload attachments
 These options are valid with `show`.

@@ -123,7 +123,7 @@ Process all files except those with permissions type anyone:
 pm type anyone em
 pma skip
 ```
-Process all files owned by someout outside of your domain
+Process all files owned by someone outside of your domain
 ```
 pm type user role owner notdomain mydomain.com em
 ```

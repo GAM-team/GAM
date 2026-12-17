@@ -157,7 +157,7 @@ Getting Students for Course: 589345535881 (3/3)
 Got 23 Students...
 88
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

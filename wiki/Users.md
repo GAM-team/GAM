@@ -228,7 +228,7 @@ User's have two kinds of attributes:
 * `<UserMultiAttribute>` - There can be multiple instances of the attribute.
 
 For the `<UserMultiAttribute>s` `address,im,organization,phone,website` there is a keyword `notprimary|primary` that indicates
-whether the instance is a seconday instance or the primary instance.
+whether the instance is a secondary instance or the primary instance.
 
 When specifying a `<UserMultiAttribute>` you have to specify all instances; there is no ability to insert or remove a specific instance.
 
@@ -409,7 +409,7 @@ To set a user's password, you specify a `<Password>` string and a hash method th
   * `sha|sha1|sha-1` - `<Password>` is a string hashed with SHA1
   * `nohash` - `<Password>` is plain text and will be passed to Google as such; not recommended
 
-All of the following specifiy the password `helloworld`.
+All of the following specify the password `helloworld`.
 ```
 password "helloworld"
 password "/F4DjTilcDIIVEHn/nAQsA==" base64-md5
@@ -583,7 +583,7 @@ The user will be assigned the license specified by `license <SKUID> [product|pro
 
 You can specify preferred languages that will be reflected in the user's profile.
 In `language <LanguageList>`, append a `+` to `<Language>` to indicate
-that is it `preferred` and a `-` to set `non_preferred`. No suffix indiates that there is no preference.
+that is it `preferred` and a `-` to set `non_preferred`. No suffix indicates that there is no preference.
 A `<Language>` in `<LanguageList>` that is not a `<LanguageCode>` is a custom language and can not have
 a preference suffix. In the user's profile, only `preferred` languages are displayed.
 
@@ -751,7 +751,7 @@ The  `alias|aliases <EmailAddressList>` only applies if `createifnotfound` is sp
 
 You can specify preferred languages that will be reflected in the user's profile.
 In `languages <LanguageList>`, append a `+` to `<Language>` to indicate
-that is it `preferred` and a `-` to set `non_preferred`. No suffix indiates that there is no preference.
+that is it `preferred` and a `-` to set `non_preferred`. No suffix indicates that there is no preference.
 A `<Language>` in `<LanguageList>` that is not a `<LanguageCode>` is a custom language and can not have
 a preference suffix. In the user's profile, only `preferred` languages are displayed.
 
@@ -822,7 +822,7 @@ To change graduating students email addresses from flastname@domain.com to flast
 ```
 gam ou /Path/To/Ou update user updateprimaryemail "^(.+)@(.+)$" "\1_grad@\2"
 ```
-The `preview` option allows verification of the primary email address changes before commiting the changes.
+The `preview` option allows verification of the primary email address changes before committing the changes.
 
 If the user's current primary email address does not match the <REMatchPattern> then no modification is made.
 
@@ -898,7 +898,7 @@ No update is performed if a user does not belong to any group in the CSV file or
 * `<FileName>` - A CSV file containing rows with columns of items
 * `columndelimiter <Character>` - Columns are  separated by `<Character>`; if not specified, the value of `csv_input_column_delimiter` from `gam.cfg` will be used
 * `noescapechar <Boolean>` - Should `\` be ignored as an escape character; if not specified, the value of `csv_input_no_escape_char` from `gam.cfg` will be used
-* `quotechar <Character>` - The column quote characer is `<Character>`; if not specified, the value of `csv_input_quote_char` from `gam.cfg` will be used
+* `quotechar <Character>` - The column quote character is `<Character>`; if not specified, the value of `csv_input_quote_char` from `gam.cfg` will be used
 * `fields <FieldNameList>` - The column headings of a CSV file that does not contain column headings
 * `keyfield <FieldName>` - The column heading of the group column; the default is Group
 * `datafield <FieldName>` - The column heading of the OU path column; the default is OrgUnit
@@ -1047,7 +1047,7 @@ You can use `license_skus = <SKUIDList>` in `gam.cfg` to list all of the licensi
 used in your workspace. Without this list or the `products|skus` options from above,
 GAM has to make 70+ API calls to get the licenses for a user; this can cause quota limit errors.
 
-By default, Gam displays fields that only an adminstrator can view.
+By default, Gam displays fields that only an administrator can view.
 * `userview` - Only display fields that other users in the domain can view.
 
 By default, Gam displays all fields for a user.
@@ -1203,7 +1203,7 @@ By default, Gam gets no license information for each user. There are two methods
 By default, Gam displays the primary email address for each user.
 * `emailpart|emailparts|username` - Output two additional columns, primaryEmailLocal and primaryEmailDomain, with the components of the primary email address.
 
-By default, Gam displays fields that only an adminstrator can view.
+By default, Gam displays fields that only an administrator can view.
 * `userview` - Only display fields that other users in the domain can view.
 
 By default, Gam displays only the primary email address for each user.
@@ -1465,7 +1465,7 @@ Getting all Users that match query (query="orgUnitPath='/Students/Middle School'
 Got 221 Users: aaron-first@domain.com - zoe-last@domain.com
 221
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

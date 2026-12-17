@@ -11,7 +11,7 @@
 * [Search Labels](https://developers.google.com/drive/labels/guides/search-label)
 * [Activity Query](https://developers.google.com/drive/activity/v2/reference/rest/v2/activity/query)
 
-From the dcoumentation above:
+From the documentation above:
 ***
 The following demonstrates operator and query term combinations:
 

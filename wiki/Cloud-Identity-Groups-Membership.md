@@ -272,7 +272,7 @@ By default, when clearing members from a group, all members, whether users or gr
 * `usersonly` - Clear only the user members
 * `groupsonly` - Clear only the group members
 
-Members that have met the above qualifications to be cleared can be further qualifed by their email address.
+Members that have met the above qualifications to be cleared can be further qualified by their email address.
 * `emailclearpattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be cleared; others will be retained
 * `emailretainpattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be retained; others will be cleared
 
@@ -406,7 +406,7 @@ By default, members that are groups are displayed as a single entry of type GROU
 When `recursive` is specified, the default is to only display type user members; this option modifies those behaviors:
 * `types <GroupMemberTypeList>` - Display specified types
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -496,7 +496,7 @@ By default, when listing group members, GAM does not take the domain of the memb
 
 Members without an email address, e.g. `customer`, `chrome-os-device` and `cbcm-browser` are considered `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -558,7 +558,7 @@ gam redirect stdout ./UpdateGroupsWithAEMFalseToEMTrue.txt redirect stderr stdou
 
 Delete selected external members from groups with allowExternalMembers = False
 * Add a column labelled `delete` to ExternalMembersGroupsWithAEMFalse.csv
-* For exernal members to be deleted, add an x to the `delete` column
+* For external members to be deleted, add an x to the `delete` column
 * The `preview` option let's you verify what external members are to be deleted, remove it to do the deletions
 ```
 gam redirect csv ./DeletedMembersFromGroupsWithAEMFalse.csv redirect stdout ./DeleteMembersFromGroupsWithAEMFalse.txt redirect stderr stdout update group csvkmd ExternalMembersGroupsWithAEMFalse.csv keyfield group matchfield delete x datafield email delete preview actioncsv csvdata email

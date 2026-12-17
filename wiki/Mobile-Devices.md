@@ -166,7 +166,7 @@ Got 100 Mobile Devices...
 Got 115 Mobile Devices
 115
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

@@ -306,7 +306,7 @@ redirect csv <FileName> [multiprocess] [append] [noheader] [charset <Charset>]
              [todrive <ToDriveAttribute>*]
 ```
 If you are doing `redirect csv <FileName> multiprocess`, it is more efficient to specify `todrive <ToDriveAttribute>*` as part of
-the redirect as verification of the `todrive` settings, which can invole several API calls, is done once rather than in each of the subprocesses.
+the redirect as verification of the `todrive` settings, which can involve several API calls, is done once rather than in each of the subprocesses.
 
 `columndelimiter <Character>` and `quotechar <Character>` will not generally be used with `todrive` as
 Google Sheets only recognizes `,` as the column delimiter and `"` as the quote character.
@@ -319,7 +319,7 @@ Generate a list of user IDs and names, title the file "User IDs and Names", uplo
 gam print users fields id,name todrive tdtitle "User IDs and Names" tdtimestamp true tduser usermgr@domain.com tdparent "GAM Reports"
 ```
 
-Generate a list of CrOS devices and update an existing sheet in a Google spreadsheet. The sheet ID is preserved so other appplications can access the data using the file ID and sheet ID.
+Generate a list of CrOS devices and update an existing sheet in a Google spreadsheet. The sheet ID is preserved so other applications can access the data using the file ID and sheet ID.
 By setting 'tdtimestamp true`, the file name will the updated to reflect the time of execution, but the file ID will not change.
 ```
 gam redirect csv - todrive tdtitle "CrOS" tdtimestamp true tdfileid 12345-mizZ6Q2vP1rcHQH3tAZQt_NVB2EOxmS2SU3yM tdsheet id:0 tdupdatesheet true print cros fields deviceId,notes,orgUnitPath,serialNumber,osversion

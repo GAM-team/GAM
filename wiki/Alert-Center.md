@@ -79,7 +79,7 @@ gam show alertfeedback [alert <AlertID>] [filter <QueryAlert>] [orderby createti
 ```
 By default, Gam displays feedback for all alerts.
 * `alert <AlertID>` - Display feedback for the selected alert
-* `filter <QueryAlert>` - Display feebback for the filtered alerts
+* `filter <QueryAlert>` - Display feedback for the filtered alerts
 
 By default, Gam displays the information as an indented list of keys and values.
 * `formatjson` - Display the fields in JSON format.
@@ -89,7 +89,7 @@ gam print alertfeedback [todrive <ToDriveAttributes>*] [alert <AlertID>] [filter
 ```
 By default, Gam displays feedback for all alerts.
 * `alert <AlertID>` - Display feedback for the selected alert
-* `filter <QueryAlert>` - Display feebback for the filtered alerts
+* `filter <QueryAlert>` - Display feedback for the filtered alerts
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format,
 * `formatjson` - Display the fields in JSON format.

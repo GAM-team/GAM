@@ -286,7 +286,7 @@ You can list all groups with: `gam redirect csv ./Groups.csv print cigroups`
 ```
 gam update cigroup csvfile Groups.csv:email updateprimaryemail "^(.+)@domain.com$" "\1@newdomain.com"
 ```
-The `preview` option allows verification of the primary email address changes before commiting the changes.
+The `preview` option allows verification of the primary email address changes before committing the changes.
 
 If the group's current primary email address does not match the <REMatchPattern> then no modification is made.
 
@@ -326,7 +326,7 @@ By default, when listing group members, GAM does not take the domain of the memb
 
 Members without an email address, e.g. `customer`, `chrome-os-device` and `cbcm-browser` are considered `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -374,7 +374,7 @@ These options further limit the list of groups selected above:
 * `descriptionmatchpattern <REMatchPattern>` - Limit display to groups whose description matches `<REMatchPattern>`
 * `descriptionmatchpattern not <REMatchPattern>` - Limit display to groups whose description does not match `<REMatchPattern>`
 
-By default, GAM does not make an additional API call todisplay the member restrictions from `SecuritySettings`.
+By default, GAM does not make an additional API call to display the member restrictions from `SecuritySettings`.
 * `memberrestrictions` - Make an additional API call and display the member restrictions from `SecuritySettings`
 
 When retrieving lists of Google Groups from API, how many should be retrieved in each API call.
@@ -433,7 +433,7 @@ that shows that setting for the group.
 
 Members without an email address, e.g. `customer`, `chrome-os-device` and `cbcm-browser` are considered `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -509,7 +509,7 @@ Getting all Cloud Identity Groups, may take some time on a large Google Workspac
 Got 242 Cloud Identity Groups: td.current@domain.com - postmaster@domain.com
 242
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

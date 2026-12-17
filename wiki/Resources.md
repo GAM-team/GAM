@@ -510,7 +510,7 @@ Getting all Resource Calendars, may take some time on a large Google Workspace A
 Got 32 Resource Calendars: Back 50 - Video Cameras Class Set
 32
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

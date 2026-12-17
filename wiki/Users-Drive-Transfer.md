@@ -64,7 +64,7 @@ If no option is  specified, the source user retains no access to the transferred
 * `retainrole none` - The source user retains no access to the files; this is the default.
 
 You can specify the access that the source user retains to the files that it does not own.
-If no option is  specified, the source user retains the same access as specifed with `retainrole`.
+If no option is  specified, the source user retains the same access as specified with `retainrole`.
 * `nonowner_retainrole reader|commenter|writer|editor|contentmanager|fileorganizer` - The source user retains the specified access to the files.
 * `nonowner_retainrole current` - The source user retains its current access to the files.
 * `nonowner_retainrole none` - The source user retains no access to the files.

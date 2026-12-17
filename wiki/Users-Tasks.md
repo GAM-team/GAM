@@ -142,7 +142,7 @@ By default, Gam displays the tasks as an indented list of keys and values; the t
 
 By default, only tasks with status `needsAction` are displayed.
 * `showdeleted` - Add deleted tasks to the display
-* `showhidden` - Add hidden tasls to the display
+* `showhidden` - Add hidden tasks to the display
 * `showcompleted` - Add completed tasks to the display. `showHidden` must also be True to show tasks completed in first party clients, such as the web UI and Google's mobile apps.
 * `showall` - Equivalent to `showdeleted` `showhidden` `showcompleted`
 ```
@@ -168,7 +168,7 @@ By default, tasks are displayed in hierarchical order.
 
 By default, only tasks with status `needsAction` are displayed.
 * `showdeleted` - Add deleted tasks to the display
-* `showhidden` - Add hidden tasls to the display
+* `showhidden` - Add hidden tasks to the display
 * `showcompleted` - Add completed tasks to the display. `showHidden` must also be True to show tasks completed in first party clients, such as the web UI and Google's mobile apps.
 * `showall` - Equivalent to `showdeleted` `showhidden` `showcompleted`
 

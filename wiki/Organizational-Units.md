@@ -61,7 +61,7 @@ gam info org|ou <OrgUnitPath>
 ```
 
 ## Special quoting
-You specify a single organizational unit with `org <OrgUnitPath>` and a list of organizationsl units with `orgs <OrgUnitList>`.
+You specify a single organizational unit with `org <OrgUnitPath>` and a list of organizational units with `orgs <OrgUnitList>`.
 As organizational unit paths can contain spaces, some care must be used when entering `<OrgUnitPath>` and `<OrgUnitList>`.
 
 Suppose you have an organizational unit `/Foo Bar`. To get information about it you enter the command: `gam info org "/Foo Bar"`
@@ -92,7 +92,7 @@ These are equivalent:
     gam create ddd parent /aaa/bbb/ccc
 The API requires a separate org unit name and parent path, gam makes this separation for you regardless of how you entered the data.
 It is an error if the parent path does not exist. In this case, specifying the buildpath argument causes gam to build the parent path.
-Suppose /aaa exists and you enter the command: gam create org /aaa/bbb/ccc/ddd buildpath. The initlal API will fail because /aaa/bbb/ccc
+Suppose /aaa exists and you enter the command: gam create org /aaa/bbb/ccc/ddd buildpath. The initial API will fail because /aaa/bbb/ccc
 does not exist. Gam builds /aaa/bbb, then /aaa/bbb/ccc and finally /aaa/bbb/ccc/ddd.
 If a description is specified, it is only applied to the last name in the full path, ddd in this example.
 
@@ -133,7 +133,7 @@ If you get the following error when trying to update the OU of a ChromeOS device
 ```
 400: invalidInput - Invalid Input: Inconsistent Orgunit id and path in request
 ```
-issue the following command to work around the Google problem causing the wrror:
+issue the following command to work around the Google problem causing the error:
 ```
 gam select default config update_cros_ou_with_id true save
 ```
@@ -245,9 +245,9 @@ to download information about all ChromeOS devices and users.
 
 Additional columns are generated to display the number and status of ChromeOS devices and users in each OU.
 
-* `mincroscount <Number>` - Display the OU if it has at leaset `<Number>` ChromeOS devices
+* `mincroscount <Number>` - Display the OU if it has at least `<Number>` ChromeOS devices
 * `maxcroscount <Number>` - Display the OU if it has no more than `<Number>` ChromeOS devices
-* `minusercount <Number>` - Display the OU if it has at leaset `<Number>` users
+* `minusercount <Number>` - Display the OU if it has at least `<Number>` users
 * `maxusercount <Number>` - Display the OU if it has no more than `<Number>` users
 
 ### Examples:
@@ -278,7 +278,7 @@ Getting all Organizational Units, may take some time on a large Google Workspace
 Got 98 Organizational Units
 98
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```
@@ -324,7 +324,7 @@ gam check org|ou <OrgUnitItem> [todrive <ToDriveAttribute>*]
         [filename <FileName>] [movetoou <OrgUnitItem>]
         [formatjson [quotechar <Character>]]
 ```
-By default, GAM checks each of the five items; you can select specfic fields
+By default, GAM checks each of the five items; you can select specific fields
 with `<OrgUnitCheckName>*` or `fields <OrgUnitCheckNameList>`.
 
 By default, GAM displays the information as columns of fields; the following option causes the output to be in JSON format:

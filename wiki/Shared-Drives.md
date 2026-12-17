@@ -346,7 +346,7 @@ By default, the Google Administrator and Shared Drive name and ID values are dis
 * `csv [todrive <ToDriveAttribute>*]` - Write Google Administrator, Shared Drive name and ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
 * `returnidonly` - Display just the ID of the created Shared Drive as output
-When either of these options is chosen, no infomation about Shared Drive restrictions or hiding will be displayed.
+When either of these options is chosen, no information about Shared Drive restrictions or hiding will be displayed.
 
 To retrieve the Shared Drive ID with `returnidonly`:
 ```
@@ -578,7 +578,7 @@ Getting all Shared Drives, may take some time on a large Google Workspace Accoun
 Got 12 Shared Drives...
 12
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```
@@ -659,7 +659,7 @@ Getting all Shared Drives for /, may take some time on a large Organizational Un
 Got 9 Shared Drives for /...
 9
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```
@@ -757,13 +757,13 @@ When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that
 
 When `includepermissionsfromdomains <DomainNameList>` is specified, only ACLs that reference a domain in `<DomainNameList>` will be copied.
 
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>` will be modified
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>` will be modified
 to reference the second `<EmailAddress>` when copied; the original ACL is not modified. The option can be repeated if multiple email addresses are to be mapped.
 
 Bulk permission email address mapping can be specified with `mappermissionsemailfile <CSVFileInput> endcsv`.
 `<CSVFileInput>` must include these columns: `sourceEmail` and `destinationEmail`.
 
-When `mappermissionsdomain <DomainName> <DomainName>` is specifed, any ACL that references the first `<DomainName>` will be modified
+When `mappermissionsdomain <DomainName> <DomainName>` is specified, any ACL that references the first `<DomainName>` will be modified
 to reference the second `<DomainName>` when copied; the original ACL is not modified. The option can be repeated if multiple domain names are to be mapped.
 
 ## Display Shared Drive access
@@ -982,7 +982,7 @@ gam redirect csv ./SharedDriveACLsAllExternalOIPR.csv multiprocess csv ./SharedD
 ## Clean up scammed Shared Drives
 
 There is a scam where people are offered "Free Google Drive Space"; someone from your domain signed up for "Free Google Drive Space" and gave their domain credentials.
-The scammers build a Shared Drive under those credentials, give themseleves access and then delete the original domain users credentials.
+The scammers build a Shared Drive under those credentials, give themselves access and then delete the original domain users credentials.
 You are now hosting "Free Google Drive Space" for multiple non-domain users on this Shared Drive.
 
 ### Get scammed Shared Drive ACLs
