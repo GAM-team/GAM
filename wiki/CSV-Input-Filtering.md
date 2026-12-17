@@ -156,8 +156,8 @@ fields and values. Each field name/expression can appear only once in the list.
 
 You specify whether all or any value filters must match for the row to be excluded from the input.
 
-* `csv_input_row_filter_drop_mode allmatch` - If all value filters match, the row is excluded from the input
-* `csv_input_row_filter_drop_mode anymatch` - If any value filter matches, the row is excluded from the input; this is the default
+* `csv_input_row_drop_filter_mode allmatch` - If all value filters match, the row is excluded from the input
+* `csv_input_row_drop_filter_mode anymatch` - If any value filter matches, the row is excluded from the input; this is the default
 
 ```
 gam config csv_input_row_drop_filter <RowValueFilterList> ...

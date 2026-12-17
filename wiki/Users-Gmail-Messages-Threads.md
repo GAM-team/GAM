@@ -493,7 +493,7 @@ gam <UserTypeEntity> forward thread|threads [recipient|to] <RecipientEntity>
 ```
 
 By default, Gam fetches all matching messages from Google and then forwards only `max_to_forward <Number>` of them.
-To speed up fetching, specify `quick` and only `max_to_forwrd <Number>` of the matching messages will be fetched.
+To speed up fetching, specify `quick` and only `max_to_forward <Number>` of the matching messages will be fetched.
 
 By default, the message subject has `Fwd: ` prepended; use `subject <String>` to specify a new subject.
 

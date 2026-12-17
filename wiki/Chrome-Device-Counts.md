@@ -29,7 +29,7 @@ gam oauth create
 ## Count titles
 `active` - `sevenDaysCount,thirtyDaysCount`
 `perboottype` - `devBootTypeCount,unreportedBootTypeCount,verifiedBootTypeCount`
-`perreleasechanneel` - `betaChannelCount,canaryChannelCount,devChannelCount,ltcChannelCount,ltsChannelCount,stableChannelCount,unreportedChannelCount,unsupportedChannelCount`
+`perreleasechannel` - `betaChannelCount,canaryChannelCount,devChannelCount,ltcChannelCount,ltsChannelCount,stableChannelCount,unreportedChannelCount,unsupportedChannelCount`
 
 ## Display Chrome device counts
 ```

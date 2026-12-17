@@ -365,11 +365,11 @@ For example, query for Chrome browsers last synced more than a year ago:
 querytime1year -1y query 'last_policy_fetch_time<="#querytime1year#"'
 ```
 
-The first column will always be browserPermanentId; the remaining field names will be sorted if `allfields`, `basic`, `full` or `sortheders` is specified;
+The first column will always be browserPermanentId; the remaining field names will be sorted if `allfields`, `basic`, `full` or `sortheaders` is specified;
 otherwise, the remaining field names will appear in the order specified.
 
 Select the fields to be displayed:
-* `annotated` - Display these fields: browserPermanentIdId,annotatedAssetId,annotatedLocation,annotatedNotes,annotatedUser
+* `annotated` - Display these fields: browserPermanentId,annotatedAssetId,annotatedLocation,annotatedNotes,annotatedUser
 * `basic` - Display all fields except: browsers, lastDeviceUsers, machinePolicies; this is the default
 * `allfields/full` - Display all fields
 * `<BrowserFieldName>* [fields <BrowserFieldNameList>]` - Display a selected list of fields

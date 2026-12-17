@@ -770,7 +770,7 @@ and any remaining copy errors.
 ### Moved File Permissions
 By default, the permissions of a moved file are not modified.
 
-When `movefilerpermissions false` is specified, all ACLs are removed.
+When `movefilepermissions false` is specified, all ACLs are removed.
 
 When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that references a domain in `<DomainNameList>` will be removed.
 
