@@ -52946,8 +52946,8 @@ def _getCourseSelectionParameters(myarg, courseSelectionParameters):
 COURSE_CU_FILTER_FIELDS_MAP = {'creationtime': 'creationTime', 'updatetime': 'updateTime'}
 COURSE_CUS_FILTER_FIELDS_MAP = {'creationtime': 'creationTime', 'updatetime': 'updateTime', 'scheduledtime': 'scheduledTime'}
 COURSE_U_FILTER_FIELDS_MAP = {'updatetime': 'updateTime'}
-COURSE_START_ARGUMENTS = ['start', 'startdate', 'oldestdate']
-COURSE_END_ARGUMENTS = ['end', 'enddate']
+COURSE_START_ARGUMENTS = ['start', 'starttime', 'startdate', 'oldestdate']
+COURSE_END_ARGUMENTS = ['end', 'endtime', 'enddate']
 
 def _initCourseItemFilter():
   return {'timefilter': None, 'startTime': None, 'endTime': None}
@@ -84633,6 +84633,7 @@ USER_COMMANDS_ALIASES = {
   'delegates':	'delegate',
   'deprov':	'deprovision',
   'imap4':	'imap',
+  'labels':	'label',
   'pop3':	'pop',
   'sig':	'signature',
   'utf':	'unicode',
