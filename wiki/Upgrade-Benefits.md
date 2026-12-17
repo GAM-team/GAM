@@ -169,7 +169,7 @@ See: [Users - Drive - Orphans](Users-Drive-Orphans)
 
 GAM7 allows transferring ownership of selected folders of a source user to a target user.
 
-GAM7 allows claiming ownership of of selected folders to which the user has access.
+GAM7 allows claiming ownership of selected folders to which the user has access.
 
 See: [Users - Drive - Ownership](Users-Drive-Ownership)
 

@@ -478,7 +478,7 @@ If not, make sure that you are logged in as a domain admin, then re-enter the li
 
 ### Verify GAM7 service account access.
 
-Wait a moment and then perform the following command; it it still fails, wait a bit longer, it can sometimes take serveral minutes
+Wait a moment and then perform the following command; if it still fails, wait a bit longer, it can sometimes take several minutes
 for the authorization to complete.
 ```
 gamteam@server:/Users/gamteam$ gam user gamteam@domain.com check serviceaccount
@@ -1275,7 +1275,7 @@ If not, make sure that you are logged in as a domain admin, then re-enter the li
 
 ### Verify GAM7 service account access.
 
-Wait a moment and then perform the following command; it it still fails, wait a bit longer, it can sometimes take serveral minutes
+Wait a moment and then perform the following command; if it still fails, wait a bit longer, it can sometimes take several minutes
 for the authorization to complete.
 ```
 C:\>gam user gamteam@domain.com check serviceaccount

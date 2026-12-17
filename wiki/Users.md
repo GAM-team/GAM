@@ -444,7 +444,7 @@ In the subject and message, these strings will be replaced with the specified va
 * `#email#` - user's email address
 * `#user#` - user's email address
 * `#username#` - portion of user's email address before @
-* `#domain#` - portion of user's email after after @
+* `#domain#` - portion of user's email after the @
 * `#password#` - password
 
 If subject is not specified, the following value will be used:

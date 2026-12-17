@@ -5,7 +5,7 @@
 
 ## Introduction
 Deprovisioning a user deletes the Application Specific Passwords, Backup Verification Codes and Access Tokens belonging to the user.
-You can optionally disable POP and IMAP access for the user, sign them out and and turn off their 2-Step Verification.
+You can optionally disable POP and IMAP access for the user, sign them out and turn off their 2-Step Verification.
 
 * [Users - Application Specific Passwords](Users-Application-Specific-Passwords)
 * [Users - Backup Verification Codes](Users-Backup-Verification-Codes)

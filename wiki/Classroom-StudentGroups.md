@@ -124,7 +124,7 @@ If you use the `csv` option, you will get output like this:
 courseId,courseName,studentGroupId,studentGroupTitle
 <CourseID>,<CourseName>,<StudentGroupID>,<Title>
 ```
-This gives you a record the the student group IDs.
+This gives you a record of the student group IDs.
 
 ### Example
 ```

@@ -622,7 +622,7 @@ By default, when getting a drivefile, the local name is the same as the Google D
 * `targetname <FileName>` - Specify an alternate name for the downloaded file.
 * `targetname -` - The drivefile will be written to stdout
 
-The strings `#email#`, `#user#` and `#username#` will be replaced by the the user's full emailaddress or just the name portion
+The strings `#email#`, `#user#` and `#username#` will be replaced by the user's full emailaddress or just the name portion
 in `targetfolder <FilePath>` and `targetname <FileName>`.
 
 Shortcuts can not be downloaded so, by default, if `<DriveFileEntity>` is a shortcut, GAM follows the shortcut and downloads the referenced file.
@@ -704,7 +704,7 @@ By default, when getting a document, it is downloaded to the directory specified
 By default, when getting a document, the local name is the same as the Google Document name.
 * `targetname <FileName>` - Specify an alternate name for the downloaded file.
 
-The strings `#email#`, `#user#` and `#username#` will be replaced by the the user's full emailaddress or just the name portion
+The strings `#email#`, `#user#` and `#username#` will be replaced by the user's full emailaddress or just the name portion
 in `targetfolder <FilePath>` and `targetname <FileName>`.
 
 Shortcuts can not be downloaded so, by default, if `<DriveFileEntity>` is a shortcut, GAM follows the shortcut and downloads the referenced file.
