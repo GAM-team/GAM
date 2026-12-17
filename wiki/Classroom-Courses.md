@@ -189,6 +189,8 @@ gam user user@domain.com check|update serviceaccount
 <CourseWorkFieldName> ::=
         alternatelink|
         assigneemode|
+        assignment|
+        associatedwithdeveloper|
         courseid|
         courseworkid|
         courseworktype|
@@ -197,10 +199,13 @@ gam user user@domain.com check|update serviceaccount
         description|
         duedate|
         duetime|
+        gradecategory|
+        gradingperiodid|
         id|
         individualstudentsoptions|
         materials|
         maxpoints|
+        multiplechoicequestion|
         scheduledtime|
         state|
         submissionmodificationmode|
@@ -219,13 +224,19 @@ gam user user@domain.com check|update serviceaccount
 <CourseSubmissionFieldName> ::=
         alternatelink|
         assignedgrade|
+        assignedrubricgrades|
+        assignmentsubmission|
+        associatedwithdeveloper|
         courseid|
         courseworkid|
         courseworktype|
         creationtime|
         draftgrade|
+        draftrubricgrades|
         id|
         late|
+        multiplechoicesubmission|
+        shortanswersubmission|
         state|
         submissionhistory|
         updatetime|
