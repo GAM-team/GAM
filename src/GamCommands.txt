@@ -3001,6 +3001,7 @@ gam [<UserTypeEntity>] show classificationlabelpermissions <ClassificationLabelN
         DESKTOP_LINUX |
         DESKTOP_CHROME_OS |
         VERIFIED_DESKTOP_CHROME_OS |
+        GOOGLEBOOK_OS |
         ANDROID |
         IOS
 

@@ -82658,6 +82658,7 @@ CAA_OS_TYPE_MAP = {
   'desktoplinux': 'DESKTOP_LINUX',
   'desktopchromeos': 'DESKTOP_CHROME_OS',
   'verifieddesktopchromeos': 'VERIFIED_DESKTOP_CHROME_OS',
+  'googlebookos': 'GOOGLEBOOK_OS',
   'android': 'ANDROID',
   'ios': 'IOS',
   }

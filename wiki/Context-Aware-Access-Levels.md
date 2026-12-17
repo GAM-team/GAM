@@ -86,6 +86,7 @@ $ gam config gcp_org_id organizations/906207637890 save
         DESKTOP_LINUX |
         DESKTOP_CHROME_OS |
         VERIFIED_DESKTOP_CHROME_OS |
+        GOOGLEBOOK_OS |
         ANDROID |
         IOS
 
