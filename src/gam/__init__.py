@@ -28636,7 +28636,7 @@ def createUpdateChatSection(users):
     elif updateCmd and myarg == 'sortorder':
       posloc = Cmd.Location()
       posbody['sortOrder'] = getInteger(minVal=1)
-    elif updateCmd and myarg == 'relativeposition':
+    elif updateCmd and myarg in {'position', 'relativeposition'}:
       posloc = Cmd.Location()
       posbody['relativePosition'] = getChoice(CHAT_SECTION_POSITION, mapChoice=True)
     elif not updateCmd and myarg == 'returnidonly':
@@ -28648,7 +28648,7 @@ def createUpdateChatSection(users):
         missingArgumentExit('<ChatSection>')
       if 'sortOrder' in posbody and 'relativePosition' in posbody:
         Cmd.SetLocation(posloc-1)
-        usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'relativeposition'))
+        usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'position'))
     else:
       if 'displayName' not in body:
         missingArgumentExit('displayname')
