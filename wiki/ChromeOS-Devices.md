@@ -234,7 +234,7 @@ gam oauth create
         peripheralsreport|
         runtimecountersreport|
         storagestatusreport
-<CrOSTelemetryListFieldNameList> ::= "<CrOSTelemetryListFieldName>(,<CrOSTelemetryLIstFieldName>)*"
+<CrOSTelemetryListFieldNameList> ::= "<CrOSTelemetryListFieldName>(,<CrOSTelemetryListFieldName>)*"
 ```
 
 For `<OrgUnitEntity>`, see: [Collections of Items](Collections-of-Items)

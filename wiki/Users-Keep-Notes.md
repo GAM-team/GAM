@@ -113,7 +113,7 @@ By default, Gam displays the created note as an indented list of keys and values
 
 ## Delete Note
 ```
-gam <UserTypeEntity> delete note <NoteNameEntity>
+gam <UserTypeEntity> delete note <NotesNameEntity>
 ```
 
 ## Display Notes

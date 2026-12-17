@@ -222,7 +222,7 @@ By default, Gam displays the information as an indented list of keys and values.
 gam print devices [todrive <ToDriveAttribute>*]
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
         <DeviceFieldName>* [fields <DeviceFieldNameList>] [userfields <DeviceUserFieldNameList>]
-        [orderby <DeviceOrderByFieldName> [ascending|descending]]
+        [orderby <DeviceOrderbyFieldName> [ascending|descending]]
         [all|company|personal|nocompanydevices|nopersonaldevices]
         [nodeviceusers|oneuserperrow]
         [clientstates]
@@ -338,7 +338,7 @@ gam print deviceusers [todrive <ToDriveAttribute>*]
         [select <DeviceID>]
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
         <DeviceUserFieldName>* [fields <DeviceUserFieldNameList>]
-        [orderby <DeviceOrderByFieldName> [ascending|descending]]
+        [orderby <DeviceOrderbyFieldName> [ascending|descending]]
         [formatjson [quotechar <Character>]]
 ```
 By default, Gam displays device users for all devices;

@@ -70,7 +70,7 @@ When creating a delegate, you can send a message to the delegate.
 ```
 [notify [<Boolean>]
     [subject <String>]
-    [from <EmailAaddress>] [mailbox <EmailAddress>]
+    [from <EmailAddress>] [mailbox <EmailAddress>]
     [replyto <EmailAddress>]
     [<NotifyMessageContent>] [html [<Boolean>]]
 ]
@@ -109,15 +109,15 @@ These two commands are equivalent.
 gam <UserTypeEntity> add delegate|delegates [convertalias] <UserEntity>
         [[notify <EmailAddressList>]
             [subject <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
-            [replyto <EmailAaddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>]
         ]
 gam <UserTypeEntity> delegate|delegates to [convertalias] <UserEntity>
         [[notify <EmailAddressList>]
             [subject <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
-            [replyto <EmailAaddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>]
         ]
 ```

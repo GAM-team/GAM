@@ -57,7 +57,7 @@ you will use wherever `<DataStudioAssetID>` is required.
 ```
 gam <UserTypeEntity> show datastudioassets
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [stripcrsfromtitle]
@@ -67,7 +67,7 @@ By default, all assets of type `report` not in the trash are displayed; use the 
 * Search
   * `assettype report|datasource|all` - Display assets with the specified `assettype`
   * `title <String>` - Display assets with the specified `title`
-  * `owner <Emailddress>` - Display assets with the specified `owner`
+  * `owner <EmailAddress>` - Display assets with the specified `owner`
   * `includetrashed` - Display assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -81,7 +81,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> print datastudioassets [todrive <ToDriveAttribute>*]
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [stripcrsfromtitle]
@@ -91,7 +91,7 @@ By default, all assets of type `report` not in the trash are displayed; use the 
 * Search
   * `assettype report|datasource|all` - Display assets with the specified `assettype`
   * `title <String>` - Display assets with the specified `title`
-  * `owner <Emailddress>` - Display assets with the specified `owner`
+  * `owner <EmailAddress>` - Display assets with the specified `owner`
   * `includetrashed` - Display assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -118,7 +118,7 @@ A viewer can not manage permissions.
 ```
 gam <UserTypeEntity> add datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity)]
         (role editor|viewer <DataStudioPermissionEntity>)+
@@ -128,7 +128,7 @@ By default, the permission is added to all assets of type `report` not in the tr
 * Search
   * `assettype report|datasource|all` - Add permission to assets with the specified `assettype`
   * `title <String>` - Add permission to assets with the specified `title`
-  * `owner <Emailddress>` - Add permission to assets with the specified `owner`
+  * `owner <EmailAddress>` - Add permission to assets with the specified `owner`
   * `includetrashed` - Add permission to assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -141,7 +141,7 @@ suppresses this output.
 ```
 gam <UserTypeEntity> delete datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity)]
         (role any <DataStudioPermissionEntity>)+
@@ -151,7 +151,7 @@ By default, the permission is deleted from all assets of type `report` not in th
 * Search
   * `assettype report|datasource|all` - Delete permission from assets with the specified `assettype`
   * `title <String>` - Delete permission from assets with the specified `title`
-  * `owner <Emailddress>` - Delete permission from assets with the specified `owner`
+  * `owner <EmailAddress>` - Delete permission from assets with the specified `owner`
   * `includetrashed` - Delete permission from assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -165,7 +165,7 @@ A permission is updated by deleting the existing permission and then adding the 
 ```
 gam <UserTypeEntity> update datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity)]
         (role editor|viewer <DataStudioPermissionEntity>)+
@@ -175,7 +175,7 @@ By default, the permission is updated in all assets of type `report` not in the 
 * Search
   * `assettype report|datasource|all` - Update permission in assets with the specified `assettype`
   * `title <String>` - Update permission in assets with the specified `title`
-  * `owner <Emailddress>` - Update permission in assets with the specified `owner`
+  * `owner <EmailAddress>` - Update permission in assets with the specified `owner`
   * `includetrashed` - Update permission in assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -190,7 +190,7 @@ A viewer can not display permissions.
 ```
 gam <UserTypeEntity> show datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [role editor|owner|viewer]
@@ -200,7 +200,7 @@ By default, permissions for all assets of type `report` not in the trash are dis
 * Search
   * `assettype report|datasource|all` - Display permissions for assets with the specified `assettype`
   * `title <String>` - Display permissions for assets with the specified `title`
-  * `owner <Emailddress>` - Display permissions for assets with the specified `owner`
+  * `owner <EmailAddress>` - Display permissions for assets with the specified `owner`
   * `includetrashed` - Display permissions for assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
@@ -214,7 +214,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> print datastudiopermissions [todrive <ToDriveAttribute>*]
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [role editor|owner|viewer]
@@ -224,7 +224,7 @@ By default, permissions for all assets of type `report` not in the trash are dis
 * Search
   * `assettype report|datasource|all` - Display permissions for assets with the specified `assettype`
   * `title <String>` - Display permissions for assets with the specified `title`
-  * `owner <Emailddress>` - Display permissions for assets with the specified `owner`
+  * `owner <EmailAddress>` - Display permissions for assets with the specified `owner`
   * `includetrashed` - Display permissions for assets in the trash
   * `orderby title [ascending|descending]` - Order of assets
 * Specific
