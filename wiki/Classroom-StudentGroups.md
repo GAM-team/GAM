@@ -64,7 +64,7 @@ The shell strips the `"` leaving a single argument `'d:Math Class'`; as gam is e
 For multiple aliases you must enter: `gam info courses "'d:Math Class','d:Science Class'"`
 
 ## Special quoting for lists of titles
-As student group titles can contain spaces, some care must be used when entering `selevct <StringList>`.
+As student group titles can contain spaces, some care must be used when entering `select <StringList>`.
 
 Suppose you want to create a student group `Advanced Students`. `gam create course-studentgroups course <CourseID> title "Advanced Students"`
 
