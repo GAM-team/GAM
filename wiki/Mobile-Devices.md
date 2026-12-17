@@ -111,12 +111,12 @@ The `email`, `name` and `otheraccountsinfo` fields can have multiple values; the
 * `listlimit -1` - print no values for the field
 * `listlimit 0` - print all values for the field
 * `listlimit 1` - print one value for the field, default
-* `listlinit N` - print the first N values for the field
+* `listlimit N` - print the first N values for the field
 
 The `applications` field can have multiple values; the `appslimit` argument controls how this field is displayed.
 * `appslimit -1` - print no values for the field, default
 * `appslimit 0` - print all values for the field
-* `appslinit N` - print the first N values for the field
+* `appslimit N` - print the first N values for the field
 
 For a device with many applications, displaying all of the applications on one row can make an excessively long field;
 use the `oneappperrow` option to have each application be  displayed on a separate row with all of the other mobile device fields.
