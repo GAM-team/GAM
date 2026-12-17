@@ -207,6 +207,7 @@
         attendees|
         <EventAttendeesSubfieldName>|
         attendeesomitted|
+        birthdayproperties|
         colorid|
         conferencedata|
         <EventConferenceDataSubfieldName>|
@@ -217,6 +218,7 @@
         end|endtime|
         endtimeunspecified|
         extendedproperties|
+        eventlabelid|
         eventtype|
         focustimeproperties|
         <EventFocusTimePropertiesSubfieldName>|

@@ -1932,6 +1932,7 @@ gam calendar|calendars <CalendarEntity> empty calendartrash
         attendees|
         <EventAttendeesSubfieldName>|
         attendeesomitted|
+        birthdayproperties|
         colorid|
         conferencedata|
         <EventConferenceDataSubfieldName>|
@@ -1942,6 +1943,7 @@ gam calendar|calendars <CalendarEntity> empty calendartrash
         end|endtime|
         endtimeunspecified|
         extendedproperties|
+        eventlabelid|
         eventtype|
         focustimeproperties|
         <EventFocusTimePropertiesSubfieldName>|
@@ -7385,6 +7387,7 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
         reply.deleted|
         reply.htmlcontent|
         reply.id|
+        reply.mentionedemailaddresses|
         reply.modifieddate|modifiedtime
 
 <CommentsFieldName> ::=
@@ -7430,6 +7433,7 @@ gam <UserTypeEntity> print filecomments <DriveFileEntity> [todrive <ToDriveAttri
         pinned|
         publishauto|
         published|
+        publishedlink|
         publishedoutsidedomain|
         size
 <RevisionsFieldNameList> ::= "<RevisionsFieldName>(,<RevisionsFieldName>)*"

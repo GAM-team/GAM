@@ -141,6 +141,7 @@ Client access works when accessing Resource calendars.
         attendees|
         <EventAttendeesSubfieldName>|
         attendeesomitted|
+        birthdayproperties|
         colorid|
         conferencedata|
         <EventConferenceDataSubfieldName>|
@@ -151,6 +152,7 @@ Client access works when accessing Resource calendars.
         end|endtime|
         endtimeunspecified|
         extendedproperties|
+        eventlabelid|
         eventtype|
         focustimeproperties|
         <EventFocusTimePropertiesSubfieldName>|
