@@ -44,12 +44,12 @@ BoringSSL 20261202-20687c7c5016 (API v45)
 arrow 1.4.0
 chardet 7.7.0
 charset_normalizer 3.5.3
-cryptography 50.0.2
+cryptography 51.0.0
 filelock 4.3.2
 google-api-python-client 2.202.0
 google-auth-httplib2 0.4.4
 google-auth-oauthlib 1.5.0
-google-auth 2.63.1
+google-auth 2.63.2
 lxml 6.2.1
 modern-httplib2 1.32.1-3
 passlib 1.9.5
