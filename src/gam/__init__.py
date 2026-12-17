@@ -4114,10 +4114,10 @@ def SetGlobalVariables():
     mg = MULTIPROCESS_EXIT_RANGE_PATTERN.match(rcStr)
     if mg:
       if not mg.group(2).isdigit() or not  mg.group(3).isdigit():
-        usageErrorExit(f'{Msg.EXPECTED}: rcrange<Operator><Value>/Value>')
+        usageErrorExit(f'{Msg.EXPECTED}: rcrange<Operator><Number>/<Number>')
       GM.Globals[GM.MULTIPROCESS_EXIT_CONDITION] = {'range': mg.group(1), 'low': int(mg.group(2)), 'high': int(mg.group(3))}
       return
-    usageErrorExit(f'{Msg.EXPECTED}: (rc<Operator><Value>)|(rcrange<Operator><Value>/Value>)')
+    usageErrorExit(f'{Msg.EXPECTED}: (rc<Operator><Value>)|(rcrange<Operator><Number>/<Number>)')
 
   if not GM.Globals[GM.PARSER]:
     homePath = os.path.expanduser('~')
