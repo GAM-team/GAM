@@ -13,22 +13,30 @@
 
 ## Definitions
 ```
-<ChromePlatfornType> ::=
+<ChromePlatformType> ::=
         all|
         android|
+        chromeos|
+        fuchsia|
         ios|
         lacros|
+        lacrosarm32|
+        lacrosarm64|
         linux|
         mac|
         macarm64|
-        sebview|
+        webview|
         win|
-        win64
+        win64|
+        winarm64
 <ChromeChannelType> ::=
         beta|
         canary|
         canaryasan|
         dev|
+        extended|
+        lts|
+        ltc|
         stable
 <ChromeVersionsOrderByFieldName> ::=
         channel|
