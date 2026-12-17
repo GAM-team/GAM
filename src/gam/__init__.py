@@ -28018,7 +28018,7 @@ def doCreateChromeBrowserToken():
     myarg = getArgument()
     if myarg == 'enrollmenttokenid':
       enrollmentTokenId = getString(Cmd.OB_BROWSER_ENROLLEMNT_TOKEN_ID, maxLen=63)
-    elif myarg in {'ou', 'org', 'orgunit'}:
+    elif myarg in {'ou', 'org', 'orgunit', 'browserou'}:
       _, orgUnitId = getOrgUnitId()
       body['orgUnitId'] =  orgUnitId.replace('id:', '')
     else:
@@ -40446,7 +40446,10 @@ def doPrintCIGroups():
         groupEntity[f'labels{GC.Values[GC.CSV_OUTPUT_SUBFIELD_DELIMITER]}{k}'] = v
     for key, value in sorted(flattenJSON(groupEntity, flattened={}, timeObjects=CIGROUP_TIME_OBJECTS).items()):
       csvPF.AddTitles(key)
-      row[key] = value
+      if convertCRNL and key == 'description' and isinstance(value, str):
+        row[key] = escapeCRsNLs(value)
+      else:
+        row[key] = value
     if rolesSet and groupMembers is not None:
       addMemberInfoToRow(row, groupMembers, typesSet, memberOptions, memberDisplayOptions, delimiter,
                          False, False, True)
@@ -40457,6 +40460,7 @@ def doPrintCIGroups():
   setTrueCustomerId(cd)
   parent = f'customers/{GC.Values[GC.CUSTOMER_ID]}'
   delimiter = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER]
+  convertCRNL = GC.Values[GC.CSV_OUTPUT_CONVERT_CR_NL]
   memberRestrictions = sortHeaders = False
   memberDisplayOptions = initIPSGMGroupMemberDisplayOptions()
   pageSize = 500
@@ -40493,6 +40497,8 @@ def doPrintCIGroups():
       query = None
     elif myarg == 'maxresults':
       pageSize = getInteger(minVal=1, maxVal=500)
+    elif myarg in {'convertcrnl', 'converttextnl'}:
+      convertCRNL = True
     elif myarg == 'delimiter':
       delimiter = getCharacter()
     elif myarg in {'allfields', 'ciallfields', 'allcifields'}:
@@ -41645,7 +41651,7 @@ def doPrintShowAlertFeedback():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
       csvPF.GetTodriveParameters()
-    elif myarg == 'alertid':
+    elif myarg in {'alertid', 'alert'}:
       alertId = getString(Cmd.OB_ALERT_ID)
     elif myarg == 'filter':
       kwargs['filter'] = getString(Cmd.OB_STRING).replace("'", '"')
@@ -69875,6 +69881,8 @@ def createDriveFileACL(users, useDomainAdminAccess=False):
   csvPF = None
   FJQC = FormatJSONQuoteChar(csvPF)
   fileIdEntity = getDriveFileEntity()
+  if checkArgumentPresent(ADMIN_ACCESS_OPTIONS):
+    useDomainAdminAccess = True
   body = {}
   body['type'] = permType = getChoice(DRIVEFILE_ACL_PERMISSION_TYPES)
   if permType != 'anyone':

@@ -113,7 +113,7 @@ By default, Gam displays the information as an indented list of keys and values.
 * `formatjson` - Display the fields in JSON format.
 ```
 gam print chromeappdevices [todrive <ToDriveAttribute>*]
-        appid <AppID> apptype <AppType)
+        appid <AppID> apptype <AppType>
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
         [start <Date>] [end <Date>]
