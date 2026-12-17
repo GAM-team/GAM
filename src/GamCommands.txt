@@ -1477,7 +1477,7 @@ gam show projects [[admin] <EmailAddress>] [all|<ProjectIDEntity>]
         [states all|active|deleterequested] [showiampolicies 0|1|3]
 gam print projects [[admin] <EmailAddress>] [all|<ProjectIDEntity>] [todrive <ToDriveAttribute>*]
         [states all|active|deleterequested] [showiampolicies 0|1|3 [onememberperrow]]
-        [delimiter <Character>] [[formatjson [quotechar <Character>]]
+        [delimiter <Character>] [formatjson [quotechar <Character>]]
 gam info currentprojectid
 
 gam create|add svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
@@ -2850,7 +2850,7 @@ gam print chromepolicies [todrive <ToDriveAttribute>*]
         [(printerid <PrinterID>)|(appid <AppID>)]
         (filter <StringList>)* (namespace <NamespaceList>)*
         [show all|direct|inherited] [shownopolicy]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 <ChromePolicySchemaFieldName> ::=
         accessrestrictions|
@@ -2877,7 +2877,7 @@ gam show chromeschemas
 gam print chromeschemas [todrive <ToDriveAttribute>*]
         [filter <String>]
         <ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 gam info chromeschema std <SchemaName>
 gam show chromeschemas std
@@ -2939,7 +2939,7 @@ gam print chromesnvalidity [todrive <ToDriveAttribute>*]
 # Classification Labels
 
 gam [<UserTypeEntity>] info classificationlabels <ClassificationLabelNameEntity>
-        [[basic|full] [languagecode <LanguageCode>]
+        [basic|full] [languagecode <LanguageCode>]
         [formatjson] [adminaccess|asadmin]
 gam [<UserTypeEntity>] print classificationlabels [todrive <ToDriveAttribute>*]
         [basic|full] [languagecode <LanguageCode>]
@@ -3304,7 +3304,7 @@ gam courses <CourseEntity> create|add alias <CourseAliasEntity>
 gam courses <CourseEntity> delete alias <CourseAliasEntity>
 
 gam courses <CourseEntity> create announcement
-        <CourseAnnouncementContent>> [scheduledtime <Time>] [state draft|published]
+        <CourseAnnouncementContent> [scheduledtime <Time>] [state draft|published]
 gam courses <CourseEntity> remove announcement <CourseAnnouncementIDEntity>
 gam courses <CourseEntity> update announcement <CourseAnnouncementIDEntity>
         [<CourseAnnouncementContent>] [scheduledtime <Time>] [state published]
@@ -3485,7 +3485,7 @@ gam print course-works [todrive <ToDriveAttribute>*]
 
 gam create course-studentgroups
         (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
-        ((title <String>)|(select <StringEntity))+
+        ((title <String>)|(select <StringEntity>))+
         [csv [todrive <ToDriveAttribute>*] [formatjson [quotechar <Character>]]]
 gam update course-studentgroups <CourseID> <StudentGroupID> title <String>
 gam delete course-studentgroups <CourseID> <StudentGroupIDEntity>
@@ -4452,7 +4452,7 @@ gam info inboundssoprofile [all|saml|oidc] <SSOProfileItem>
 gam show inboundssoprofiles [all|saml|oidc]
         [formatjson]
 gam print inboundssoprofiles [all|saml|oidc] [todrive <ToDriveAttribute>*]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 <SSOCredentialsName> ::= [id:]inboundSamlSsoProfiles/<String>/idpCredentials/<String>
 
@@ -4465,7 +4465,7 @@ gam info inboundssocredential <SSOCredentialsName>
 gam show inboundssocredentials [profile|profiles <SSOProfileItemList>]
         [formatjson]
 gam print inboundssocredentials [profile|profiles <SSOProfileItemList>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 <SSOAssignmentName> ::= [id:]inboundSsoAssignments/<String>
 <SSOAssignmentSelector> ::=
@@ -4477,11 +4477,11 @@ gam print inboundssocredentials [profile|profiles <SSOProfileItemList>]
 
 gam create inboundssoassignment
         (group <GroupItem> rank <Number>)|(ou|org|orgunit <OrgUnitItem>)
-        (mode sso_off)|(mode saml_sso profile <SSOProfileItem>)|(mode oidc_sso profile <SSOProfileName>}|(mode domain_wide_saml_if_enabled)
+        (mode sso_off)|(mode saml_sso profile <SSOProfileItem>)|(mode oidc_sso profile <SSOProfileName>)|(mode domain_wide_saml_if_enabled)
         [neverredirect]
 gam update inboundssoassignment <SSOAssignmentName>
         [(group <GroupItem> rank <Number>)|(ou|org|orgunit <OrgUnitItem>)]
-        (mode sso_off)|(mode saml_sso profile <SSOProfileItem>)|(mode oidc_sso profile <SSOProfileName>}|(mode domain_wide_saml_if_enabled)
+        (mode sso_off)|(mode saml_sso profile <SSOProfileItem>)|(mode oidc_sso profile <SSOProfileName>)|(mode domain_wide_saml_if_enabled)
         [neverredirect]
 gam delete inboundssoassignment <SSOAssignmentSelector>
 
@@ -4490,7 +4490,7 @@ gam info inboundssoassignment <SSOAssignmentSelector>
 gam show inboundssoassignments
         [formatjson]
 gam print inboundssoassignments [todrive <ToDriveAttribute>*]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 # Licenses
 
@@ -4681,7 +4681,7 @@ gam show printermodels
         [formatjson]
 gam print printermodels [todrive <ToDriveAttribute>*]
         [filter <String>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 # Reports
 
@@ -6348,7 +6348,7 @@ Manage access to any calendar a user owns
 
 gam <UserTypeEntity> create|add calendaracls <UserCalendarEntity> <CalendarACLRole> <CalendarACLScopeEntity> [sendnotifications <Boolean>]
 gam <UserTypeEntity> update calendaracls <UserCalendarEntity> <CalendarACLRole> <CalendarACLScopeEntity> [sendnotifications <Boolean>]
-gam <UserTypeEntity> delete calendaracls <UserCalendarEntity> <CalendarACLRole>] <CalendarACLScopeEntity>
+gam <UserTypeEntity> delete calendaracls <UserCalendarEntity> [<CalendarACLRole>] <CalendarACLScopeEntity>
 
 gam <UserTypeEntity> info calendaracls <UserCalendarEntity> <CalendarACLScopeEntity>
         [formatjson]
@@ -8474,7 +8474,7 @@ gam show userinvitations
 gam print userinvitations [todrive <ToDriveAttribute>*]
         [[state notyetsent|invited|accepted|declined]
         [orderby email|updatetime [ascending|descending]]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 gam check isinvitable|userinvitation <EmailAddress>
 gam <UserTypeEntity> check isinvitable [todrive <ToDriveAttribute>*]
 
