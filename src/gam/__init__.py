@@ -55291,7 +55291,7 @@ def createClassroomInvitations(users):
     if FJQC.formatJSON:
       csvPF.SetJSONTitles(['userEmail', 'JSON'])
     else:
-      csvPF.SetTitles(['userEmail', 'userid', 'courseId', 'courseName', 'id', 'role'])
+      csvPF.SetTitles(['userEmail', 'userId', 'courseId', 'courseName', 'id', 'role'])
       csvPF.SetSortAllTitles()
   courseIdsLists = courseIds if isinstance(courseIds, dict) else None
   if courseIdsLists is None:
