@@ -54398,7 +54398,7 @@ def doCourseAddItems(courseIdList, getEntityListArg):
     elif addType == Ent.COURSE_TOPIC:
       addItems = getEntityList(Cmd.OB_COURSE_TOPIC_ENTITY, shlexSplit=True)
     else: # addType == Ent.COURSE_ANNOUNCEMENT:
-      addItems = getCourseAnnouncement(True)
+      addItems = [getCourseAnnouncement(True)]
     courseParticipantLists = addItems if isinstance(addItems, dict) else None
   if courseParticipantLists is None:
     firstTeacher = None
