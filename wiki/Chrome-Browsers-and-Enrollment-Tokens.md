@@ -369,7 +369,7 @@ The first column will always be browserPermanentId; the remaining field names wi
 otherwise, the remaining field names will appear in the order specified.
 
 Select the fields to be displayed:
-* `annotated` - Display these fields: browserPermanentIdId,annotatedAssetId,annotatedLocation,annotatedNotes,annotatedUser
+* `annotated` - Display these fields: browserPermanentId,annotatedAssetId,annotatedLocation,annotatedNotes,annotatedUser
 * `basic` - Display all fields except: browsers, lastDeviceUsers, machinePolicies; this is the default
 * `allfields/full` - Display all fields
 * `<BrowserFieldName>* [fields <BrowserFieldNameList>]` - Display a selected list of fields
