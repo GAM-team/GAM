@@ -1017,7 +1017,7 @@ gam print chromesnvalidity [todrive <ToDriveAttribute>*]
 ```
 You specify serial numbers and GAM performs a query to see how many devices match; serial number matches are case-insensitive.
 
-There are are two types of matches:
+There are two types of matches:
 - Exact - A device has the exact serial number
 - Prefix - A device has a serial number that has the specified value as a prefix
 

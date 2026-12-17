@@ -442,7 +442,7 @@ gam <UserTypeEntity> delete contactphotos
 ```
 The default directory is the current working directory, `drivedir` specifies the value of drive_dir from gam.cfg and
 `sourcefolder/targetfolder <FilePath>` specifies a user-chosen path.
-`<FileNamePattern>` can contain the strings `#email#` and `#contactid#` which will be replaced by the the contact's primary emailaddress or the contact ID.
+`<FileNamePattern>` can contain the strings `#email#` and `#contactid#` which will be replaced by the contact's primary emailaddress or the contact ID.
 If not specified, `<FileNamePattern>` defaults to `#contactid#.jpg`.
 
 ## Copy User Other Contacts to My Contacts

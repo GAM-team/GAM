@@ -514,7 +514,7 @@ Limit the number of activities downloaded per API call; infrequently used.
 
 ### Examples
 
-Report on the users that haven't logged in in the last 5 years.
+Report on the users that haven't logged in during the last 5 years.
 ```
 gam report users parameters accounts:last_login_time filters "accounts:last_login_time<#filtertime5y#" filtertime5y -5y
 ```

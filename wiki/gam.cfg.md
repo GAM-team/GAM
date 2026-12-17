@@ -956,7 +956,7 @@ You can always type a complete email address if desired.
 There are four arguments to GAM that should simplify how you use GAM with multiple clients/domains.
 Each client/domain will have a section in gam.cfg that sets the values specific to it.
 The select argument specifies the section of gam.cfg to use for processing the rest of the GAM command;
-it's how you quickly switch from from one client to another.
+it's how you quickly switch from one client to another.
 
 The arguments are optional, must appear in this order and must be the first arguments before any other GAM arguments.
 ```

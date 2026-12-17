@@ -179,7 +179,7 @@ By default, when getting an attachment, it is downloaded to the directory specif
 By default, when getting an attachment, the local name is the same as the Note title or `attachment` if the Note doesn't have a title..
 * `targetname <FileName>` - Specify an alternate name for the downloaded file.
 
-The strings `#email#`, `#user#` and `#username#` will be replaced by the the user's full emailaddress or just the name portion
+The strings `#email#`, `#user#` and `#username#` will be replaced by the user's full emailaddress or just the name portion
 in `targetfolder <FilePath>` and `targetname <FileName>`.
 
 The final attachment local file name will have `-<N>.<extension>` appended to the base name:

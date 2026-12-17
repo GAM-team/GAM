@@ -189,7 +189,7 @@ You can optionally specify the column in the CSV file that contains an asset tag
 * `assettag_column <String>` - The name of the column containing asset tags; the typical value is `assetTag`
 
 These two/three columns are used to match current company devices against the CSV file devices.
-* Devices in the CSV device list will be created if they are not the the current company device list.
+* Devices in the CSV device list will be created if they are not in the current company device list.
 * Devices in the current company device list that are not in the CSV device list will have an optional operation performed on them.
   * `unassigned_missing_action delete|wipe|none` - Perform this operation if the company device has never been assigned; default action is `delete`
   * `assigned_missing_action delete|wipe|none` - Perform this operation if the company device has been assigned; default action is `none`

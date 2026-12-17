@@ -457,7 +457,7 @@ By default, when exporting a message, it is downloaded to the directory specifie
 `By default, when exporting a message, the local name is `Msg-<MessageID>`.
 * `targetname <FileName>` - Specify an alternate name for the downloaded file; `#id#` will be replaced by `<MessageID>`.
 
-The strings `#email#`, `#user#` and `#username#` will be replaced by the the user's full email address or just the name portion
+The strings `#email#`, `#user#` and `#username#` will be replaced by the user's full email address or just the name portion
 in `targetfolder <FilePath>` and `targetname <FileName>`.
 
 By default, when exporting a message, an existing local file will not be overwritten; a numeric prefix is added to the filename.
@@ -778,7 +778,7 @@ By default, message attachments are not downloaded.
 By default, message attachments are downloaded to the directory specified in `gam.cfg/drive_dir`.
 * `targetfolder <FilePath>` - Specify an alternate location for the downloaded attachments
 
-The strings `#email#`, `#user#` and `#username#` will be replaced by the the user's full emailaddress or just the name portion
+The strings `#email#`, `#user#` and `#username#` will be replaced by the user's full emailaddress or just the name portion
 in `targetfolder <FilePath>`.
 
 By default, when downloading attachments, an existing local file will not be overwritten; a numeric prefix is added to the filename.
