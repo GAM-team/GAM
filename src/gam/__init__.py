@@ -71667,7 +71667,7 @@ def createSharedDrive(users, useDomainAdminAccess=False):
       moveToOrgUnitDelay = getInteger(minVal=0, maxVal=60)
     else:
       unknownArgumentExit()
-  _checkSharedDriveRestrictions(createBody)
+  _checkSharedDriveRestrictions(updateBody)
   if csvPF:
     csvPF.SetTitles(['User', 'name', 'id'])
     if addCSVData:
@@ -71894,7 +71894,7 @@ def deleteSharedDrive(users):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
-    user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity)
+    user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity, useDomainAdminAccess=useDomainAdminAccess)
     if not drive:
       continue
     try:
