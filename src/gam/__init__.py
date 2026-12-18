@@ -48790,6 +48790,8 @@ def undeleteUsers(entityList):
     userOrgUnitLists = None
   checkForExtraneousArguments()
   i, count, entityList = getEntityArgument(entityList)
+# The list of deleted users is read once, the first time an email address has to be looked up, not once per user
+  deleted_users = None
   for user in entityList:
     i += 1
     origUser = user
@@ -48799,14 +48801,16 @@ def undeleteUsers(entityList):
       printEntityKVList([Ent.DELETED_USER, user],
                         [Msg.LOOKING_UP_GOOGLE_UNIQUE_ID, None],
                         i, count)
-      try:
-        deleted_users = callGAPIpages(cd.users(), 'list', 'users',
-                                      throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
-                                      retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-                                      customer=GC.Values[GC.CUSTOMER_ID], showDeleted=True, orderBy='email',
-                                      maxResults=GC.Values[GC.USER_MAX_RESULTS])
-      except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
-        accessErrorExit(cd)
+      if deleted_users is None:
+        try:
+          deleted_users = callGAPIpages(cd.users(), 'list', 'users',
+                                        throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                                        retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
+                                        customer=GC.Values[GC.CUSTOMER_ID], showDeleted=True, orderBy='email',
+                                        fields='nextPageToken,users(id,primaryEmail,creationTime,lastLoginTime,deletionTime)',
+                                        maxResults=GC.Values[GC.USER_MAX_RESULTS])
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          accessErrorExit(cd)
       matching_users = []
       for deleted_user in deleted_users:
         if str(deleted_user['primaryEmail']).lower() == user:
