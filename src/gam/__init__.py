@@ -49748,7 +49748,7 @@ def infoUsers(entityList):
               member_email = edge.get('preferredMemberKey', {}).get('id')
               edges.append((member_email, group_email))
           printUserCIGroupMap(user['primaryEmail'], group_displayname_mapping, seen_group_count, edges, 'direct')
-          if max(seen_group_count.values()) > 1:
+          if seen_group_count and max(seen_group_count.values()) > 1:
             printLine(f'{Ind.Spaces()}* {Msg.USER_HAS_MULTIPLE_DIRECT_OR_INHERITED_MEMBERSHIPS_IN_GROUP}')
           Ind.Decrement()
       if getLicenses:
