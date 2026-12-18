@@ -81,14 +81,14 @@ $ gam config gcp_org_id organizations/906207637890 save
 <CAAMemberList> ::= "<CAAMember>(,<CAAMember>)"
 
 <CAAOsType> ::=
+        ANDROID |
+        DESKTOP_CHROME_OS |
+        DESKTOP_LINUX |
         DESKTOP_MAC |
         DESKTOP_WINDOWS |
-        DESKTOP_LINUX |
-        DESKTOP_CHROME_OS |
-        VERIFIED_DESKTOP_CHROME_OS |
         GOOGLEBOOK_OS |
-        ANDROID |
-        IOS
+        IOS |
+        VERIFIED_DESKTOP_CHROME_OS
 
 <CAAOsConstraint> ::=
         <CAAOsType> |
