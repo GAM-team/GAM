@@ -114,7 +114,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Manage credentials
 ```
 gam create inboundssocredential profile <SSOProfileItem>
-        (pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceolddest]
+        (pemfile <FileName>)|(generatekey [keysize 2048|3072|4096]) [replaceoldest]
 gam delete inboundssocredential <SSOCredentialsName>
 ```
 
