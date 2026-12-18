@@ -67448,6 +67448,32 @@ MIMETYPE_EXTENSION_MAP = {
 
 HTTP_ERROR_PATTERN = re.compile(r'^.*returned "(.*)">$')
 
+# files.export has no revision parameter, so a revision of a Google Doc/Sheet must be fetched with
+# files.download, which returns a long running operation whose response holds a downloadUri.
+# Google only supports revisionId with files.download for Google Docs and Google Sheets.
+REVISION_DOWNLOADABLE_GOOGLEDOC_MIMETYPES = {MIMETYPE_GA_DOCUMENT, MIMETYPE_GA_SPREADSHEET}
+
+def _getGoogleDocRevisionDownloadRequest(drive, fileId, revisionId, exportMimeType, showProgress, entityValueList, j, jcount):
+  operation = callGAPI(drive.files(), 'download',
+                       throwReasons=GAPI.DRIVE_GET_THROW_REASONS+[GAPI.INVALID_ARGUMENT, GAPI.BAD_REQUEST, GAPI.FORBIDDEN,
+                                                                  GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.FAILED_PRECONDITION],
+                       fileId=fileId, mimeType=exportMimeType, revisionId=revisionId)
+  operationWait = 1
+  while not operation.get('done'):
+    if showProgress:
+      entityActionPerformedMessage(entityValueList, Msg.IS_NOT_DONE_CHECKING_IN_SECONDS.format(operationWait), j, jcount)
+    time.sleep(operationWait)
+    operationWait = min(operationWait*2, 10)
+    operation = callGAPI(drive.operations(), 'get',
+                         throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.NOT_FOUND],
+                         name=operation['name'])
+  if 'error' in operation:
+    return (None, operation['error'].get('message', str(operation['error'])))
+  downloadUri = operation.get('response', {}).get('downloadUri')
+  if not downloadUri:
+    return (None, Msg.FORMAT_NOT_DOWNLOADABLE)
+  return (googleapiclient.http.HttpRequest(drive._http, lambda resp, content: content, downloadUri, method='GET'), None)
+
 # gam <UserTypeEntity> get drivefile <DriveFileEntity> [revision <DriveFileRevisionID>]
 #	[(format <FileFormatList>)|(gsheet|csvsheet <SheetEntity>)] [exportsheetaspdf <String>]
 #	[targetfolder <FilePath>] [targetname -|<FileName>]
@@ -67584,6 +67610,14 @@ def getDriveFile(users):
             extension = '.'+fileExtension
           else:
             extension = MIMETYPE_EXTENSION_MAP.get(mimeType, '')
+        if revisionId and googleDoc:
+          entityValueList.extend([Ent.DRIVE_FILE_REVISION, revisionId])
+          if mimeType not in REVISION_DOWNLOADABLE_GOOGLEDOC_MIMETYPES:
+            entityActionNotPerformedWarning(entityValueList, Msg.REVISION_DOWNLOAD_NOT_SUPPORTED, j, jcount)
+            continue
+          if (exportSheetAsPDF or sheetEntity) and mimeType == MIMETYPE_GA_SPREADSHEET:
+            entityActionNotPerformedWarning(entityValueList, Msg.REVISION_DOWNLOAD_NOT_SUPPORTED_WITH_SHEET_OPTIONS, j, jcount)
+            continue
         while True:
           if targetStdout:
             filename = 'stdout'
@@ -67593,10 +67627,14 @@ def getDriveFile(users):
           f = None
           try:
             if googleDoc:
-              if (not exportSheetAsPDF and not sheetEntity) or mimeType != MIMETYPE_GA_SPREADSHEET:
+              if revisionId:
+                request, errMsg = _getGoogleDocRevisionDownloadRequest(drive, fileId, revisionId, exportMimeType,
+                                                                       showProgress and not suppressStdoutMsgs, entityValueList, j, jcount)
+                if request is None:
+                  entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, filename, errMsg, j, jcount)
+                  break
+              elif (not exportSheetAsPDF and not sheetEntity) or mimeType != MIMETYPE_GA_SPREADSHEET:
                 request = drive.files().export_media(fileId=fileId, mimeType=exportMimeType)
-                if revisionId:
-                  request.uri = f'{request.uri}&revision={revisionId}'
               else:
                 spreadsheet = callGAPI(sheet.spreadsheets(), 'get',
                                        throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
@@ -67626,7 +67664,7 @@ def getDriveFile(users):
               done = False
               while not done:
                 status, done = downloader.next_chunk()
-                if showProgress and not suppressStdoutMsgs and status.progress() < 1.0:
+                if showProgress and not suppressStdoutMsgs and status.total_size and status.progress() < 1.0:
                   entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', j, jcount)
             else:
               if GC.Values[GC.DEBUG_LEVEL] > 0:
