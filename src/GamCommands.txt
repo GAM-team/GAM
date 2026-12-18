@@ -1533,7 +1533,6 @@ gam delete sakeys <ServiceAccountKeyList>+ [doit]
 gam show sakeys [all|system|user]
 
 gam yubikey resetpiv [yubikey_serialnumber <Number>]
-gam rotate sakey yubikey yubikey_pin [yubikey_slot AUTHENTICATION|SIGNATURE] [yubikey_serialnumber <Number>]
 
 gam create [gcpserviceaccount|signjwtserviceaccount] [<EmailAddress>] [project <ProjectID>]
 gam enable apis [project <ProjectID>] [auto|manual]
@@ -3479,7 +3478,7 @@ gam print course-topics [todrive <ToDriveAttribute>*]
         [topicids <CourseTopicIDEntity>]
         [timefilter updatetime] [start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>]
         [countsonly] [formatjson [quotechar <Character>]]
-gam print course-works [todrive <ToDriveAttribute>*]
+gam print course-work [todrive <ToDriveAttribute>*]
         (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
         (workids <CourseWorkIDEntity>)|((workstates <CourseWorkStateList>)*
         (orderby <CourseWorkOrderByFieldName> [ascending|descending])*)
