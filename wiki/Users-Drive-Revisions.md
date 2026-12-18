@@ -42,6 +42,7 @@
         pinned|
         publishauto|
         published|
+        publishedlink|
         publishedoutsidedomain|
         size
 <RevisionsFieldNameList> ::= "<RevisionsFieldName>(,<RevisionsFieldName>)*"

@@ -33,6 +33,7 @@
         reply.deleted|
         reply.htmlcontent|
         reply.id|
+        reply.mentionedemailaddresses|
         reply.modifieddate|modifiedtime
 
 <CommentsFieldName> ::=

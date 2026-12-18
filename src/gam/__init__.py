@@ -44302,6 +44302,7 @@ EVENT_FIELDS_CHOICE_MAP = {
   'attachments': 'attachments',
   'attendees': 'attendees',
   'attendeesomitted': 'attendeesOmitted',
+  'birthdayproperties': 'birthdayProperties',
   'colorid': 'colorId',
   'conferencedata': 'conferenceData',
   'created': 'created',
@@ -44310,6 +44311,7 @@ EVENT_FIELDS_CHOICE_MAP = {
   'end': 'end',
   'endtime': 'end',
   'endtimeunspecified': 'endTimeUnspecified',
+  'eventlabelid': 'eventLabelId',
   'extendedproperties': 'extendedProperties',
   'focustimeproperties': 'focusTimeProperties',
   'gadget': 'gadget',
@@ -60946,6 +60948,7 @@ FILEREVISIONS_FIELDS_CHOICE_MAP = {
   'pinned': 'keepForever',
   'published': 'published',
   'publishauto': 'publishAuto',
+  'publishedlink': 'publishedLink',
   'publishedoutsidedomain': 'publishedOutsideDomain',
   'size': 'size',
   }
@@ -62520,6 +62523,7 @@ FILECOMMENTS_REPLIES_SUBFIELDS_CHOICE_MAP = {
   'deleted': 'deleted',
   'htmlcontent': 'htmlContent',
   'id': 'id',
+  'mentionedemailaddresses': 'mentionedEmailAddresses',
   'modifieddate': 'modifiedTime',
   'modifiedtime': 'modifiedTime',
   }
