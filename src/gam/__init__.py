@@ -50706,9 +50706,12 @@ def checkCIUserIsInvitable(users):
         csvPF.WriteRow({'invitableUsers': user})
     except GAPI.notFound:
       entityUnknownWarning(Ent.USER_INVITATION, f'{user}', i, count)
-    except (GAPI.invalid, GAPI.permissionDenied) as e:
+    except GAPI.invalid as e:
       entityActionFailedWarning([Ent.USER_INVITATION, user], str(e), i, count)
-      return
+    except GAPI.permissionDenied as e:
+# Permission problems are not specific to one user; stop checking but still write what was found
+      entityActionFailedWarning([Ent.USER_INVITATION, user], str(e), i, count)
+      break
   csvPF.writeCSVfile('Invitable Users')
 
 INBOUNDSSO_INPUT_MODE_CHOICE_MAP = {
