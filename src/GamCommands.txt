@@ -2500,9 +2500,7 @@ gam print chromehistory releases [todrive <ToDriveAttribute>*]
         deprovision_same_model_replacement|
         deprovision_upgrade_transfer|
         disable|
-        reenable|
-        pre_provisioned_disable|
-        pre_provisioned_reenable
+        reenable
 
 gam update cros <CrOSEntity> action <CrOSAction> [acknowledge_device_touch_requirement]
         [actionbatchsize <Integer>] [max_to_deprov all<Integer>]
@@ -4909,7 +4907,6 @@ gam print resoldsubscriptions [todrive <ToDriveAttribute>*]
 
 <ResourceFieldName> ::=
         acls|
-        autoacceptinvitations|
         buildingid|
         calendar|
         capacity|

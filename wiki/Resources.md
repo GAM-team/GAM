@@ -100,7 +100,6 @@ See [Collections of Items](Collections-of-Items)
 
 <ResourceFieldName> ::=
         acls|
-        autoacceptinvitations|
         buildingid|
         calendar|
         capacity|

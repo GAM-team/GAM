@@ -168,9 +168,7 @@ gam oauth create
         deprovision_same_model_replacement|
         deprovision_upgrade_transfer|
         disable|
-        reenable|
-        pre_provisioned_disable|
-        pre_provisioned_reenable
+        reenable
 
 <CrOSCommand>
         reboot|
