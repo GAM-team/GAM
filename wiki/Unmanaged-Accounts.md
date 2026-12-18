@@ -74,7 +74,7 @@ By default, Gam displays the information as an indented list of keys and values.
 gam print userinvitations [todrive <ToDriveAttribute>*]
         [state notyetsent|invited|accepted|declined]
         [orderby email|updatetime [ascending|descending]]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 By default, all invitations are shown; you can filter the invitations based on state.
 * `state notyetsent` - The UserInvitation has been created and is ready for sending as an email

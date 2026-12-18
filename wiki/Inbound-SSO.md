@@ -1,4 +1,4 @@
-# Inbound SSO
+'# Inbound SSO
 - [Setup SSO](https://support.google.com/a/answer/12032922)
 - [Admin Console](https://admin.google.com/ac/security/sso)
 - [API documentation](#api-documentation)
@@ -95,7 +95,7 @@ By default, Gam displays the information as an indented list of keys and values.
 Display profiles in a CSV file.
 ```
 gam print inboundssoprofiles [all|saml|oidc] [todrive <ToDriveAttribute>*]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 Select profiles to display:
 * `all` - All profiles are displayed; this is the default
@@ -138,7 +138,7 @@ By default, Gam displays the information as an indented list of keys and values.
 Display all credentials in a CSV file.
 ```
 gam print inboundssocredentials [profile|profiles <SSOProfileItemList>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format,
 * `formatjson` - Display the fields in JSON format.
@@ -182,7 +182,7 @@ By default, Gam displays the information as an indented list of keys and values.
 Display all assignments in a CSV file.
 ```
 gam print inboundssoassignments [todrive <ToDriveAttribute>*]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format,
 * `formatjson` - Display the fields in JSON format.

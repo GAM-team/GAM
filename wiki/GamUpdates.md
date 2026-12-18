@@ -9749,7 +9749,7 @@ gam show projects [[admin] <EmailAddress>] [all|<ProjectIDEntity>]
         [states all|active|deleterequested] [showiampolicies 0|1|3]
 gam print projects [[admin] <EmailAddress>] [all|<ProjectIDEntity>] [todrive <ToDriveAttribute>*]
         [states all|active|deleterequested] [showiampolicies 0|1|3 [onememberperrow]]
-        [delimiter <Character>]] [[formatjson [quotechar <Character>]]
+        [delimiter <Character>]] [formatjson [quotechar <Character>]]
 
 gam create|add svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
         [saname <ServiceAccountName>] [sadisplayname <ServiceAccountDisplayName>]
@@ -10318,7 +10318,7 @@ Added command to print Chrome policies.
 gam print chromepolicies [todrive <ToDriveAttribute>*]
         [filter <String>]
         ou|org|orgunit <OrgUnitItem> [(printerid <PrinterID>)|(appid <AppID>)]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 
 6.03.08
@@ -10358,7 +10358,7 @@ gam show chromeschemas
 gam print chromschemas [todrive <ToDriveAttribute>*]
         [filter <String>]
         <ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 
 6.03.05

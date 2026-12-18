@@ -137,7 +137,7 @@ gam print printers [todrive <ToDriveAttribute>*]
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
         [filter <String>] [showinherited [<Boolean>]]
-        [fields <PrinterFieldNameList>] [[formatjson [quotechar <Character>]]
+        [fields <PrinterFieldNameList>] [formatjson [quotechar <Character>]]
 ```
 Use these options to select printers; if none are chosen, all printers in the account are selected.
 
@@ -164,7 +164,7 @@ gam show printermodels
         [formatjson]
 gam print printermodels [todrive <ToDriveAttribute>*]
         [filter <String>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 If `filter <String>` isn't specified, all printer models are displayed.
 You can filter by manufacturer: `filter "manufacturer:XYX"`
