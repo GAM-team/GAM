@@ -17,6 +17,8 @@ OPTIONS:
    -r      Regular user email address. Used to test service account access to user data. Default is to prompt.
    -v      Version to install (latest, prerelease, draft, 3.8, etc). Default is latest.
    -s      Strip gam component from extracted files, files will be downloaded directly to $target_dir
+   -k      Keep your current umask. By default the script uses a umask that stops other users from using or
+           changing the files it creates (a folder outside your home stays readable by other users).
 EOF
 }
 
@@ -31,8 +33,9 @@ gamversion="latest"
 adminuser=""
 regularuser=""
 strip_gam="--strip-components 0"
+keep_umask=false
 
-while getopts "hd:a:o:b:lp:u:r:v:s" OPTION
+while getopts "hd:a:o:b:lp:u:r:v:sk" OPTION
 do
      case $OPTION in
          h) usage; exit;;
@@ -46,10 +49,21 @@ do
          r) regularuser="$OPTARG";;
          v) gamversion="$OPTARG";;
          s) strip_gam="--strip-components 1"; target_folder="$target_dir";;
+         k) keep_umask=true;;
          ?) usage; exit;;
      esac
 done
 target_gam="$target_folder/gam"
+
+# Files made by this script and by the GAM commands it runs (keys, tokens, settings) get a restrictive umask so
+# other users cannot read or change them. A folder outside your home (for example /usr/local) must stay
+# readable by other users, so it only loses write access for them. -k keeps the umask you started with.
+if [ "$keep_umask" = false ]; then
+  case "$target_folder/" in
+    "$HOME"/*) umask 077;;
+    *) umask 022;;
+  esac
+fi
 
 update_profile() {
         [ "$2" -eq 1 ] || [ -f "$1" ] || return 1
