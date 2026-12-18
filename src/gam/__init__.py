@@ -20339,34 +20339,41 @@ def doRemoveAliases():
   checkForExtraneousArguments()
   count = len(entityList)
   i = 0
+# An alias that cannot be removed does not stop the rest; a target that does not exist ends the command
   if targetType == 'user':
-    try:
-      for aliasEmail in entityList:
-        i += 1
-        aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True)
+    for aliasEmail in entityList:
+      i += 1
+      aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True)
+      try:
         callGAPI(cd.users().aliases(), 'delete',
                  throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
                                GAPI.CONDITION_NOT_MET],
                  userKey=targetEmail, alias=aliasEmail)
         entityActionPerformed([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], i, count)
-    except (GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.conditionNotMet) as e:
-      entityActionFailedWarning([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], str(e), i, count)
-    except GAPI.invalidResource:
-      entityActionFailedWarning([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], Msg.DOES_NOT_EXIST, i, count)
+      except GAPI.userNotFound as e:
+        entityActionFailedWarning([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], str(e), i, count)
+        break
+      except (GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.conditionNotMet) as e:
+        entityActionFailedWarning([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], str(e), i, count)
+      except GAPI.invalidResource:
+        entityActionFailedWarning([Ent.USER, targetEmail, Ent.USER_ALIAS, aliasEmail], Msg.DOES_NOT_EXIST, i, count)
   else:
-    try:
-      for aliasEmail in entityList:
-        i += 1
-        aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True)
+    for aliasEmail in entityList:
+      i += 1
+      aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True)
+      try:
         callGAPI(cd.groups().aliases(), 'delete',
                  throwReasons=[GAPI.GROUP_NOT_FOUND, GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
                                GAPI.CONDITION_NOT_MET],
                  groupKey=targetEmail, alias=aliasEmail)
         entityActionPerformed([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], i, count)
-    except (GAPI.groupNotFound, GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.conditionNotMet) as e:
-      entityActionFailedWarning([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], str(e), i, count)
-    except GAPI.invalidResource:
-      entityActionFailedWarning([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], Msg.DOES_NOT_EXIST, i, count)
+      except (GAPI.groupNotFound, GAPI.userNotFound) as e:
+        entityActionFailedWarning([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], str(e), i, count)
+        break
+      except (GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.conditionNotMet) as e:
+        entityActionFailedWarning([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], str(e), i, count)
+      except GAPI.invalidResource:
+        entityActionFailedWarning([Ent.GROUP, targetEmail, Ent.GROUP_ALIAS, aliasEmail], Msg.DOES_NOT_EXIST, i, count)
 
 def _addUserAliases(cd, user, aliasList, i, count):
   jcount = len(aliasList)
