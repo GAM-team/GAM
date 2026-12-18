@@ -10,6 +10,10 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.57.00
+
+Many bug/documentation fixes thanks to @gurugabe.
+
 7.56.04
 
 Improve error message issued when oauth2service.json specifies `"key_type": "yubikey"` but no YubiKey is found.

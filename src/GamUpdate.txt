@@ -1,3 +1,7 @@
+7.57.00
+
+Many bug/documentation fixes thanks to @gurugabe.
+
 7.56.04
 
 Improve error message issued when oauth2service.json specifies `"key_type": "yubikey"` but no YubiKey is found.
