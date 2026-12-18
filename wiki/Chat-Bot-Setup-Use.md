@@ -278,11 +278,11 @@ gam create chatmessage space spaces/AAAADi-pvqc thread spaces/AAAADi-pvqc/thread
 ```
 This example reads the MotD.txt file and posts its contents to Chat.
 ```
-gam create chatmessage spaces spaces/AAAADi-pvqc textfile MotD.txt
+gam create chatmessage space spaces/AAAADi-pvqc textfile MotD.txt
 ```
 This example reads the Google Doc MotD and posts its contents to Chat.
 ```
-gam create chatmessage spaces spaces/AAAADi-pvqc gdoc announcements@domain.com name "MotD"
+gam create chatmessage space spaces/AAAADi-pvqc gdoc announcements@domain.com name "MotD"
 ```
 
 ----

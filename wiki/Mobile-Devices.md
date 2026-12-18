@@ -128,7 +128,7 @@ where you can specify a relative date without having to change the script.
 
 For example, query for mobile devices synced more that 30 days ago.
 ```
-gam print mobile fields querytime30d -30d query "sync:..#querytime30d#"
+gam print mobile querytime30d -30d query "sync:..#querytime30d#"
 ```
 
 To AND query terms, put all of your terms in one query:

@@ -383,7 +383,7 @@ Keyword to query mappings for `<DriveFileQueryShortcut>`:
 ```
 gam user testuser show fileinfo shareddrivequery "name='Test File'"
 gam user testuser show fileinfo shareddriveid 1234ABCD shareddrivequery "name='Test File'"
-gam user testuser show fileinfo shareddrive shareddrive "Shared Drive 1" shareddrivequery "name='Test File'"
+gam user testuser show fileinfo shareddrive "Shared Drive 1" shareddrivequery "name='Test File'"
 gam user testuser show fileinfo shareddriveid 1234ABCD all_non_google_files
 ```
 ## Select root folder of a Shared Drive by ID

@@ -910,11 +910,11 @@ gam user user@domain.com create chatmessage space spaces/AAAADi-pvqc thread spac
 ```
 This example reads the MotD.txt file and posts its contents to Chat.
 ```
-gam user user@domain.com create chatmessage spaces spaces/AAAADi-pvqc textfile MotD.txt
+gam user user@domain.com create chatmessage space spaces/AAAADi-pvqc textfile MotD.txt
 ```
 This example reads the Google Doc MotD and posts its contents to Chat.
 ```
-gam user user@domain.com create chatmessage spaces spaces/AAAADi-pvqc gdoc announcements@domain.com name "MotD"
+gam user user@domain.com create chatmessage space spaces/AAAADi-pvqc gdoc announcements@domain.com name "MotD"
 ```
 
 ### Update a Chat Message

@@ -1388,12 +1388,12 @@ gam user testuser print filelist fields id,name,basicpermissions pm not role own
 List all files owned by the user and shared with others; i.e., files with ACLs with a role other than owner.
 Display a separate row for each ACL.
 ```
-gam user testuser print filelist fields id,name,basicpermissions pm not role owner em onitemperrow
+gam user testuser print filelist fields id,name,basicpermissions pm not role owner em oneitemperrow
 ```
 List all files owned by the user and shared with others; i.e., files with ACLs with a role other than owner.
 Display a separate row for each ACL; only display the matching ACLS.
 ```
-gam user testuser print filelist fields id,name,basicpermissions pm not role owner em onitemperrow pmfilter
+gam user testuser print filelist fields id,name,basicpermissions pm not role owner em oneitemperrow pmfilter
 ```
 List a user's shortcuts and information about the target files.
 ```
