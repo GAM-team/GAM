@@ -1404,7 +1404,7 @@ gam delete adminrole <RoleItem>
 By default, when an admin role is created|update, GAM displays `<RoleName>(<RoleID>) created|updated`.
 * `csv [todrive <ToDriveAttribute>*] [formatjson [quotechar <Character>]]` - Output the admin roledetails in CSV format.
 
-When `csv` is uused, Add additional columns of data from the command line to the output.
+When `csv` is used, Add additional columns of data from the command line to the output.
 * `addcsvdata <FieldName> <String>`
 
 ## Display administrative roles
@@ -1427,7 +1427,7 @@ gam show adminroles|roles
 
 By default, all roles are displayed:
 * `role <RoleItem>` - Display a specific role.
-* `nosystemroles` - Display onnly non-system roles.
+* `nosystemroles` - Display only non-system roles.
 
 By default, Gam displays the information as an indented list of keys and values.
 * `formatjson` - Display the fields in JSON format.
@@ -1445,7 +1445,7 @@ When `oneitemperrow` is specified, each privilege is output on a separate row/li
 
 By default, all roles are displayed:
 * `role <RoleItem>` - Display a specific role.
-* `nosystemroles` - Display onnly non-system roles.
+* `nosystemroles` - Display only non-system roles.
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format:
 * `formatjson` - Display the fields in JSON format.
@@ -1497,7 +1497,7 @@ By default, all admin assignee types are displayed. use `types <AdminAssigneeTyp
 admin assignments by the type of the assignee.
 
 By default, assignments to security groups are displayed as a single item; use `recursive`
-to display assignments to the members of the security groups; the security group membershop is recursively expanded.
+to display assignments to the members of the security groups; the security group membership is recursively expanded.
 
 * `condition` - Display any conditions associated with a role assignment
 * `privileges` - Display privileges associated with each role assignment
@@ -1532,7 +1532,7 @@ In the source workspace do the following:
 gam redirect csv ./SourceNonSystemRoles.csv print adminroles privileges nosystemroles formatjson quotechar "'"
 ```
 
-In the target workspacce do the following:
+In the target workspace do the following:
 ```
 gam redirect csv ./TargetNonSystemRoles.csv multiprocess quotechar "'"  redirect stderr - multiprocess csv SourceNonSystemRoles.csv quotechar "'" gam create adminrole "~roleName" description "~roleDescription" privileges json "~JSON" csv addcsvdata oldRoleId "~roleId" formatjson
 ```

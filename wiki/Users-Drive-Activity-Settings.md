@@ -86,8 +86,8 @@ By default, drive activity for all files in the top level of My Drive will be di
 * `query`  - Display drive activity for all files/folders selected by the query
 
 Activities can be filtered by time.
-* `start|starttime <Date>|<Time>` - Display activities that occurred on or after the specifed `<Date>|<Time>`
-* `end|endtime <Date>|<Time>` - Display activities that occurred on or before the specifed `<Date>|<Time>`
+* `start|starttime <Date>|<Time>` - Display activities that occurred on or after the specified `<Date>|<Time>`
+* `end|endtime <Date>|<Time>` - Display activities that occurred on or before the specified `<Date>|<Time>`
 * `range <Date>|<Time> <Date>|<Time>` - Equivalent to `start <Date>|<Time> end <Date>|<Time>`
 * `yesterday` - Display activities that occurred yesterday
 * `today` - Display activities that occurred today

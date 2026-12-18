@@ -62,7 +62,7 @@ all_users_and_guests_susp
 all_users_and_guests_ns_susp
 ```
 
-The followig items referencing non-archived/archived users were added to `<UserTypeEntity>` in version 7.22.00.
+The following items referencing non-archived/archived users were added to `<UserTypeEntity>` in version 7.22.00.
 ```
 all users_na
 all users_arch
@@ -334,7 +334,7 @@ Use these options to select users for GAM commands.
     * `end` - Terminate the selection
 * `group_users_select <GroupList> [members] [managers] [owners] [notsuspended|suspended] [notarchived|archived] [primarydomain] [domains <DomainNameList>] [recursive|includederivedmembership] end`
     * `[members] [managers] [owners]` - The desired roles; if roles are not specified, all roles are included
-    * By default, memebers of all statuses are included
+    * By default, members of all statuses are included
       * `notsuspended` - Do not include suspended users, this is common
       * `suspended` - Only include suspended users, this is not common but allows creating groups that allow easy identification of suspended users
       * `notarchived` - Do not include archived members
@@ -790,7 +790,7 @@ Print users in either of two Org Units that contain spaces in their names.
 gam queries "\"orgUnitPath='/Students/Middle School/2021'\",\"orgUnitPath='/Students/Middle School/2020'\"" print users allfields
 ```
 
-This is equivaluent to:
+This is equivalent to:
 ```
 gam ous "'/Students/Middle School/2021','/Students/Middle School/2020'" print users allfields
 ```

@@ -107,7 +107,7 @@ gam delete printer
         <CSVFileSelector>
 ```
 By default, when a printer is created/updated, GAM outputs details of the printer.
-* `nodetails` - Suppress the datails output.
+* `nodetails` - Suppress the details output.
 * `returnidonly` - Display just the printer ID of the created printer as output
 
 To retrieve the printer ID with `returnidonly`:

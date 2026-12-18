@@ -106,7 +106,7 @@ The valid combinations of `ispublished` and `isacceptingresponses` are:
 ## Extended Example
 
 This example illustrates the use of JSON data to create and update forms
-concerning student classtoom attendance.
+concerning student classroom attendance.
 The form has two items: Absences and Notes.
 In `Absences`, the teacher can check `All present.` or check individual student absences.
 In `Notes`, explanatory notes can be entered.
@@ -333,7 +333,7 @@ Use the `filtertime<String> <Time>` option to allow times, usually relative, to 
 The `filtertime<String> <Time>` value replaces the string `#filtertime<String>#` in any filters..
 The characters following `filtertime` can be any combination of lowercase letters and numbers.
 
-For example, to get the responses subnitted in the last four hours:
+For example, to get the responses submitted in the last four hours:
 * `filter "timestamp >= #filtertime4h#" filtertime4h -4h`
 
 By default, when writing CSV files, Gam uses a quote character of double quote `"`. The quote character is used to enclose columns that contain

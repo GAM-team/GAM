@@ -147,12 +147,12 @@ gam <UserTypeEntity> create|add sheet
 ```
 The JSON data can be read from a command line argument or a file.
 
-The Google Sheets API creates the spreadheet in the user's root folder; use the following options to have Gam
+The Google Sheets API creates the spreadsheet in the user's root folder; use the following options to have Gam
 assign the spreadsheet to a different location. If the assignment fails, the spreadsheet is left in the root folder.
 * `parentid <DriveFolderID>` - Folder ID.
 * `parentname <DriveFolderName>` - Folder name; the folder must be owned by `<UserTypeEntity>`.
 * `anyownerparentname <DriveFolderName>` - Folder name; the folder can be owned by any user, `<UserTypeEntity>` must be able to write to the folder.
-* `teamdriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specfic Shared Drive folder.
+* `teamdriveparentid <DriveFolderID>` - Shared Drive folder ID; when used alone, this indicates a specific Shared Drive folder.
 * `teamdriveparent <SharedDriveName>` - Shared Drive name; when used alone, this indicates the root level of the Shared Drive.
 * `teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>` - A Shared Drive ID and a folder name  on that Shared Drive.
 * `teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>` - A Shared Drive name and a folder name on that Shared Drive.
@@ -393,7 +393,7 @@ With `append` and `update`, the output is formatted for human readability. Use t
 ### Examples
 For Windows, see [JSON data quoting](#json-data-quoting)
 
-Update a spreadhseet with JSON data from the command line. All of the data must be on one line.
+Update a spreadsheet with JSON data from the command line. All of the data must be on one line.
 ```
 gam user user@domain.com update sheetrange name TestSheet json '[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
 ```

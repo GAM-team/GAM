@@ -441,7 +441,7 @@ These are the possible values for `<UserCalendarEntity>`.
 * `resource <ResourceID>` - The calendar associated with a resource ID
 * `resources <ResourceIDList>` - The calendars associated with a list of resource IDs
 * `calendars (<CalendarList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>)` - A collection of calendars: [Collections of Items](Collections-of-Items)
-* `<CalendarSelectProperty>+` - The calendars in a user's calendar list with the specified properites
+* `<CalendarSelectProperty>+` - The calendars in a user's calendar list with the specified properties
 
 ## Event selection
 These are the possible values for `<EventEntity>`; you either specify event IDs or properties used to select events.
@@ -485,7 +485,7 @@ and must have the specified values.
 * `matchfield description <RESearchPattern>` - The description (summary) must match `<RESearchPattern>`
 * `matchfield location <RESearchPattern>` - The location must match `<RESearchPattern>`
 * `matchfield organizeremail <RESearchPattern>` - The organizer email address must match `<RESearchPattern>`
-* `matchfield organizername <RESearchPattern>` - The orgainzer name must match `<RESearchPattern>`
+* `matchfield organizername <RESearchPattern>` - The organizer name must match `<RESearchPattern>`
 * `matchfield organizerself <Boolean>` - The user must be/not be the organizer of the event
 * `matchfield status <RESearchPattern>` - The summary must match `<RESearchPattern>`. The API documented values are:
     * `confirmed`
@@ -719,7 +719,7 @@ By default, Gam displays event details, use `countsonly` to display only the num
 When `countsonly` is specified, the `eventrowfilter` option causes
 GAM to apply `config csv_output_row_filter` to the event details rather than the event counts.
 This will be useful when `<EventSelectProperty>` and `<EventMatchProperty>` do not have the
-capabilty to select the events of interest; e.g., you want to filter based on the event `created` property.
+capability to select the events of interest; e.g., you want to filter based on the event `created` property.
 
 By default, when writing CSV files, Gam uses a quote character of double quote `"`. The quote character is used to enclose columns that contain
 the quote character itself, the column delimiter (comma by default) and new-line characters. Any quote characters within the column are doubled.

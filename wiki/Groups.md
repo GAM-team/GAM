@@ -268,7 +268,7 @@ The entries appear in the order presented on the GUI Group settings page.
 | Custom address for replies | customReplyTo |
 | Conversation mode | Not available |
 | Who can manage members | whoCanModerateMembers |
-| Who can manaage custom roles | Not available |
+| Who can manage custom roles | Not available |
 
 ## GUI API Group access type settings mapping
 You can apply these settings when creating/updating a group with the option:
@@ -407,7 +407,7 @@ You can list all groups with: `gam redirect csv ./Groups.csv print groups`
 ```
 gam update group csvfile Groups.csv:email updateprimaryemail "^(.+)@domain.com$" "\1@newdomain.com"
 ```
-The `preview` option allows verification of the primary email address changes before commiting the changes.
+The `preview` option allows verification of the primary email address changes before committing the changes.
 
 If the group's current primary email address does not match the <REMatchPattern> then no modification is made.
 
@@ -499,7 +499,7 @@ By default, when listing group members, GAM does not take the domain of the memb
 
 Members without an email address, e.g. `customer`, are considered `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -651,7 +651,7 @@ Members without an email address, e.g. `customer`, are considered `internal`.
 When the `internal` or `external` options are specified, GAM adds the  column `allowExternalMembers`
 that shows that setting for the group.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -765,7 +765,7 @@ Got 200 Groups: 1aparents@domain.com - students-genderfood@domain.com
 Got 238 Groups: students-worldculture@domain.com - xcarestaff@domain.com
 238
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

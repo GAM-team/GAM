@@ -104,7 +104,7 @@ Added `writerwithoutprivateaccess` to `<CalendarACLRole>` in 7.44.03; this will 
 * `resource <ResourceID>` - The calendar associated with a resource ID
 * `resources <ResourceIDList>` - The calendars associated with a list of resource IDs
 * `calendars (<CalendarList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>)` - A collection of calendars: [Collections of Items](Collections-of-Items)
-* `<CalendarSelectProperty>+` - The calendars in a user's calendar list with the specified properites
+* `<CalendarSelectProperty>+` - The calendars in a user's calendar list with the specified properties
 
 ## Manage calendar access
 ```

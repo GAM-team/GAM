@@ -13,7 +13,7 @@
 
 ## Notes
 
-To use Gmail delegation, the delegator and delagatee must be in org units where
+To use Gmail delegation, the delegator and delegatee must be in org units where
 mail delegation is enabled. In the admin console, go to Apps/Google Workspace/Gmail/User Settings.
 
 ## API documentation

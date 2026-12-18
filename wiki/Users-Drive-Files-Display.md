@@ -381,7 +381,7 @@ When a command involves a query:
 * If no files match the query, a return code of 60 is returned.
 
 ### Examples
-You want to test for the existance of a Google drive folder:
+You want to test for the existence of a Google drive folder:
 ```
 $ gam user user1@domain.com show fileinfo query "name = 'Top Folder' and mimeType ='application/vnd.google-apps.folder'" id
 Getting all Drive Files/Folders that match query (name = 'Top Folder' and mimeType ='application/vnd.google-apps.folder') for user1@domain.com
@@ -614,7 +614,7 @@ See: [Drive File Selection](Drive-File-Selection) for details of `<DriveFileName
 
 ## File selection defaults
 By default, file selection starts with a query of "'me' in owners".
-The sections below detail other methiods for selecting files.
+The sections below detail other methods for selecting files.
 
 ## File selection by query
 Select a subset of files by query.
@@ -748,7 +748,7 @@ By default, print filecounts displays counts of all files owned by the specified
 
 The option `continueoninvalidquery [<Boolean>] can be used in special cases where a query of the form
 `query "'labels/mRoha85IbwCRl490E00xGLvBsSbkwIiuZ6PRNNEbwxyz' in labels" causes Google to issue an error
-saying that the query is invalid when, in fact, it is but the user does not have a license that suppprts drive file labels.
+saying that the query is invalid when, in fact, it is but the user does not have a license that supports drive file labels.
 When `continueoninvalidquery` is true, GAM prints an error message and proceeds to the next user rather that terminating
 as it does now. Of course, if the query really is invalid, you will get the message for every user.
 
@@ -1125,7 +1125,7 @@ By default, `print filelist` displays all files owned by the specified [`<UserTy
 
 The option `continueoninvalidquery [<Boolean>] can be used in special cases where a query  of the form
 `query "'labels/mRoha85IbwCRl490E00xGLvBsSbkwIiuZ6PRNNEbwxyz' in labels" causes Google to issue an error
-saying that the query is invalid when, in fact, it is but the user does not have a license that suppprts drive file labels.
+saying that the query is invalid when, in fact, it is but the user does not have a license that supports drive file labels.
 When `continueoninvalidquery` is true, GAM prints an error message and proceeds to the next user rather that terminating
 as it does now. Of course, if the query really is invalid, you will get the message for every user.
 
@@ -1301,8 +1301,8 @@ By default, all ACLs are displayed with the other file fields on a single row.
 * `oneitemperrow` - Display each of a files ACls on a separate row with all of the other file fields.
 This produces a CSV file that can be used in subsequent commands without further script processing.
 
-The `countsonly` option doesn't display any indididual file data, it lists the total number of files that the user can access
-and the mumber of files by MIME type.
+The `countsonly` option doesn't display any individual file data, it lists the total number of files that the user can access
+and the number of files by MIME type.
 
 The `countsonly` suboption `summary none|only|plus` specifies display of a summarization of file counts across all users specified in the command.
 * `none` - No summary is displayed; this is the default

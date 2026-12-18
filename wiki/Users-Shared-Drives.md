@@ -288,7 +288,7 @@ By default, the user and Shared Drive name and ID values are displayed on stdout
 * `csv [todrive <ToDriveAttribute>*]` - Write user, Shared Drive name and ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
 * `returnidonly` - Display just the ID of the created Shared Drive as output
-When either of these options is chosen, no infomation about Shared Drive restrictions or hiding will be displayed.
+When either of these options is chosen, no information about Shared Drive restrictions or hiding will be displayed.
 
 To retrieve the Shared Drive ID with `returnidonly`:
 ```
@@ -435,7 +435,7 @@ Getting all Shared Drives for user@domain.com
 Got 4 Shared Drives for user@domain.com ...
 4
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```
@@ -554,13 +554,13 @@ When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that
 
 When `includepermissionsfromdomains <DomainNameList>` is specified, only ACLs that reference a domain in `<DomainNameList>` will be copied.
 
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>` will be modified
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>` will be modified
 to reference the second `<EmailAddress>` when copied; the original ACL is not modified. The option can be repeated if multiple email addresses are to be mapped.
 
 Bulk permission email address mapping can be specified with `mappermissionsemailfile <CSVFileInput> endcsv`.
 `<CSVFileInput>` must include these columns: `sourceEmail` and `destinationEmail`.
 
-When `mappermissionsdomain <DomainName> <DomainName>` is specifed, any ACL that references the first `<DomainName>` will be modified
+When `mappermissionsdomain <DomainName> <DomainName>` is specified, any ACL that references the first `<DomainName>` will be modified
 to reference the second `<DomainName>` when copied; the original ACL is not modified. The option can be repeated if multiple domain names are to be mapped.
 
 ## Display Shared Drive access
@@ -614,7 +614,7 @@ gam <UserTypeEntity> print shareddriveacls [todrive <ToDriveAttribute>*]
 ```
 By default,only Shared Drives with `<UserTypeEntity>` as a member are displayed. To display all
 Shared Drives in the workspace, `<UserTypeEntity>` should specify a super admin and the `adminaccess`
-option shoud be used.
+option should be used.
 
 By default, all Shared Drives are displayed; use the following options to select a subset of Shared Drives:
 * `shareddriveadminquery|query <QuerySharedDrive>` - Use a query to select Shared Drives

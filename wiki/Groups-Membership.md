@@ -393,7 +393,7 @@ By default, when clearing members from a group, all members, whether suspended/a
 * `archived` - Clear only archived users
 * `notsuspended notarchived` - Clear non-suspended and non-archived members
 
-Members that have met the above qualifications to be cleared can be further qualifed by their email address.
+Members that have met the above qualifications to be cleared can be further qualified by their email address.
 * `emailclearpattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be cleared; others will be retained
 * `emailretainpattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be retained; others will be cleared
 
@@ -698,7 +698,7 @@ When the `internal` or `external` options are specified, GAM adds the  column `a
 that shows that setting for the group and adds the column `category` that shows whether the member
 is `external` or `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 
@@ -829,7 +829,7 @@ By default, when listing group members, GAM does not take the domain of the memb
 
 Members without an email address, e.g. `customer`, are considered `internal`.
 
-Members that have met the above qualifications to be displayed can be further qualifed by their email address.
+Members that have met the above qualifications to be displayed can be further qualified by their email address.
 * `memberemaildisplaypattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will be displayed; others will not be displayed
 * `memberemailskippattern <REMatchPattern>` - Members with email addresses that match `<REMatchPattern>` will not be displayed; others will be displayed
 

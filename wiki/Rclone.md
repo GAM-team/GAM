@@ -1,7 +1,7 @@
 # Rclone
 
 GAM7 has the capability to upload and download single files between your local computer and Google Drive;
-it has no capability for uploading and dowloading folders. For this you can use Rclone: https://rclone.org/
+it has no capability for uploading and downloading folders. For this you can use Rclone: https://rclone.org/
 
 ## Authorization
 Rclone uses client and service account access to perform its operations; you can use your existing GAM7

@@ -72,7 +72,7 @@ the following adjustments are made:
 * `allexceptfirst <Number>` - not applicable, can't select all revisions
 * `allexceptlast <Number>` -  not applicable, can't select all revisions
 * `before <Time>` - leave the latest revision
-* `after <Time>` - leave the earleist revision
+* `after <Time>` - leave the earliest revision
 * `range <Time> <Time>` - leave the earliest revision
 
 ## Manage file revisions publishing
@@ -90,7 +90,7 @@ When `select <DriveFileRevisionIDEntity>` is omitted, all revisions are updated.
 * `published true` - Publish these revision to the web
 * `published false` - Do not publish these revision to the web
 * `publishauto true` - Automaticaly publish subsequent revisions to the web
-* `publishauto false` - Do not automaticaly publish subsequent revisions to the web
+* `publishauto false` - Do not automatically publish subsequent revisions to the web
 * `publishedoutsidedomain true` - Publish these revisions outside the domain
 * `publishedoutsidedomain  false` - Do not publish these revisions outside the domain
 

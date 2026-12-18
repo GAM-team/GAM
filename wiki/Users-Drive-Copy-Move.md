@@ -350,7 +350,7 @@ When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that
 
 When `includepermissionsfromdomains <DomainNameList>` is specified, only ACLs that reference a domain in `<DomainNameList>` will be copied.
 
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>` will be modified
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>` will be modified
 to reference the second `<EmailAddress>` when copied; the original ACL is not modified. The option can be repeated if multiple email addresses are to be mapped.
 
 Bulk permission email address mapping can be specified with `mappermissionsemailfile <CSVFileInput> endcsv`.
@@ -750,7 +750,7 @@ When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that
 
 When `includepermissionsfromdomains <DomainNameList>` is specified, only ACLs that reference a domain in `<DomainNameList>` will be copied.
 
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>` will be modified
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>` will be modified
 to reference the second `<EmailAddress>` when copied; the original ACL is not modified. The option can be repeated if multiple email addresses are to be mapped.
 
 Bulk permission email address mapping can ge specified with `mappermissionsemailfile <CSVFileInput> endcsv`.
@@ -776,7 +776,7 @@ When `excludepermissionsfromdomains <DomainNameList>` is specified, any ACL that
 
 When `includepermissionsfromdomains <DomainNameList>` is specified, any ACLs that references a domain not in `<DomainNameList>` will be removed.
 
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>` will be removed;
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>` will be removed;
 a new ACL with the same properties referencing the second `<EmailAddess>` will be created. The option can be repeated if multiple domain names are to be mapped.
 
 Bulk email address mapping can be specified with `mappermissionsemailfile <CSVFileInput> endcsv`.

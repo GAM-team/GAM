@@ -934,7 +934,7 @@ Edit `gam.cfg` on the other computer
 
 ## Separate Staff-Student Domains
 Suppose you have a single workspace with separate staff and student domains; e.g., school.org and students.school.org.
-You can simplifiy typing email addresses by making two sections.
+You can simplify typing email addresses by making two sections.
 
 ```
 [DEFAULT]

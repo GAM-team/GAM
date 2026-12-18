@@ -325,7 +325,7 @@ If you get the following error when trying to update the OU of a ChromeOS device
 ```
 400: invalidInput - Invalid Input: Inconsistent Orgunit id and path in request
 ```
-issue the following command to work around the Google problem causing the wrror:
+issue the following command to work around the Google problem causing the error:
 ```
 gam select default config update_cros_ou_with_id true save
 ```
@@ -783,7 +783,7 @@ Got 77 CrOS Devices that matched query (sync:..2020-01-01) for /...
 Got 77 CrOS Devices that matched query (sync:..2020-01-01)
 77
 ```
-The `Getting` and `Got` messages are written to stderr, the count is writtem to stdout.
+The `Getting` and `Got` messages are written to stderr, the count is written to stdout.
 
 To retrieve the count with `showitemcountonly`:
 ```

@@ -231,7 +231,7 @@ Options for the `gam report drive` commands below:
 * `addcsvdata shared_drive_id "~id"` adds the Shared Drive ID to the output.
 * `addcsvdata shared_drive_name "~name"` adds the Shared Drive name to the output.
 
-Get activities with minimal activty data.
+Get activities with minimal activity data.
 ```
 gam config csv_output_header_filter "name,id.time,shared_drive_id,shared_drive_name" redirect csv ./SharedDrivesActivity.csv multiprocess redirect stderr - multiprocess csv SharedDrives.csv gam report drive filter "shared_drive_id==~~id~~" maxactivities 1 shownoactivities addcsvdata shared_drive_id "~id" addcsvdata shared_drive_name "~name"
 
@@ -243,7 +243,7 @@ view,2025-10-18T21:27:51-07:00,0AMhgLk82dhsuUkPXYZ,Shared Drive 2
 edit,2025-09-05T15:27:01-07:00,0AM8lpdkkJaKYUkPXYZ,Shared Drive 3
 ```
 
-Get activities with full activty data.
+Get activities with full activity data.
 ```
 gam redirect csv ./SharedDrivesActivity.csv multiprocess redirect stderr - multiprocess csv SharedDrives.csv gam report drive filter "shared_drive_id==~~id~~" maxactivities 1 shownoactivities addcsvdata shared_drive_id "~id" addcsvdata shared_drive_name "~name"
 

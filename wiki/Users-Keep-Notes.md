@@ -189,9 +189,9 @@ The final attachment local file name will have `-<N>.<extension>` appended to th
 By default, when getting an attachment, an existing local file will not be overwritten; a numeric prefix is added to the filename.
 * `overwrite` - Overwite an existing file
 * `overwrite true` - Overwite an existing file
-* `overwrite false` - Do not overwite an existing file; add a numeric prefix and create a new file
+* `overwrite false` - Do not overwrite an existing file; add a numeric prefix and create a new file
 
-If `<DriveFileParentAttribute>` is specified, the dowloaded attachments will be uploaded to Google Drive.
+If `<DriveFileParentAttribute>` is specified, the downloaded attachments will be uploaded to Google Drive.
 
 ## Manage Notes permissions
 * The owner of a note can not have it's role changed.

@@ -238,7 +238,7 @@ gam clear contacts <ContactEntity>|<ContactSelection>
         [delete_cleared_contacts_with_no_emails]
 ```
 Typically, you would select contacts by `emailmatchpattern <REMatchPattern>` (and optionally `emailmatchtype work|home|other|<String>`),
-then the matching email addresses will be cleared from the domiain contact's email list. The contact itself is updated, not deleted.
+then the matching email addresses will be cleared from the domain contact's email list. The contact itself is updated, not deleted.
 Email addresses that don't match will be unaffected. If you want to clear all email addresses of a particular type,
 use `emailmatchpattern ".*" emailmatchtype work|home|other|<String>`.
 

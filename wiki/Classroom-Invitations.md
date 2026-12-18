@@ -15,7 +15,7 @@
 ## Notes
 
 You must authorize an additional Service Account scope to use these commands.
-Do this command; sustitute a valid email address for user@domain.com.
+Do this command; substitute a valid email address for user@domain.com.
 ```
 gam user user@domain.com update serviceaccount
 ```

@@ -888,7 +888,7 @@ Specify the text of the message: `<ChatContent>`
 
 By default, a new message thread is created; use `thread <ChatThread>` or `threadkey <String>` to create the message as a reply to an existing thread.
 Use `replyoption` to specify what happens if the specified thread does not exist:
-* `fail` - If the thread soes not exiat, a `Not Found` error is generated
+* `fail` - If the thread does not exist, a `Not Found` error is generated
 * `fallbacktonew` - If the thread does not exist, start a new thread
 
 The first time you reply to a thread you must use `thread <ChatThread>`; if you also specify `threadkey <String>`
