@@ -18526,7 +18526,7 @@ def doCreateAdmin():
   except (GAPI.forbidden, GAPI.permissionDenied) as e:
     ClientAPIAccessDeniedExit(str(e))
 
-# gam delete admin <RoleAssignmentId>
+# gam delete admin <RoleAssignmentID>
 def doDeleteAdmin():
   cd = buildGAPIObject(API.DIRECTORY)
   roleAssignmentId = getString(Cmd.OB_ROLE_ASSIGNMENT_ID)
@@ -33189,7 +33189,7 @@ DEVICE_ORDERBY_CHOICE_MAP = {
 # gam print devices [todrive <ToDriveAttribute>*]
 #	[(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
 #	<DeviceFieldName>* [fields <DeviceFieldNameList>] [userfields <DeviceUserFieldNameList>]
-#	[orderby <DeviceOrderByFieldName> [ascending|descending]]
+#	[orderby <DeviceOrderbyFieldName> [ascending|descending]]
 #	[all|company|personal|nocompanydevices|nopersonaldevices]
 #	[nodeviceusers|oneuserperrow]
 #	[clientstates]
@@ -33469,7 +33469,7 @@ def doInfoCIDeviceUser():
 #	[select <DeviceID>]
 #	[(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
 #	<DeviceUserFieldName>* [fields <DeviceUserFieldNameList>]
-#	[orderby <DeviceOrderByFieldName> [ascending|descending]]
+#	[orderby <DeviceOrderbyFieldName> [ascending|descending]]
 #	[formatjson [quotechar <Character>]]
 # 	[showitemcountonly]
 def doPrintCIDeviceUsers():
@@ -34941,12 +34941,12 @@ CHROME_VERSIONHISTORY_TIMEOBJECTS = {
 
 # gam print chromehistory releases [todrive <ToDriveAttribute>*]
 #	[platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
-#	(orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+#	(orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
 #	[filter <String>]
 #	[formatjson [quotechar <Character>]]
 # gam show chromehistory releases
 #	[platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
-#	(orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+#	(orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
 #	[filter <String>]
 #	[formatjson]
 
@@ -41872,7 +41872,7 @@ def _getBuildingNameById(cd, buildingId):
     _makeBuildingIdNameMap(cd)
   return GM.Globals[GM.MAP_BUILDING_ID_TO_NAME].get(buildingId, buildingId)
 
-# gam update building <BuildIngID> <BuildingAttribute>*
+# gam update building <BuildingID> <BuildingAttribute>*
 def doUpdateBuilding():
   cd = buildGAPIObject(API.DIRECTORY)
   buildingId = _getBuildingByNameOrId(cd)
@@ -41891,7 +41891,7 @@ def doUpdateBuilding():
   except (GAPI.badRequest, GAPI.notFound, GAPI.forbidden):
     accessErrorExit(cd)
 
-# gam delete building <BuildIngID>
+# gam delete building <BuildingID>
 def doDeleteBuilding():
   cd = buildGAPIObject(API.DIRECTORY)
   buildingId = _getBuildingByNameOrId(cd)
@@ -48433,8 +48433,8 @@ def createUserAddAliases(cd, user, aliasList, i, count):
 #	[license <SKUID> [product|productid <ProductID>]]
 #	[[notify <EmailAddressList>] [notifyrecoveryemail]
 #	    [subject <String>]
-#	    [from <EmailAaddress>] [mailbox <EmailAddress>]
-#	    [replyto <EmailAaddress>]
+#	    [from <EmailAddress>] [mailbox <EmailAddress>]
+#	    [replyto <EmailAddress>]
 #	    [notifypassword <String>]
 #	    [<NotifyMessageContent>] [html [<Boolean>]]
 #	        (replace <Tag> <UserReplacement>)*
@@ -48555,8 +48555,8 @@ def doCreateGuestUser():
 #	[alias|aliases <EmailAddressList>]
 #	[[notify <EmailAddressList>] [notifyrecoveryemail]
 #	    [subject <String>]
-#	    [from <EmailAaddress>] [mailbox <EmailAddress>]
-#	    [replyto <EmailAaddress>]
+#	    [from <EmailAddress>] [mailbox <EmailAddress>]
+#	    [replyto <EmailAddress>]
 #	    [<NotifyMessageContent> [html [<Boolean>]]
 #	        (replace <Tag> <UserReplacement>)*
 #	        (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*]
@@ -72978,14 +72978,14 @@ DATASTUDIO_ASSETS_TIME_OBJECTS = {'updateTime', 'updateByMeTime', 'createTime', 
 
 # gam <UserTypeEntity> print lookerstudioassets [todrive <ToDriveAttribute>*]
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	[stripcrsfromtitle]
 #	[formatjson [quotechar <Character>]]
 # gam <UserTypeEntity> show lookerstudioassets
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	[stripcrsfromtitle]
@@ -73109,21 +73109,21 @@ DATASTUDIO_PERMISSION_MODIFIER_MAP = {
 
 # gam <UserTypeEntity> add lookerstudiopermissions
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	(role editor|viewer <DataStudioPermissionEntity>)+
 #	[nodetails]
 # gam <UserTypeEntity> delete lookerstudiopermissions
 #	([[assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	(role any <DataStudioPermissionEntity>)+
 #	[nodetails]
 # gam <UserTypeEntity> update lookerstudiopermissions
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	(role editor|viewer <DataStudioPermissionEntity>)+
@@ -73198,14 +73198,14 @@ def processDataStudioPermissions(users):
 
 # gam <UserTypeEntity> print lookerstudiopermissions [todrive <ToDriveAttribute>*]
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)]
 #	[role editor|owner|viewer]
 #	[formatjson [quotechar <Character>]]
 # gam <UserTypeEntity> show lookerstudiopermissions
 #	[([assettype report|datasource|all] [title <String>]
-#	  [owner <Emailddress>] [includetrashed]
+#	  [owner <EmailAddress>] [includetrashed]
 #	  [orderby title [ascending|descending]]) |
 #	 (assetids <DataStudioAssetIDEntity>)[
 #	[role editor|owner|viewer]
@@ -78576,8 +78576,8 @@ def sendCreateDelegateNotification(user, delegate, basenotify, i=0, count=0, msg
 # gam <UserTypeEntity> create delegate|delegates [convertalias] <UserEntity>
 #	[notify [<Boolean>]
 #	    [subject <String>]
-#	    [from <EmailAaddress>] [mailbox <EmailAddress>]
-#	    [replyto <EmailAaddress>]
+#	    [from <EmailAddress>] [mailbox <EmailAddress>]
+#	    [replyto <EmailAddress>]
 #	    [<NotifyMessageContent>] [html [<Boolean>]]
 #	]
 # gam <UserTypeEntity> delete delegate|delegates [convertalias] <UserEntity>
@@ -78634,8 +78634,8 @@ def processDelegates(users):
 # gam <UserTypeEntity> delegate to [convertalias] <UserEntity>
 #	[notify [<Boolean>]
 #	    [subject <String>]
-#	    [from <EmailAaddress>] [mailbox <EmailAddress>]
-#	    [replyto <EmailAaddress>]
+#	    [from <EmailAddress>] [mailbox <EmailAddress>]
+#	    [replyto <EmailAddress>]
 #	    [<NotifyMessageContent>] [html [<Boolean>]]
 #	]
 def delegateTo(users):

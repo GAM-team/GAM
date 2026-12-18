@@ -150,7 +150,7 @@ as required by Google for headless computers/cloud shells; this is required as o
         Must match this Python Regular Expression: [a-z][a-z0-9-]{4,28}[a-z0-9]
 <ServiceAccountDisplayName> ::= <String>
         Maximum of 100 characters
-<ServiceAccountDescrition> ::= <String>
+<ServiceAccountDescription> ::= <String>
         Maximum of 256 characters
 <ServiceAccountEmail> ::= <ServiceAccountName>@<ProjectID>.iam.gserviceaccount.com
 <ServiceAccountUniqueID> ::= <Number>

@@ -396,8 +396,8 @@ If an item contains spaces, it should be surrounded by ".
 <ChatThread> ::= spaces/<String>/threads/<String>
 <ChromeProfilePermanentID> ::= <String>
 <ChromeProfileName> ::= customers/<CustomerID>/profiles/<ChromeProfilePermanentID> | <ChromeProfilePermanentID>
-<ChromeProfileCommandName> ::= <ChomeProfileName>/commands/<String>
-<GIGroupAlias> ::= <EmailAddress>
+<ChromeProfileCommandName> ::= <ChromeProfileName>/commands/<String>
+<CIGroupAlias> ::= <EmailAddress>
 <GIGroupItem> ::= <EmailAddress>|<UniqueID>|groups/<String>
 <CIGroupMemberType> ::= cbcmbrowser|chromeosdevice|customer|group|other|serviceaccount|user
 <CIPolicyName> ::= policies/<String>|settings/<String>|<String>
@@ -602,7 +602,7 @@ If an item contains spaces, it should be surrounded by ".
         Must match this Python Regular Expression: [a-z][a-z0-9-]{4,28}[a-z0-9]
 <ServiceAccountDisplayName> ::= <String>
         Maximum of 100 characters
-<ServiceAccountDescrition> ::= <String>
+<ServiceAccountDescription> ::= <String>
        Maximum of 256 characters
 <ServiceAccountEmail> ::= <ServiceAccountName>@<ProjectID>.iam.gserviceaccount.com
 <ServiceAccountUniqueID> ::= <Number>
@@ -649,7 +649,7 @@ If an item contains spaces, it should be surrounded by ".
 <TaskID> ::= <String>
 <TaskListID> ::= <String>
 <TaskListTitle> ::= tltitle:<String>
-<TasklistIDTaskID> ::= <TasklistID>/<TaskID>
+<TasklistIDTaskID> ::= <TaskListID>/<TaskID>
 <ThreadID> ::= <String>
 <TimeZone> ::= <String>
         See: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
@@ -804,7 +804,7 @@ If an item contains spaces, it should be surrounded by ".
 <TagManagerAccountPathList> ::= "<TagManagerAccountPath>(,<TagManagerAccountPath>)*"
 <TagManagerContainerPathList> ::= "<TagManagerContainerPath>(,<TagManagerContainerPath>)*"
 <TagManagerWorkspacePathList> ::= "<TagManagerWorkspacePath>(,<TagManagerWorkspacePath>)*"
-<TasklistIDList> ::= "<TasklistID>(,<TasklistID>)*"
+<TasklistIDList> ::= "<TaskListID>(,<TaskListID>)*"
 <TasklistTitleList> ::= "'<TasklistTitle>'(,'<TasklistTitle>')*"
 <TasklistIDTaskIDList> ::= "<TasklistIDTaskID>(,<TasklistIDTaskID>)*"
 <ThreadIDList> ::= "<ThreadID>(,<ThreadID>)*"
@@ -928,7 +928,7 @@ Specify a collection of Users by directly specifying them or by specifying items
         (user <UserItem>)|
         (users <UserList>)|
         (oauthuser)
-        (domains|domains_na|domains_arch|domains_ns|domains_susp|domains_na_ns <DomainNameListList>)|
+        (domains|domains_na|domains_arch|domains_ns|domains_susp|domains_na_ns <DomainNameList>)|
         (group|group_na|group_arch|group_ns|group_susp|group_na_ns|group_inde <GroupItem>)|
         (groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde <GroupList>)|
         (group_inde <GroupItem>)|(groups_inde <GroupList>)|
@@ -1061,7 +1061,7 @@ Specify a collection of items by directly specifying them; the item type is dete
 ## Named collections
 
 <AllowlistedDomainsIDEntity> ::=
-        <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSet>
+        <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector>
 <BrowserEntity> ::=
         ([ids|browsers] <BrowserPermanentIDList>) |
         (browserquery <QueryBrowser>) | (browserqueries <QueryBrowserList>) |
@@ -1215,8 +1215,8 @@ Specify a collection of items by directly specifying them; the item type is dete
 <FilterIDEntity> ::=
         <FilterIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
 <GroupEntity> ::=
         <GroupList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>
@@ -1238,7 +1238,7 @@ Specify a collection of items by directly specifying them; the item type is dete
 <OrgUnitEntity> ::=
         <OrgUnitList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector>
 <OtherContactsResourceNameEntity> ::=
-        <OtherContactsResourceNameNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
+        <OtherContactsResourceNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
 <PeopleResourceNameEntity> ::=
         <PeopleResourceNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
 <ProjectIDEntity> ::=
@@ -1369,7 +1369,7 @@ must be last.
 <Redirect> ::=
         redirect csv <FileName> [delayopen] multiprocess] [append] [noheader] [charset <Charset>]
                      [columndelimiter <Character>] [quotechar <Character>] [noescapechar [<Boolean>]]
-                     [sortheaders <StringList>] [timestampcolumn <String>] [transpose [<Bopolean>]]
+                     [sortheaders <StringList>] [timestampcolumn <String>] [transpose [<Boolean>]]
                      [todrive <ToDriveAttribute>*] |
         redirect stdout <FileName> [multiprocess] [append] |
         redirect stdout null [multiprocess] |
@@ -1579,7 +1579,7 @@ gam show adminroles|roles
 
 gam create|add admin <EmailAddress>|<UniqueID> <RoleItem> customer|(org_unit <OrgUnitItem>)
         [condition securitygroup|nonsecuritygroup] [expires <DateTime>]
-gam delete admin <RoleAssignmentId>
+gam delete admin <RoleAssignmentID>
 
 <AdminAssigneeType> ::= group|user|serviceaccount|unknown
 <AdminAssigneeTypeList> ::= "<AdminAssigneeType>(,<AdminAssigneeType>)*"
@@ -1683,7 +1683,7 @@ gam <UserTypeEntity> show analyticdatastreams
 <CalendarACLRole> ::=
          editor|freebusy|freebusyreader|owner|reader|writer|writerwithoutprivateaccess|none
 <CalendarACLScope> ::=
-        <EmailAddress>|user:<EmailAdress>|group:<EmailAddress>|
+        <EmailAddress>|user:<EmailAddress>|group:<EmailAddress>|
         domain:<DomainName>|domain|default
 <CalendarACLScopeList> ::=
         "<CalendarACLScope>(,<CalendarACLScope>)*"
@@ -1735,7 +1735,7 @@ gam calendar <CalendarEntity> printacl [todrive <ToDriveAttribute>*]
         (eventtypes <EventTypeList>)|
         (query <QueryCalendar>)|
         (privateextendedproperty <String>)|
-        (sharedextendedproperty <Syting>)|
+        (sharedextendedproperty <String>)|
         showdeletedevents|
         showhiddeninvitations|
         singleevents|
@@ -1763,8 +1763,8 @@ gam calendar <CalendarEntity> printacl [todrive <ToDriveAttribute>*]
         (matchfield visibility <RESearchPattern>)
 
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
 
 <EventSelectEntity> ::=
@@ -2313,7 +2313,7 @@ gam show chromeneedsattn
 <ChromeProfilePermanentID> ::= <String>
 <ChromeProfileName> ::= customers/<CustomerID>/profiles/<ChromeProfilePermanentID> | <ChromeProfilePermanentID>
 <ChromeProfileNameList> ::= "<ChromeProfileName>(,<ChromeProfileName>)*"
-<ChromeProfileCommandName> ::= <ChomeProfileName>/commands/<String>
+<ChromeProfileCommandName> ::= <ChromeProfileName>/commands/<String>
 <ChromeProfileCommandNameList> ::= "<ChromeProfileCommandName>(,<ChromeProfileCommandName>)*"
 <ChromeProfileNameEntity> ::=
         <ChromeProfileNameList> |
@@ -2482,12 +2482,12 @@ gam print chromehistory versions [todrive <ToDriveAttribute>*]
 gam show chromehistory releases
         [platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
         [filter <String>]
-        (orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+        (orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
         [formatjson]
 gam print chromehistory releases [todrive <ToDriveAttribute>*]
         [platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
         [filter <String>]
-        (orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+        (orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
         [formatjson [quotechar <Character>]]
 
 # ChromeOS Devices
@@ -2808,7 +2808,7 @@ Print telemetry data for specified CrOS devices.
         peripheralsreport|
         runtimecountersreport|
         storagestatusreport
-<CrOSTelemetryListFieldNameList> ::= "<CrOSTelemetryListFieldName>(,<CrOSTelemetryLIstFieldName>)*"
+<CrOSTelemetryListFieldNameList> ::= "<CrOSTelemetryListFieldName>(,<CrOSTelemetryListFieldName>)*"
 
 gam info crostelemetry <SerialNumber>
         <CrOSTelemetryFieldName>* [fields <CrOSTelemetryFieldNameList>]
@@ -3553,7 +3553,7 @@ gam print classroominvitations [todrive <ToDriveAttribute>*] (course|class <Cour
 ## Selected students, new style
 
 gam <UserTypeEntity> create|add guardian|guardianinvitation <GuardianEntity>
-gam <UserTypeEnfity> cancel guardianinvitation|guardianinvitations <GuardianInvitationIDEntity>
+gam <UserTypeEntity> cancel guardianinvitation|guardianinvitations <GuardianInvitationIDEntity>
 gam <UserTypeEntity> delete guardian|guardians <GuardianEntity> [accepted|invitations|all]
 gam <UserTypeEntity> clear guardian|guardians [accepted|invitations|all]
 gam <UserTypeEntity> sync guardian|guardians <GuardianEntity>
@@ -4390,7 +4390,7 @@ gam info device <DeviceEntity>
 gam print devices [todrive <ToDriveAttribute>*]
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
         <DeviceFieldName>* [fields <DeviceFieldNameList>] [userfields <DeviceUserFieldNameList>]
-        [orderby <DeviceOrderByFieldName> [ascending|descending]]
+        [orderby <DeviceOrderbyFieldName> [ascending|descending]]
         [all|company|personal|nocompanydevices|nopersonaldevices]
         [nodeviceusers|oneuserperrow]
         [clientstates]
@@ -4417,7 +4417,7 @@ gam print deviceusers [todrive <ToDriveAttribute>*]
         [select <DeviceID>]
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
         <DeviceUserFieldName>* [fields <DeviceUserFieldNameList>]
-        [orderby <DeviceOrderByFieldName> [ascending|descending]]
+        [orderby <DeviceOrderbyFieldName> [ascending|descending]]
         [formatjson [quotechar <Character>]]
         [showitemcountonly]
 
@@ -4839,7 +4839,7 @@ gam report users|user [todrive <ToDriveAttribute>*]
         (country|countrycode <String>)
 
 gam create|add resoldcustomer <CustomerDomain> (customer_auth_token <String>) <ResoldCustomerAttribute>+
-gam update resoldcustomer <CustomerID> <ResoldCustomerAttribues>+
+gam update resoldcustomer <CustomerID> <ResoldCustomerAttribute>+
 gam info resoldcustomer <CustomerID> [formatjson]
 
 gam create|add resoldsubscription <CustomerID> (sku <SKUID>)
@@ -4932,7 +4932,7 @@ gam print resoldsubscriptions [todrive <ToDriveAttribute>*]
 <ResourceFieldNameList> ::= "<ResourceFieldName>(,<ResourceFieldName>)*"
 
 gam create|add building <Name> <BuildingAttribute>*
-gam update building <BuildIngID> <BuildingAttribute>*
+gam update building <BuildingID> <BuildingAttribute>*
 gam delete building <BuildingID>
 gam info building <BuildingID>
         [formatjson]
@@ -4975,7 +4975,7 @@ gam print resources [todrive <ToDriveAttribute>*] [allfields|<ResourceFieldName>
 <CalendarACLRole> ::=
          editor|freebusy|freebusyreader|owner|reader|writer|writerwithoutprivateaccess|none
 <CalendarACLScope> ::=
-        <EmailAddress>|user:<EmailAdress>|group:<EmailAddress>|
+        <EmailAddress>|user:<EmailAddress>|group:<EmailAddress>|
         domain:<DomainName>|domain|default
 <CalendarACLScopeList> ::=
         "<CalendarACLScope>(,<CalendarACLScope>)*"
@@ -5970,8 +5970,8 @@ gam create|add user <EmailAddress> [ignorenullpassword] <UserAttribute>*
         [[notify <EmailAddressList>] [notifyrecoveryemail]
             [subject <String>]
             [notifypassword <String>]
-            [from <EmailAaddress>] [mailbox <EmailAaddress>]
-            [replyto <EmailAaddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
             (replace <Tag> <UserReplacement>)*
             (replaceregex <RESearchPattern> <RESubstitution> <Tag> <UserReplacement>)*
@@ -5995,7 +5995,7 @@ gam update user <UserItem> [ignorenullpassword] <UserAttribute>*
         [[notify <EmailAddressList>] [notifyrecoveryemail]
             [subject <String>]
             [notifypassword <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
             [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
             (replace <Tag> <UserReplacement>)*
@@ -6035,7 +6035,7 @@ gam update users <UserTypeEntity> [ignorenullpassword] <UserAttribute>*
             [subject <String>]
             [notifypassword <String>]
             [from <EmailAddress>] [mailbox <EmailAddress>]
-            [replyto <EmailAaddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
             (replace <Tag> <UserReplacement>)*
             (replaceregex <RESearchPattern> <RESubstitution> <Tag> <UserReplacement>)*
@@ -6072,7 +6072,7 @@ gam <UserTypeEntity> update users [ignorenullpassword] <UserAttribute>*
         [[notify <EmailAddressList>] [notifyrecoveryemail]
             [subject <String>]
             [notifypassword <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
             [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
             (replace <Tag> <UserReplacement>)*
@@ -6418,8 +6418,8 @@ gam <UserTypeEntity> print calendaracls <UserCalendarEntity> [todrive <ToDriveAt
         (matchfield visibility <RESearchPattern>)
 
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
 
 <EventSelectEntity> ::=
@@ -6970,14 +6970,14 @@ gam <UserTypeEntity> print chatemojis [todrive <ToDriveAttribute>*]
 
 stam <UserTypeEntity> print datastudioassets [todrive <ToDriveAttribute>*]
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [stripcrsfromtitle]
         [formatjson [quotechar <Character>]]
 gam <UserTypeEntity> show datastudioassets
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [stripcrsfromtitle]
@@ -6985,20 +6985,20 @@ gam <UserTypeEntity> show datastudioassets
 
 gam <UserTypeEntity> add datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         (role editor|viewer <DataStudioPermissionEntity>)+
         [nodetails]
 gam <UserTypeEntity> delete datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]) |
+          [owner <EmailAddress>] [includetrashed]) |
          (assetids <DataStudioAssetIDEntity>)]
         (role any <DataStudioPermissionEntity>)+
         [nodetails]
 gam <UserTypeEntity> update datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         (role editor|viewer <DataStudioPermissionEntity>)+
@@ -7006,14 +7006,14 @@ gam <UserTypeEntity> update datastudiopermissions
 
 gam <UserTypeEntity> print datastudiopermissions [todrive <ToDriveAttribute>*]
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [role editor|owner|viewer]
         [formatjson [quotechar <Character>]]
 gam <UserTypeEntity> show datastudiopermissions
         [([assettype report|datasource|all] [title <String>]
-          [owner <Emailddress>] [includetrashed]
+          [owner <EmailAddress>] [includetrashed]
           [orderby title [ascending|descending]]) |
          (assetids <DataStudioAssetIDEntity>)]
         [role editor|owner|viewer]
@@ -7972,15 +7972,15 @@ gam <UserTypeEntity> deprovision|deprov [popimap] [signout] [turnoff2sv]
 gam <UserTypeEntity> delegate to [convertalias] <UserEntity>
         [notify [<Boolean>]
             [subject <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
-            [replyto <EmailAaddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
         ]
 gam <UserTypeEntity> create|add delegate|delegates [convertalias] <UserEntity>
         [notify [<Boolean>]
             [subject <String>]
-            [from <EmailAaddress>] [mailbox <EmailAddress>]
-            [replyto <EmailAaddress>]
+            [from <EmailAddress>] [mailbox <EmailAddress>]
+            [replyto <EmailAddress>]
             [<NotifyMessageContent>] [html [<Boolean>]]
         ]
 gam <UserTypeEntity> delete delegate|delegates [convertalias] <UserEntity>
@@ -8519,7 +8519,7 @@ gam <UserTypeEntity> create note [title <String>]
         [copyacls [copyowneraswriter]]
         [compact|formatjson|nodetails]
 
-gam <UserTypeEntity> delete note <NoteNameEntity>
+gam <UserTypeEntity> delete note <NotesNameEntity>
 
 <NotesField> ::=
         attachments|

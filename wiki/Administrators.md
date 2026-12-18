@@ -1475,7 +1475,7 @@ The option `expires <DateTime>` specifies when the role assignment expires; it m
 ## Delete an administrator
 Remove an administrator role from an administrator.
 ```
-gam delete admin <RoleAssignmentId>
+gam delete admin <RoleAssignmentID>
 ```
 ## Display administrators
 ```

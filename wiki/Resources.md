@@ -43,7 +43,7 @@ See [Collections of Items](Collections-of-Items)
 <EmailAddress> ::= <String>@<DomainName>
 
 <CalendarACLRole> ::= editor|freebusy|freebusyreader|owner|reader|writer
-<CalendarACLScope> ::= <EmailAddress>|user:<EmailAdress>|group:<EmailAddress>|domain:<DomainName>)|domain|default
+<CalendarACLScope> ::= <EmailAddress>|user:<EmailAddress>|group:<EmailAddress>|domain:<DomainName>)|domain|default
 <CalendarACLScopeList> ::= "<CalendarACLScope>(,<CalendarACLScope>)*"
 <CalendarACLScopeEntity>::= <CalendarACLScopeList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>
 
@@ -386,7 +386,7 @@ When creating a building, at a minimum you must enter `address|addresslines` and
 * Enter a multi-line address as `addresslines "123 Main Street\nAnytown, US"`
 ```
 gam create|add building <Name> <BuildingAttribute>*
-gam update building <BuildIngID> <BuildingAttribute>*
+gam update building <BuildingID> <BuildingAttribute>*
 gam delete building <BuildingID>
 ```
 ## Display buildings

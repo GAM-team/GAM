@@ -37,7 +37,7 @@ Added `writerwithoutprivateaccess` to `<CalendarACLRole>` in 7.44.03; this will 
 <CalendarACLRole> ::=
          editor|freebusy|freebusyreader|owner|reader|writer|writerwithoutprivateaccess|none
 <CalendarACLScope> ::=
-        <EmailAddress>|user:<EmailAdress>|group:<EmailAddress>|
+        <EmailAddress>|user:<EmailAddress>|group:<EmailAddress>|
         domain:<DomainName>|domain|default
 <CalendarACLScopeList> ::=
         "<CalendarACLScope>(,<CalendarACLScope>)*"

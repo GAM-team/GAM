@@ -142,7 +142,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 gam show chromehistory releases
         [platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
         [filter <String>]
-        (orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+        (orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
         [formatjson]
 ```
 By default, versions for all platforms, channels and versions are displayed; use `platform <ChromePlatformType>]`
@@ -155,7 +155,7 @@ By default, Gam displays the information as an indented list of keys and values.
 gam print chromehistory releases [todrive <ToDriveAttribute>*]
         [platform <ChromePlatformType>] [channel <ChromeChannelType>] [version <String>]
         [filter <String>]
-        (orderby <ChromeReleasessOrderByFieldName> [ascending|descending])*
+        (orderby <ChromeReleasesOrderByFieldName> [ascending|descending])*
         [formatjson [quotechar <Character>]]
 ```
 By default, versions for all platforms, channels and versions are displayed; use `platform <ChromePlatformType>]`

@@ -290,8 +290,8 @@
 <ChatThread> ::= spaces/<String>/threads/<String>
 <ChromeProfilePermanentID> ::= <String>
 <ChromeProfileName> ::= customers/<CustomerID>/profiles/<ChromeProfilePermanentID> | <ChromeProfilePermanentID>
-<ChromeProfileCommandName> ::= <ChomeProfileName>/commands/<String>
-<GIGroupAlias> ::= <EmailAddress>
+<ChromeProfileCommandName> ::= <ChromeProfileName>/commands/<String>
+<CIGroupAlias> ::= <EmailAddress>
 <GIGroupItem> ::= <EmailAddress>|<UniqueID>|groups/<String>
 <CIGroupMemberType> ::= cbcmbrowser|chromeosdevice|customer|group|other|serviceaccount|user
 <CIPolicyName> ::= policies/<String>|settings/<String>|<String>
@@ -496,7 +496,7 @@
         Must match this Python Regular Expression: [a-z][a-z0-9-]{4,28}[a-z0-9]
 <ServiceAccountDisplayName> ::= <String>
         Maximum of 100 characters
-<ServiceAccountDescrition> ::= <String>
+<ServiceAccountDescription> ::= <String>
        Maximum of 256 characters
 <ServiceAccountEmail> ::= <ServiceAccountName>@<ProjectID>.iam.gserviceaccount.com
 <ServiceAccountUniqueID> ::= <Number>
@@ -543,7 +543,7 @@
 <TaskID> ::= <String>
 <TaskListID> ::= <String>
 <TaskListTitle> ::= tltitle:<String>
-<TasklistIDTaskID> ::= <TasklistID>/<TaskID>
+<TasklistIDTaskID> ::= <TaskListID>/<TaskID>
 <ThreadID> ::= <String>
 <TimeZone> ::= <String>
         See: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones

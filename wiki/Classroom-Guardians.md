@@ -46,7 +46,7 @@ Guardian invitations with state `PENDING` are updated to have state `COMPLETE`.
 
 ### Selected students, new style
 ```
-gam <UserTypeEnfity> cancel guardianinvitation|guardianinvitations <GuardianInvitationIDEntity>
+gam <UserTypeEntity> cancel guardianinvitation|guardianinvitations <GuardianInvitationIDEntity>
 gam <UserTypeEntity> delete guardian|guardians <GuardianEntity> invitations
 gam <UserTypeEntity> clear guardian|guardians invitations
 ```

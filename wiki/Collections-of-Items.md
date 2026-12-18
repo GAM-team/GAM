@@ -136,7 +136,7 @@ Data fields identified in a `csvkmd` argument.
 ## Named Collections
 ```
 <AllowlistedDomainsIDEntity> ::=
-        <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSet>
+        <AllowlistedDomainsIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector>
 <BrowserEntity> ::=
         <BrowserPermanentIDList> |
         (query:<QueryBrowser>)|(query:orgunitpath:<OrgUnitPath>)|(query <QueryBrowser>) |
@@ -290,8 +290,8 @@ Data fields identified in a `csvkmd` argument.
 <FilterIDEntity> ::=
         <FilterIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
 <GroupEntity> ::=
         <GroupList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVDataSelector>
@@ -313,7 +313,7 @@ Data fields identified in a `csvkmd` argument.
 <OrgUnitEntity> ::=
         <OrgUnitList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector>
 <OtherContactsResourceNameEntity> ::=
-        <OtherContactsResourceNameNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
+        <OtherContactsResourceNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
 <PeopleResourceNameEntity> ::=
         <PeopleResourceNameList> | <FileSelector> | <CSVFileSelector> | <CSVDataSelector>
 <ProjectIDEntity> ::=

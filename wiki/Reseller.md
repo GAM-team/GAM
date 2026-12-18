@@ -118,7 +118,7 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
 gam create resoldcustomer <CustomerDomain> (customer_auth_token <String>)
         <ResoldCustomerAttribute>+
 gam update resoldcustomer <CustomerID>
-        <ResoldCustomerAttribues>+
+        <ResoldCustomerAttribute>+
 ```
 ## Display Resold Customers
 ```

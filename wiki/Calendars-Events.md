@@ -232,8 +232,8 @@ Client access works when accessing Resource calendars.
         (matchfield visibility <RESearchPattern>)
 
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
         See: https://github.com/GAM-team/GAM/wiki/Collections-of-Items
 <EventSelectEntity> ::=
@@ -363,8 +363,8 @@ The event color grid presented in calendar.google.com and `<EventColorIndex>` ar
 ## Event selection
 These are the possible values for `<EventEntity>`; you either specify event IDs or properties used to select events.
 If none of the following options are selected, all events are selected.
-* `id|eventid <EventId>` - A single event ID
-* `event|events <EventIdList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)` - A collection of event IDs: [Collections of Items](Collections-of-Items)
+* `id|eventid <EventID>` - A single event ID
+* `event|events <EventIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)` - A collection of event IDs: [Collections of Items](Collections-of-Items)
 * `<EventSelectProperty>* <EventMatchProperty>*` - Properties used to select events
 
 The Google Calendar API processes `<EventSelectProperty>*`; you may specify none or multiple properties.

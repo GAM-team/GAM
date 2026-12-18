@@ -150,7 +150,7 @@ ous_and_children_na_ns
         (user <UserItem>)|
         (users <UserList>)|
         (oauthuser)
-        (domains|domains_na|domains_arch|domains_ns|domains_susp|domains_na_ns <DomainNameListList>)|
+        (domains|domains_na|domains_arch|domains_ns|domains_susp|domains_na_ns <DomainNameList>)|
         (group|group_na|group_arch|group_ns|group_susp|group_na_ns|group_inde <GroupItem>)|
         (groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde <GroupList>)|
         (group_inde <GroupItem>)|(groups_inde <GroupList>)|

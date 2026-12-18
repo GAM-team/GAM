@@ -300,8 +300,8 @@
         (matchfield visibility <RESearchPattern>)
 
 <EventIDEntity> ::=
-        (id|eventid <EventId>) |
-        (event|events <EventIdList> |
+        (id|eventid <EventID>) |
+        (event|events <EventIDList> |
         <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
         See: https://github.com/GAM-team/GAM/wiki/Collections-of-Items
 <EventSelectEntity> ::=
@@ -406,7 +406,7 @@ Recurring events require a rule: `recurrence <RRULE, EXRULE, RDATE and EXDATE li
 * https://tools.ietf.org/html/rfc5545#section-3.8.5
 
 This is dense reading; a simpler approach is to define a test event in Google Calendar with
-the recurrence rule that you want, then use `gam calendar <EmailAddress> info events eventid <EventId>` to get the recurrence rule and use it in subsequent commands.
+the recurrence rule that you want, then use `gam calendar <EmailAddress> info events eventid <EventID>` to get the recurrence rule and use it in subsequent commands.
 
 ```
 RRULE:FREQ=DAILY - Daily
@@ -448,8 +448,8 @@ These are the possible values for `<UserCalendarEntity>`.
 ## Event selection
 These are the possible values for `<EventEntity>`; you either specify event IDs or properties used to select events.
 If none of the following options are selected, all events are selected.
-* `id|eventid <EventId>` - A single event ID
-* `event|events <EventIdList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)` - A collection of event IDs: [Collections of Items](Collections-of-Items)
+* `id|eventid <EventID>` - A single event ID
+* `event|events <EventIDList> | <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)` - A collection of event IDs: [Collections of Items](Collections-of-Items)
 * `<EventSelectProperty>* <EventMatchProperty>*` - Properties used to select events
 
 The Google Calendar API processes `<EventSelectProperty>*`; you may specify none or multiple properties.

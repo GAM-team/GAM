@@ -31,8 +31,8 @@ gam user user@domain.com update serviceaccount
 <TaskListID> ::= <String>
 <TaskListTitle> ::= tltitle:<String>
 <TasklistTitleList> ::= "'<TasklistTitle>'(,'<TasklistTitle>')*"
-<TasklistIDTaskID> ::= <TasklistID>/<TaskID>
-<TasklistIDList> ::= "<TasklistID>(,<TasklistID>)*"
+<TasklistIDTaskID> ::= <TaskListID>/<TaskID>
+<TasklistIDList> ::= "<TaskListID>(,<TaskListID>)*"
 <TasklistIDTaskIDList> ::= "<TasklistIDTaskID>(,<TasklistIDTaskID>)*"
 <TasklistEntity> ::=
         <TasklistIDList> | <TaskListTitleList> | <FileSelector> | <CSVFileSelector>
