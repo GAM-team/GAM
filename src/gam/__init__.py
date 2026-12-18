@@ -19100,7 +19100,7 @@ def doCreateOrg():
       errMsg = accessErrorMessage(cd)
       if errMsg:
         systemErrorExit(INVALID_DOMAIN_RC, errMsg)
-    if not parentPath and not buildPath:
+    if not parentPath:
       entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, name, Ent.PARENT_ORGANIZATIONAL_UNIT, parent], Msg.ENTITY_DOES_NOT_EXIST.format(Ent.Singular(Ent.PARENT_ORGANIZATIONAL_UNIT)))
       return
     parent = parentPath
