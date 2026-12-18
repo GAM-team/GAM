@@ -31993,7 +31993,7 @@ CHROME_POLICY_SHOW_CHOICE_MAP = {
 #	[(printerid <PrinterID>)|(appid <AppID>)]
 #	(filter <StringList>)* (namespace <NamespaceList>)*
 #	[show all|direct|inherited] [shownopolicy]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowChromePolicies():
   def normalizedPolicy(policy):
     norm = {'name': policy['value']['policySchema']}
@@ -32339,7 +32339,7 @@ def doInfoChromePolicySchemas():
 # gam print chromeschemas [todrive <ToDriveAttribute>*]
 #	[filter <String>]
 #	<ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowChromePolicySchemas():
   def _printChromePolicySchema(schema):
     row = flattenJSON(schema)
@@ -33890,7 +33890,7 @@ ORGUNIT_ENTITIES_MAP = {
 #	[(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
 #	 (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
 #	[filter <String>] [showinherited [<Boolean>]
-#	[fields <PrinterFieldNameList>] [[formatjson [quotechar <Character>]]
+#	[fields <PrinterFieldNameList>] [formatjson [quotechar <Character>]]
 def doPrintShowPrinters():
   def _printPrinter(printer):
     if not _checkPrinterInheritance(cd, printer, orgUnitId, showInherited):
@@ -33987,7 +33987,7 @@ def doPrintShowPrinters():
 
 # gam print printermodels [todrive <ToDriveAttribute>*]
 #	[filter <String>]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 # gam show printermodels
 #	[filter <String>]
 #	[formatjson]
@@ -45850,6 +45850,7 @@ VAULT_EXPORT_FIELDS_CHOICE_MAP = {
   'id': 'id',
   'matterid': 'matterId',
   'name': 'name',
+  'parentexportid': 'parentExportId',
   'query': 'query',
   'requester': 'requester',
   'requester.displayname': 'requester.displayName',
@@ -45859,7 +45860,6 @@ VAULT_EXPORT_FIELDS_CHOICE_MAP = {
   'stats.sizeinbytes': 'stats.sizeInBytes',
   'stats.totalartifactcount': 'stats.totalArtifactCount',
   'status': 'status',
-  'parentexportid': 'parentExportId',
   }
 
 # gam info vaultexport|export <ExportItem> matter <MatterItem>
@@ -50631,7 +50631,7 @@ CI_USERINVITATION_STATE_CHOICE_MAP = {
 # gam print userinvitations [todrive <ToDriveAttribute>*]
 #	[state notyetsent|invited|accepted|declined]
 #	[orderby email|updatetime [ascending|descending]]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowCIUserInvitations():
   def _printUserInvitation(invitation):
     invitation['email'] = isolateCIUserInvitatonsEmail(invitation['name'])
@@ -50992,7 +50992,7 @@ def doInfoInboundSSOProfile():
 # gam show inboundssoprofile [all|saml|oidc]
 #	[formatjson]
 # gam print inboundssoprofile [all|saml|oidc] [todrive <ToDriveAttribute>*]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowInboundSSOProfiles():
   ci = buildGAPIObject(API.CLOUDIDENTITY_INBOUND_SSO)
   customer = normalizeChannelCustomerID(GC.Values[GC.CUSTOMER_ID])
@@ -51188,7 +51188,7 @@ def doInfoInboundSSOCredential():
 # gam show inboundssocredentials [profile|profiles <SSOProfileItemList>]
 #	[formatjson]
 # gam print inboundssocredentials [profile|profiles <SSOProfileItemList>]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowInboundSSOCredentials():
   ci = buildGAPIObject(API.CLOUDIDENTITY_INBOUND_SSO)
   csvPF = CSVPrintFile(['name']) if Act.csvFormat() else None
@@ -51470,7 +51470,7 @@ def doInfoInboundSSOAssignment():
 # gam show inboundssoassignments
 #	[formatjson]
 # gam print inboundssoassignments [todrive <ToDriveAttribute>*]
-#	[[formatjson [quotechar <Character>]]
+#	[formatjson [quotechar <Character>]]
 def doPrintShowInboundSSOAssignments():
   cd = buildGAPIObject(API.DIRECTORY)
   ci = buildGAPIObject(API.CLOUDIDENTITY_INBOUND_SSO)
@@ -53775,8 +53775,8 @@ COURSE_SUBMISSION_FIELDS_CHOICE_MAP = {
   'alternatelink': 'alternateLink',
   'assignedgrade': 'assignedGrade',
   'assignedrubricgrades': 'assignedRubricGrades',
-  'associatedwithdeveloper': 'associatedWithDeveloper',
   'assignmentsubmission': 'assignmentSubmission',
+  'associatedwithdeveloper': 'associatedWithDeveloper',
   'courseid': 'courseId',
   'coursesubmissionid': 'id',
   'courseworkid': 'courseWorkId',
@@ -82690,14 +82690,14 @@ def normalizeCAALevelName(caa, name):
   return f'{ap_name}/accessLevels/{name}'
 
 CAA_OS_TYPE_MAP = {
+  'android': 'ANDROID',
+  'desktopchromeos': 'DESKTOP_CHROME_OS',
+  'desktoplinux': 'DESKTOP_LINUX',
   'desktopmac': 'DESKTOP_MAC',
   'desktopwindows': 'DESKTOP_WINDOWS',
-  'desktoplinux': 'DESKTOP_LINUX',
-  'desktopchromeos': 'DESKTOP_CHROME_OS',
-  'verifieddesktopchromeos': 'VERIFIED_DESKTOP_CHROME_OS',
   'googlebookos': 'GOOGLEBOOK_OS',
-  'android': 'ANDROID',
   'ios': 'IOS',
+  'verifieddesktopchromeos': 'VERIFIED_DESKTOP_CHROME_OS',
   }
 
 def CAABuildOsConstraints():

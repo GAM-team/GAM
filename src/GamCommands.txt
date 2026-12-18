@@ -3004,14 +3004,14 @@ gam [<UserTypeEntity>] show classificationlabelpermissions <ClassificationLabelN
 <CAAMemberList> ::= "<CAAMember>(,<CAAMember>)"
 
 <CAAOsType> ::=
+        ANDROID |
+        DESKTOP_CHROME_OS |
+        DESKTOP_LINUX |
         DESKTOP_MAC |
         DESKTOP_WINDOWS |
-        DESKTOP_LINUX |
-        DESKTOP_CHROME_OS |
-        VERIFIED_DESKTOP_CHROME_OS |
         GOOGLEBOOK_OS |
-        ANDROID |
-        IOS
+        IOS |
+        VERIFIED_DESKTOP_CHROME_OS
 
 <CAAOsConstraint> ::=
         <CAAOsType> |
@@ -4692,7 +4692,7 @@ gam print printers [todrive <ToDriveAttribute>*]
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
         [filter <String>] [showinherited [<Boolean>]
-        [fields <PrinterFieldNameList>] [[formatjson [quotechar <Character>]]
+        [fields <PrinterFieldNameList>] [formatjson [quotechar <Character>]]
 
 gam show printermodels
         [filter <String>]
