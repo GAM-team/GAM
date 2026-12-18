@@ -94,6 +94,7 @@
         description|
         matterid|
         matterpermissions|
+        matterregion|
         name|
         state
 <VaultMatterFieldNameList> ::= "<VaultMatterFieldName>(,<VaultMatterFieldName>)*"
@@ -105,6 +106,7 @@
         id|
         matterid|
         name|
+        parentexportid|
         query|
         requester|
         requester.displayname|

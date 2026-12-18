@@ -129,10 +129,13 @@ Google requires that you have a Chat Bot configured in order to use the Chat API
         displayname|
         externaluserallowed|
         importmode|
+        importmodeexpiretime|
         lastactivetime|
         membershipcount|
         name|
         permissionsettings|
+        sessionenabletime|
+        sessionstate|
         singleuserbotdm|
         spacedetails|
         spacehistorystate|

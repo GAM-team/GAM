@@ -155,6 +155,7 @@
         contentrestrictions.reason|
         contentrestrictions.restrictinguser|
         contentrestrictions.restrictiontime|
+        contentrestrictions.systemrestricted|
         contentrestrictions.type
 
 <DriveDownloadRestrictionsSubfieldName> ::=

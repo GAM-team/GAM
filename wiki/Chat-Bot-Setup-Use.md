@@ -89,9 +89,12 @@ Even if you're not going to use GAM as a Chat Bot, you have to configure a Chat 
         displayname|
         externaluserallowed|
         importmode|
+        importmodeexpiretime|
         lastactivetime|
         membershipcount|
         name|
+        sessionenabletime|
+        sessionstate|
         singleuserbotdm|
         spacedetails|
         spacehistorystate|

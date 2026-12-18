@@ -47,6 +47,7 @@
         deleted|
         htmlcontent|
         id|
+        mentionedemailaddresses|
         modifieddate|modifiedtime|
         quotedfilecontent|
         reply|replies|
