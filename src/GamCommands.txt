@@ -1181,7 +1181,7 @@ Specify a collection of items by directly specifying them; the item type is dete
         ownedby_others |
         root | mydrive |
         rootwithorphans|mydrivewithorphans |
-        sharedwithme_all |
+        sharedwithme |
         sharedwithme_mydrive |
         sharedwithme_notmydrive
 
