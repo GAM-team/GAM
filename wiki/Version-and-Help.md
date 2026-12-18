@@ -46,13 +46,13 @@ chardet 7.7.0
 charset_normalizer 3.5.3
 cryptography 51.0.0
 filelock 4.3.2
-google-api-python-client 2.202.0
+google-api-python-client 2.203.0
 google-auth-httplib2 0.4.4
 google-auth-oauthlib 1.5.0
-google-auth 2.63.2
+google-auth 2.63.3
 lxml 6.2.1
 modern-httplib2 1.32.1-3
-passlib 1.9.5
+passlib 1.9.6
 pathvalidate 3.3.1
 pyscard 2.3.2
 urllib3 2.8.0
