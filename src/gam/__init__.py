@@ -28573,7 +28573,7 @@ def printShowChatEmojis(users):
       continue
     except GAPI.failedPrecondition:
       userChatServiceNotEnabledWarning(user, i, count)
-      break
+      continue
     if not csvPF:
       jcount = len(emojis)
       if not FJQC.formatJSON:
@@ -30752,12 +30752,12 @@ def printShowChatSearchMessages(users):
     if not chat:
       continue
     _, chatsp, _ = buildChatServiceObject(API.CHAT_SPACES, user, i, count, [Ent.CHAT_SPACE, None])
-    if not chat:
+    if not chatsp:
       continue
     try:
       results = callGAPIpages(chat.spaces().messages(), 'search', 'results',
                               pageMessage=_getChatPageMessage(Ent.CHAT_MESSAGE, user, i, count, body['filter']),
-                              throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
+                              throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
                               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                               parent='spaces/-', body=body, fields=fields, pageArgsInBody=True)
       for result in results:
@@ -30770,7 +30770,7 @@ def printShowChatSearchMessages(users):
       continue
     except GAPI.failedPrecondition:
       userChatServiceNotEnabledWarning(user, i, count)
-      break
+      continue
     if not csvPF:
       jcount = len(results)
       if not FJQC.formatJSON:
