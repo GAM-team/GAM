@@ -47654,9 +47654,15 @@ class PasswordOptions():
   def SetCleanPasswordLen(self):
     self.cleanPasswordLen = getInteger(minVal=8, maxVal=100, default=25)
 
-  def CreateRandomPassword(self):
+  def CreateRandomPassword(self, clean=None, length=None):
+# clean/length let notfoundpassword make its own kind of random password without changing the settings
+# that the password argument uses for existing users
+    if clean is None:
+      clean = self.makeCleanPassword
+    if length is None:
+      length = self.cleanPasswordLen
     rnd = SystemRandom()
-    if not self.makeCleanPassword:
+    if not clean:
     # Generate a password with unicode chars that are not allowed in passwords.
     # We expect "password random nohash" to fail but no one should be using that.
     # Our goal here is to purposefully block logins with this password.
@@ -47664,7 +47670,7 @@ class PasswordOptions():
         self.randomPasswordChars = [chr(i) for i in range(1, 55296)]
       return ''.join(rnd.choice(self.randomPasswordChars) for _ in range(4096))
     # Generate a clean password that can be used for logins
-    return ''.join(rnd.choice(PASSWORD_SAFE_CHARS) for _ in range(self.cleanPasswordLen))
+    return ''.join(rnd.choice(PASSWORD_SAFE_CHARS) for _ in range(length))
 
   def ProcessArgument(self, myarg, notify, notFoundBody):
     if myarg == 'ignorenullpassword':
@@ -47681,12 +47687,9 @@ class PasswordOptions():
       password = self.GetPassword()
       if password:
         if password.lower() == 'blocklogin':
-          self.makeCleanPassword = False
-          notFoundBody[up] = self.CreateRandomPassword()
+          notFoundBody[up] = self.CreateRandomPassword(clean=False)
         elif password.lower() in {'random', 'uniquerandom'}:
-          self.SetCleanPasswordLen()
-          self.makeCleanPassword = True
-          notFoundBody[up] = self.CreateRandomPassword()
+          notFoundBody[up] = self.CreateRandomPassword(clean=True, length=getInteger(minVal=8, maxVal=100, default=25))
         else:
           notFoundBody[up] = password
         self.notFoundPassword = notFoundBody[up]
@@ -47777,8 +47780,8 @@ class PasswordOptions():
       if not notFoundBody:
         if up in body:
           notFoundBody[up] = body[up]
-          if 'hashfunction' in body:
-            notFoundBody['hashfunction'] = body['hashFunction']
+          if 'hashFunction' in body:
+            notFoundBody['hashFunction'] = body['hashFunction']
           notify['notFoundPassword'] = notify[up]
           self.notFoundPassword = self.password
       else:
