@@ -2917,17 +2917,17 @@ gam print chromeapps [todrive <ToDriveAttribute>*]
         [formatjson [quotechar <Character>]]
 
 gam show chromeappdevices
+        appid <AppID> apptype extension|app|theme|hostedapp|androidapp
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
-        [appid <AppID>] [apptype extension|app|theme|hostedapp|androidapp]
-        [filter <String>]
+        [start <Date>] [end <Date>]
         [orderby deviceid|machine]
         [formatjson]
 gam print chromeappdevices [todrive <ToDriveAttribute>*]
+        appid <AppID> apptype extension|app|theme|hostedapp|androidapp
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
-        [appid <AppID>] [apptype extension|app|theme|hostedapp|androidapp]
-        [filter <String>]
+        [start <Date>] [end <Date>]
         [orderby deviceid|machine]
         [formatjson [quotechar <Character>]]
 
@@ -3839,13 +3839,11 @@ gam info domaincontacts|peoplecontacts <PeopleResourceNameEntity>
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
         [formatjson]
 gam print domaincontacts|peoplecontacts [todrive <ToDriveAttribute>*]
-        [sources <PeopleSourceName>]
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
         [countsonly|(formatjson [quotechar <Character>])]
 gam show domaincontacts|peoplecontacts
-        [sources <PeopleSourceName>]
         [query <String>]
         [mergesources <PeopleMergeSourceName>]
         [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
