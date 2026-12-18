@@ -72140,6 +72140,7 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
   showOrgUnitPaths = True
   orgUnitIdToPathMap = None
   guiRoles = showItemCountOnly = False
+  itemCount = 0
   showWebViewLink = ''
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
@@ -72255,8 +72256,8 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
     if jcount == 0:
       setSysExitRC(NO_ENTITIES_FOUND_RC)
     if showItemCountOnly:
-      writeStdout(f'{jcount}\n')
-      return
+      itemCount += jcount
+      continue
     if not csvPF:
       if not FJQC.formatJSON:
         entityPerformActionNumItems([Ent.USER, user], jcount, Ent.SHAREDDRIVE, i, count)
@@ -72282,6 +72283,9 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
           csvPF.WriteRowTitles(flattenJSON(shareddrive, flattened={'User': user}, timeObjects=SHAREDDRIVE_TIME_OBJECTS))
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
       csvPF.WriteRowNoFilter({'User': user})
+  if showItemCountOnly:
+    writeStdout(f'{itemCount}\n')
+    return
   if csvPF:
     csvPF.writeCSVfile('SharedDrives')
 
