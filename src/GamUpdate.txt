@@ -1,3 +1,7 @@
+7.57.01
+
+More bug fixes thanks to @gurugabe.
+
 7.57.00
 
 Many bug/documentation fixes thanks to @gurugabe.
