@@ -45918,7 +45918,7 @@ def doPrintShowVaultExports():
 
   v = buildGAPIObject(API.VAULT)
   csvPF = CSVPrintFile(PRINT_VAULT_EXPORTS_TITLES, 'sortall') if Act.csvFormat() else None
-  FJQC = FormatJSONQuoteChar()
+  FJQC = FormatJSONQuoteChar(csvPF)
   matters = []
   exportStatusList = []
   cd = None
@@ -46659,7 +46659,7 @@ def doPrintShowVaultHolds():
 
   v = buildGAPIObject(API.VAULT)
   csvPF = CSVPrintFile(PRINT_VAULT_HOLDS_TITLES, 'sortall') if Act.csvFormat() else None
-  FJQC = FormatJSONQuoteChar()
+  FJQC = FormatJSONQuoteChar(csvPF)
   matters = []
   cd = None
   fieldsList = []
