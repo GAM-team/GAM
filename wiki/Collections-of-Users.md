@@ -754,7 +754,7 @@ GradYear
 ```
 For each row, the value from the GradYear column replaces the keyField name in the `keyvalue` argument and that value is used as the group name.
 ```
-gam csvkmd group GradYear.csv keyfield GradYear keyvalue GradYear-parents@domain.com print users
+gam csvkmd groups GradYear.csv keyfield GradYear keyvalue GradYear-parents@domain.com print users
 ```
 
 ### Example 3
@@ -767,7 +767,7 @@ GradYear
 ```
 For each row, the value from the GradYear column is matched against the `keypattern` and the matched segments are substituted into the `keyvalue` argument and that value is used as the group name.
 ```
-gam csvkmd group GradYear.csv keyfield GradYear keypattern '20(..)' keyvalue '\1-parents@domain.com' print users
+gam csvkmd groups GradYear.csv keyfield GradYear keypattern '20(..)' keyvalue '\1-parents@domain.com' print users
 ```
 
 ## Examples using multiple queries

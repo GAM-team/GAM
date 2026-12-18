@@ -104,7 +104,7 @@ You can limit the number of activities displayed with the `maxactivities <Number
 The API only returns a permissionId and user name for each event but no user email address. To get an email address perform the
 following command to generate a file that contains the email address and permissionId for all users. You can substitute for `all users` if desired.
 ```
-gam config auto_batch_min 1 redirect csv DriveSettings.csv multiprocess all users print drive settings fields permissionid
+gam config auto_batch_min 1 redirect csv DriveSettings.csv multiprocess all users print drivesettings fields permissionid
 ```
 Then, use the `idmapfile DriveSettings.csv` option to have Gam generate a `user.emailAddress` column. The columns `email' and `permissionId`
 must be present in the file.
