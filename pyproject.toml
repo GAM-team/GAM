@@ -10,9 +10,9 @@ authors = [
 dependencies = [
     "arrow==1.4.0",
     "chardet==7.7.0",
-    "cryptography==51.0.0",
+    "cryptography==51.0.1",
     "distro==1.9.0 ; sys_platform=='linux'",
-    "filelock==4.3.2",
+    "filelock==4.3.3",
     "google-api-python-client==2.203.0",
     "google-auth-httplib2==0.4.4",
     "google-auth-oauthlib==1.5.0",
