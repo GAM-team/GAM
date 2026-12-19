@@ -576,6 +576,11 @@ different format for these files or are downloading a different type of file, yo
 * `gsheet|csvsheet <String>` - Specify a sheet by name in a Google Sheets file to be downloaded in the specified format from above or CSV by default
 * `gsheet|csvsheet id:<Number>` - Specify a sheet by ID in a Google Sheets file to be downloaded in the specified format from above or CSV by default
 
+Use `revision <DriveFileRevisionID>` to download an earlier version of a file; get the IDs with `gam <UserTypeEntity> print filerevisions <DriveFileEntity>`.
+* Google Docs and Google Sheets revisions are converted with `format` as above
+* Google does not support downloading revisions of Google Slides or Google Drawings
+* `revision` can not be combined with `gsheet|csvsheet` or `exportsheetaspdf` for Google Sheets
+
 You can download Google Sheets into PDF files; `exportsheetaspdf <String>` specifies formatting options.
 * All sheets will be downloaded, use `gsheet|csvsheet <String>|id:<Number>` to download a specific sheet
 * Page order: &pageorder=1|2
