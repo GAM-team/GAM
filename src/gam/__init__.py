@@ -69152,7 +69152,7 @@ def transferOwnership(users):
           except GAPI.fileNotFound:
             entityActionFailedWarning(kvList, Msg.DOES_NOT_EXIST, k, kcount)
             continue
-          except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.invalid, GAPI.invalidSharingRequest,
+          except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.invalid,
                   GAPI.invalidOwnershipTransfer, GAPI.ownershipChangeAcrossDomainNotPermitted,
                   GAPI.internalError, GAPI.unknownError) as e:
             entityActionFailedWarning(kvList, str(e), k, kcount)
@@ -69549,7 +69549,7 @@ def claimOwnership(users):
               except GAPI.fileNotFound:
                 entityActionFailedWarning(kvList, Msg.DOES_NOT_EXIST, l, lcount)
                 continue
-              except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.invalid, GAPI.invalidSharingRequest,
+              except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.invalid,
                       GAPI.invalidOwnershipTransfer, GAPI.ownershipChangeAcrossDomainNotPermitted,
                       GAPI.internalError, GAPI.unknownError) as e:
                 entityActionFailedWarning(kvList, str(e), l, lcount)
