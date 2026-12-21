@@ -105,11 +105,12 @@ the installer to move it. When there are such files the installer lists them and
 Both folders can be changed on the page. They cannot be under Program Files or inside `C:\GAM7`.
 
 An item that moves is copied and then deleted from `C:\GAM7`; an item that already exists in the new folder is skipped
-and nothing is overwritten. Moved files take the permissions of the new folder. The folders that gam.cfg names (GAMWork
-is `drive_dir`, GAMConfig is `config_dir`, and `cache_dir`, `input_dir` and so on) are changed to each item's new place,
-the original gam.cfg is kept as gam.cfg.before-move, and `GAMCFGDIR` (for the computer and for the user running the
-installer) is changed when it pointed at a moved item. A gam.cfg that stays in `C:\GAM7` is also updated when it names
-an item that moved. Not changed: batch or PowerShell files and scheduled tasks that contain the old path, and the
+and nothing is overwritten. Moved files take the permissions of the new folder. The gam.cfg file itself never moves: it
+stays in `C:\GAM7`, where GAM finds it through `GAMCFGDIR`, and only the paths inside it are changed. The folders that
+gam.cfg names (GAMWork is `drive_dir`, GAMConfig is `config_dir`, and `cache_dir`, `input_dir` and so on) are changed
+to each item's new place, and the original is kept next to it as gam.cfg.before-move. `GAMCFGDIR` keeps naming
+`C:\GAM7` because gam.cfg stays there. If you move everything to different places, check that `config_dir` points to the
+folder that now holds oauth2.txt, oauth2service.json and client_secrets.json. Not changed: batch or PowerShell files and scheduled tasks that contain the old path, and the
 `GAMCFGDIR` of other users of the computer. A folder that is in use cannot be removed and stays behind. The file
 GAM-files-moved.txt in each new folder lists what was done.
 

@@ -223,6 +223,13 @@ begin
   Result := Copy(P, 1, Length(D)) = D;
 end;
 
+// gam.cfg directly in the old folder never moves: GAM finds it through GAMCFGDIR, and GAM saves changes to it, so it
+// stays where it is. Only the paths inside it are changed.
+function IsPinnedItem(Name: String): Boolean;
+begin
+  Result := Lowercase(Name) = 'gam.cfg';
+end;
+
 // The decision for one item: from the wizard page when it was used, otherwise from the command line
 function CodeOfItem(Name: String): Integer;
 var
@@ -230,6 +237,11 @@ var
 begin
   // An item that was not decided (a silent install, or an item that is new) gets the command line default
   Result := SilentCode;
+  if IsPinnedItem(Name) then
+  begin
+    Result := 0;
+    Exit;
+  end;
   I := ChoiceNames.IndexOf(Name);
   if I >= 0 then
     Result := StrToIntDef(ChoiceCodes[I], 0);
@@ -330,7 +342,7 @@ function MovedText(OldDir: String): String;
 begin
   Result := 'FOR EVERY ITEM THAT MOVES' + #13#10 +
             '- It is copied to the new place and then deleted from ' + OldDir + '. An item is skipped, and stays where it is, when the new folder already has one with the same name. Nothing is overwritten. Links are never followed.' + #13#10 +
-            '- The places gam.cfg names for GAMWork, GAMConfig and the other folders (config_dir, cache_dir, drive_dir, input_dir and so on) are changed to each item''s new place. A copy named gam.cfg.before-move is kept. GAMCFGDIR (the computer setting and your own user setting) is changed when it pointed at a moved item. Other users of this PC must change their own GAMCFGDIR.' + #13#10 +
+            '- gam.cfg itself never moves: it stays in ' + OldDir + ' where GAM finds it through GAMCFGDIR. The places it names for GAMWork, GAMConfig and the other folders (config_dir, cache_dir, drive_dir, input_dir and so on) are changed to each item''s new place. A copy named gam.cfg.before-move is kept next to it. GAMCFGDIR (the computer setting and your own user setting) is changed when it pointed at a moved item. Other users of this PC must change their own GAMCFGDIR.' + #13#10 +
             '- NOT changed: batch, PowerShell, XML and other files that contain the old path, and scheduled tasks. Edit them, or they fail with path not found.' + #13#10 +
             '- A folder that is in use (for example a command window open in GAMWork) cannot be removed and stays behind. Setup tells you what stayed.' + #13#10 +
             '- The file GAM-files-moved.txt in each new folder lists everything that was done.' + #13#10;
@@ -384,7 +396,10 @@ begin
   Keep := ItemsList.ItemIndex;
   ItemsList.Items.Clear;
   for I := 0 to ShownNames.Count - 1 do
-    ItemsList.Items.Add(ShownNames[I] + '   -   ' + CodeText(StrToIntDef(ShownCodes[I], 0)));
+    if IsPinnedItem(ShownNames[I]) then
+      ItemsList.Items.Add(ShownNames[I] + '   -   stays (GAM reads it from here; the paths inside it are updated)')
+    else
+      ItemsList.Items.Add(ShownNames[I] + '   -   ' + CodeText(StrToIntDef(ShownCodes[I], 0)));
   if (Keep >= 0) and (Keep < ShownNames.Count) then
     ItemsList.ItemIndex := Keep;
 end;
@@ -392,12 +407,16 @@ end;
 procedure ItemSelected(Sender: TObject);
 begin
   if (ItemsList.ItemIndex >= 0) and (ItemsList.ItemIndex < ShownCodes.Count) then
+  begin
     DestCombo.ItemIndex := StrToIntDef(ShownCodes[ItemsList.ItemIndex], 0);
+    // gam.cfg cannot be moved
+    DestCombo.Enabled := not IsPinnedItem(ShownNames[ItemsList.ItemIndex]);
+  end;
 end;
 
 procedure DestChanged(Sender: TObject);
 begin
-  if (ItemsList.ItemIndex >= 0) and (ItemsList.ItemIndex < ShownCodes.Count) then
+  if (ItemsList.ItemIndex >= 0) and (ItemsList.ItemIndex < ShownCodes.Count) and (not IsPinnedItem(ShownNames[ItemsList.ItemIndex])) then
   begin
     ShownCodes[ItemsList.ItemIndex] := IntToStr(DestCombo.ItemIndex);
     RefreshItemList();
@@ -409,7 +428,10 @@ var
   I: Integer;
 begin
   for I := 0 to ShownCodes.Count - 1 do
-    ShownCodes[I] := IntToStr(DestCombo.ItemIndex);
+  begin
+    if not IsPinnedItem(ShownNames[I]) then
+      ShownCodes[I] := IntToStr(DestCombo.ItemIndex);
+  end;
   RefreshItemList();
 end;
 
@@ -836,7 +858,10 @@ begin
   Rest := Copy(Whole, Length(OldDir) + 2, Length(Whole));
   if Rest = '' then
   begin
-    // The old folder itself: it only moved when everything in it moved to one place
+    // The old folder itself: gam.cfg stays there, so GAMCFGDIR keeps naming it
+    if FileExists(OldDir + '\gam.cfg') then
+      Exit;
+    // Otherwise it only moved when everything in it moved to one place
     Result := UniformDest(MovedNames, MovedDests, AllMoved);
     Exit;
   end;
@@ -1059,6 +1084,12 @@ begin
     for I := 0 to Items.Count - 1 do
     begin
       Name := Items[I];
+      // gam.cfg stays; only the paths inside it change (below)
+      if IsPinnedItem(Name) then
+      begin
+        AddNote(Notes, 'Stays (GAM reads it from here): ' + Name);
+        Continue;
+      end;
       Folder := FolderOfCode(CodeOfItem(Name));
       if Folder = '' then
       begin
@@ -1096,6 +1127,7 @@ begin
     // GAMCFGDIR for the computer and for the person running setup, and the gam.cfg files that go with them
     FixCfgDirSetting(HKEY_LOCAL_MACHINE, ENVIRONMENT_KEY, 'computer', OldInstallDir, MovedNames, MovedDests, AllMoved, CfgFiles, Notes);
     FixCfgDirSetting(HKEY_CURRENT_USER, 'Environment', 'user', OldInstallDir, MovedNames, MovedDests, AllMoved, CfgFiles, Notes);
+    AddIfNew(CfgFiles, OldInstallDir + '\gam.cfg');
     AddIfNew(CfgFiles, ExpandConstant('{%USERPROFILE}') + '\.gam\gam.cfg');
     for I := 0 to UsedDests.Count - 1 do
       AddIfNew(CfgFiles, UsedDests[I] + '\gam.cfg');
@@ -1104,6 +1136,8 @@ begin
     for I := 0 to CfgFiles.Count - 1 do
       FixConfigFile(CfgFiles[I], OldInstallDir, MovedNames, MovedDests, AllMoved, Notes);
 
+    if FileExists(OldInstallDir + '\gam.cfg') and (UniformDest(MovedNames, MovedDests, AllMoved) = '') and (MovedNames.Count > 0) then
+      AddNote(Notes, 'gam.cfg stays in ' + OldInstallDir + '. If its config_dir names that folder, set config_dir to the folder that now holds oauth2.txt, oauth2service.json and client_secrets.json (gam config config_dir <folder> save).');
     AddNote(Notes, '');
     AddNote(Notes, 'NOT changed by setup: batch, PowerShell, XML and other files that contain ' + OldInstallDir + ', scheduled tasks,');
     AddNote(Notes, 'and the GAMCFGDIR setting of any other user of this computer. Look for the old path and edit it.');
