@@ -55721,7 +55721,8 @@ def doCreateCourseStudentGroups():
     if not ocroom:
       continue
     kwargs['courseId'] = courseId
-    entityPerformActionNumItems([Ent.COURSE, courseId], jcount, Ent.COURSE_STUDENTGROUP, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.COURSE, courseId], jcount, Ent.COURSE_STUDENTGROUP, i, count)
     Ind.Increment()
     j = 0
     for title in titles:
@@ -76812,7 +76813,8 @@ def archiveMessages(users):
       if not parameters['doIt']:
         entityNumEntitiesActionNotPerformedWarning([Ent.USER, user], entityType, jcount, Msg.USE_DOIT_ARGUMENT_TO_PERFORM_ACTION, i, count)
         continue
-    entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
     Ind.Increment()
     j = 0
     for messageId in messageIds:
@@ -77019,7 +77021,8 @@ def _processMessagesThreads(users, entityType):
       if not parameters['doIt']:
         entityNumEntitiesActionNotPerformedWarning([Ent.USER, user], entityType, jcount, Msg.USE_DOIT_ARGUMENT_TO_PERFORM_ACTION, i, count)
         continue
-    entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
     Ind.Increment()
     if function == 'delete' and entityType == Ent.MESSAGE:
       _batchDeleteModifyMessages(gmail, 'batchDelete', user, jcount, messageIds, {'ids': []})
