@@ -72679,9 +72679,9 @@ def printShowSharedDriveACLs(users, useDomainAdminAccess=False):
           permission.pop('teamDrivePermissionDetails', None)
           if permtype is None:
             shareddrive['permissions'].append(permission)
-          elif permission['type'] == permtype and permission['emailAddress'] == emailAddress:
+          elif permission['type'] == permtype and permission.get('emailAddress') == emailAddress:
             shareddrive['permissions'].append(permission)
-          elif checkGroups and permission['emailAddress'] in groupsSet:
+          elif checkGroups and permission.get('emailAddress') in groupsSet:
             shareddrive['permissions'].append(permission)
         if shareddrive['permissions']:
           numItems = len(shareddrive['permissions'])
