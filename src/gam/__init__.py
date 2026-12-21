@@ -19985,7 +19985,7 @@ def doCheckOrgUnit():
     Cmd.SetLocation(movetoouLocation)
     if orgUnitPathLower == moveToOrgUnitPathLower:
       usageErrorExit(Msg.OU_AND_MOVETOOU_CANNOT_BE_IDENTICAL.format(orgUnitPath, moveToOrgUnitPath))
-    if 'subous' in fieldsList and moveToOrgUnitPathLower.startswith(orgUnitPathLower):
+    if 'subous' in fieldsList and moveToOrgUnitPathLower.startswith(orgUnitPathLower.rstrip('/')+'/'):
       usageErrorExit(Msg.OU_SUBOUS_CANNOT_BE_MOVED_TO_MOVETOOU.format(orgUnitPath, moveToOrgUnitPath))
     fileName = setFilePath(fileName, GC.DRIVE_DIR)
     f = openFile(fileName, DEFAULT_FILE_WRITE_MODE)
