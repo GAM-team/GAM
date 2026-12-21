@@ -3395,6 +3395,19 @@ def getStorageFileData(gcsformat, returnData=True):
     getGDocSheetDataFailedExit([Ent.CLOUD_STORAGE_FILE, bucketObject], mg.group(1) if mg else str(e))
 
 # <CSVFileInput>
+class CSVRowReader(csv.DictReader):
+  """DictReader that reports a bad byte or a bad row while reading the rows as a file error.
+
+  The header is read when the reader is created and errors there were already reported, but the rest of the
+  file is decoded as the rows are read, so a character that is not valid in the chosen character set (for example an
+  accented letter saved by Excel as ANSI) in a later row raised UnicodeDecodeError and printed a Python traceback.
+  """
+  def __next__(self):
+    try:
+      return super().__next__()
+    except (csv.Error, UnicodeError) as e:
+      systemErrorExit(FILE_ERROR_RC, e)
+
 def openCSVFileReader(filename, fieldnames=None):
   filenameLower = filename.lower()
   if filenameLower == 'gsheet':
@@ -3434,7 +3447,7 @@ def openCSVFileReader(filename, fieldnames=None):
   if not checkArgumentPresent('endcsv') and checkArgumentPresent('fields'):
     fieldnames = shlexSplitList(getString(Cmd.OB_FIELD_NAME_LIST))
   try:
-    csvFile = csv.DictReader(f, fieldnames=fieldnames,
+    csvFile = CSVRowReader(f, fieldnames=fieldnames,
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
