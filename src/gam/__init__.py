@@ -43838,7 +43838,8 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
   i = 0
   for calId in calIds:
     i += 1
-    calId, cal, calEventIds, jcount = _validateCalendarGetEventIDs(origUser, user, origCal, calId, i, count, calendarEventEntity)
+    calId, cal, calEventIds, jcount = _validateCalendarGetEventIDs(origUser, user, origCal, calId, i, count, calendarEventEntity,
+                                                                   showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     if not _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
@@ -57223,7 +57224,8 @@ def _createImportCalendarEvent(users, function):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
-    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_TO)
+    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_TO,
+                                                            showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     Ind.Increment()
@@ -57254,7 +57256,8 @@ def updateCalendarEvents(users):
   for user in users:
     i += 1
     origUser = user
-    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_IN)
+    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_IN,
+                                                            showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     Ind.Increment()
