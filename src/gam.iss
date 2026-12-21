@@ -144,26 +144,45 @@ end;
 // Many people keep their own files in the old GAM folder: a GAMWork or GAMConfig folder, oauth2.txt,
 // oauth2service.json, gam.cfg, batch files, CSV files. The old uninstaller removes only the files the installer put
 // there, so everything else is still in the old folder after the old GAM is gone. When there is something left, the
-// installer asks what to do with it:
-//   Leave them where they are (the default) - nothing is touched, so nothing can break.
-//   Move them to a folder the user chooses - each item is copied, then deleted from the old folder, and GAMCFGDIR and
-//   the paths inside gam.cfg are changed to follow the items that moved.
-// A silent install leaves the files alone unless it is given /OLDFILES=MOVE /OLDFILESDIR="<folder>".
+// installer lists it and lets the user choose, item by item:
+//   Stay where it is (the default) - nothing is touched, so nothing can break.
+//   Move to the ProgramData folder - a folder for data shared by every user of the computer.
+//   Move to the personal folder - a folder in the profile of the person running setup.
+// Items that move are copied, then deleted from the old folder, and GAMCFGDIR and the paths inside gam.cfg (where
+// GAMWork, GAMConfig and the other folders are named) are changed to follow each item to its new place.
+// A silent install leaves the files alone unless it is given /OLDFILES=PROGRAMDATA (everything to the ProgramData
+// folder) or /OLDFILES=MOVE /OLDFILESDIR="<folder>" (everything to that folder). /OLDFILESPLAN="GAMConfig=personal;
+// GAMWork=programdata;notes.txt=stay" decides item by item (stay, programdata or personal; items not named get the
+// /OLDFILES choice; personal needs /OLDFILESDIR).
 const
   CFGDIR_VARIABLE = 'GAMCFGDIR';
 
 var
   DataPage: TWizardPage;
-  KeepRadio: TNewRadioButton;
-  MoveRadio: TNewRadioButton;
+  SummaryPage: TWizardPage;
   ItemsLabel: TNewStaticText;
-  ItemsMemo: TNewMemo;
-  InfoMemo: TNewMemo;
-  DataDirEdit: TNewEdit;
-  BrowseButton: TNewButton;
-  MoveData: Boolean;       // True when the files in the old folder are to be moved
-  DataDir: String;         // the folder they are moved to
-  OldInstallDir: String;   // the old folder, kept from before the old GAM is uninstalled
+  ItemsList: TNewListBox;
+  DestLabel: TNewStaticText;
+  DestCombo: TNewComboBox;
+  ApplyAllButton: TNewButton;
+  PDLabel: TNewStaticText;
+  PDEdit: TNewEdit;
+  PDBrowse: TNewButton;
+  PersonalLabel: TNewStaticText;
+  PersonalEdit: TNewEdit;
+  PersonalBrowse: TNewButton;
+  SummaryMemo: TNewMemo;
+  ChoiceNames: TStringList;   // what the user decided, item by item: the item names ...
+  ChoiceCodes: TStringList;   // ... and, in the same order, the code of the decision
+  ShownNames: TStringList;    // the items listed on the page now
+  ShownCodes: TStringList;    // and their codes, in the same order
+  WizardChoices: Boolean;     // True once the user has been through the choice page
+  SilentCode: Integer;        // the decision for every item when it comes from the command line
+  PDDir: String;              // the ProgramData folder
+  PersonalDir: String;        // the personal folder
+  OldInstallDir: String;      // the old folder, kept from before the old GAM is uninstalled
+
+// The codes: 0 = stay where it is, 1 = move to the ProgramData folder, 2 = move to the personal folder
 
 // True when Name is a file or folder that comes with GAM itself (not one of the user's own files)
 function IsProgramItem(Name: String): Boolean;
@@ -204,6 +223,38 @@ begin
   Result := Copy(P, 1, Length(D)) = D;
 end;
 
+// The decision for one item: from the wizard page when it was used, otherwise from the command line
+function CodeOfItem(Name: String): Integer;
+var
+  I: Integer;
+begin
+  // An item that was not decided (a silent install, or an item that is new) gets the command line default
+  Result := SilentCode;
+  I := ChoiceNames.IndexOf(Name);
+  if I >= 0 then
+    Result := StrToIntDef(ChoiceCodes[I], 0);
+end;
+
+// The folder a code stands for ('' for stay)
+function FolderOfCode(Code: Integer): String;
+begin
+  Result := '';
+  if Code = 1 then
+    Result := PDDir
+  else if Code = 2 then
+    Result := PersonalDir;
+end;
+
+function CodeText(Code: Integer): String;
+begin
+  if Code = 1 then
+    Result := 'move to the ProgramData folder'
+  else if Code = 2 then
+    Result := 'move to the personal folder'
+  else
+    Result := 'stay where it is';
+end;
+
 // True when there is an old install in the old default folder, GAM is going to a different folder
 // and the old folder holds files that are not part of GAM
 function NeedDataChoice(): Boolean;
@@ -226,222 +277,447 @@ begin
   end;
 end;
 
-// Returns what is wrong with the folder chosen for the moved files, or '' when it is acceptable
+// Returns what is wrong with a folder chosen for moved files, or '' when it is acceptable
 function DataDirProblem(Dir, OldDir, NewDir: String): String;
 begin
   Result := '';
   if (Length(Dir) < 4) or (Copy(Dir, 2, 2) <> ':\') or (Pos('"', Dir) > 0) then
-    Result := 'Enter the full path of a folder on a local drive, for example D:\GAMData. The top of a drive and network paths are not allowed.'
+    Result := 'Enter the full path of a folder on a local drive, for example D:\GAMData. The top of a drive and network paths are not allowed. Folder: ' + Dir
   else if IsInsideDir(Dir, OldDir) then
-    Result := 'The folder cannot be inside the old GAM folder (' + OldDir + ').'
+    Result := 'The folder cannot be inside the old GAM folder (' + OldDir + '). Folder: ' + Dir
   else if IsInsideDir(Dir, NewDir) or IsInsideDir(Dir, ExpandConstant('{autopf}')) or IsInsideDir(Dir, ExpandConstant('{commonpf}')) or
           IsInsideDir(Dir, ExpandConstant('{commonpf32}')) or IsInsideDir(Dir, ExpandConstant('{commonpf64}')) then
-    Result := 'Program Files only lets administrators save files, but GAM and its users write to these folders. Choose a folder outside Program Files.';
+    Result := 'Program Files only lets administrators save files, but GAM and its users write to these folders. Choose a folder outside Program Files. Folder: ' + Dir;
 end;
 
-// The explanation shown for each choice
-function ChoiceText(Moving: Boolean; OldDir, NewDir: String): String;
-var
-  S: String;
+// Checks the folders of every code that is in use; returns the first problem, or ''
+function ChoiceProblem(UsePD, UsePersonal: Boolean; OldDir, NewDir: String): String;
 begin
-  S := '';
-  if not Moving then
+  Result := '';
+  if UsePD then
+    Result := DataDirProblem(PDDir, OldDir, NewDir);
+  if (Result = '') and UsePersonal then
+    Result := DataDirProblem(PersonalDir, OldDir, NewDir);
+end;
+
+// ---- the explanations shown on the second page ----
+function StayText(OldDir, NewDir: String): String;
+begin
+  Result := 'ITEMS THAT STAY WHERE THEY ARE' + #13#10 +
+            '- Nothing is touched, so nothing can break. GAM itself goes to ' + NewDir + ' and ' + OldDir + ' is taken off the PATH.' + #13#10 +
+            '- They stay in ' + OldDir + '. Every signed-in user of this PC can change files in that folder. If it holds oauth2.txt, oauth2service.json or client_secrets.json, other users can read or replace them.' + #13#10 +
+            '- Scripts and scheduled tasks that start ' + OldDir + '\gam.exe by its full path stop working because gam.exe is no longer there. Ones that just run gam keep working.' + #13#10 +
+            '- If GAMCFGDIR or gam.cfg point at an item that stays, they keep working as they are.' + #13#10;
+end;
+
+function PDText(): String;
+begin
+  Result := 'ITEMS MOVED TO THE PROGRAMDATA FOLDER (' + PDDir + ')' + #13#10 +
+            '- ProgramData is shared by every user of this PC. All users can READ what is moved there, credentials included. Only administrators can change the files setup puts there; a standard user can add new files but not change existing ones.' + #13#10 +
+            '- So GAM run by a standard user cannot save changes to a gam.cfg or oauth2.txt kept there. Keep GAMConfig in the personal folder unless GAM is only run as an administrator.' + #13#10 +
+            '- Moved files take the permissions of the new folder, not the old ones.' + #13#10;
+end;
+
+function PersonalText(): String;
+begin
+  Result := 'ITEMS MOVED TO THE PERSONAL FOLDER (' + PersonalDir + ')' + #13#10 +
+            '- Only the person who owns the profile, and administrators, can use these files by default. Other users of this PC, and other accounts that run GAM, cannot reach them.' + #13#10 +
+            '- Moved files take the permissions of the new folder, not the old ones.' + #13#10 +
+            '- Do not choose a folder that OneDrive syncs, because your credentials would be uploaded.' + #13#10;
+end;
+
+function MovedText(OldDir: String): String;
+begin
+  Result := 'FOR EVERY ITEM THAT MOVES' + #13#10 +
+            '- It is copied to the new place and then deleted from ' + OldDir + '. An item is skipped, and stays where it is, when the new folder already has one with the same name. Nothing is overwritten. Links are never followed.' + #13#10 +
+            '- The places gam.cfg names for GAMWork, GAMConfig and the other folders (config_dir, cache_dir, drive_dir, input_dir and so on) are changed to each item''s new place. A copy named gam.cfg.before-move is kept. GAMCFGDIR (the computer setting and your own user setting) is changed when it pointed at a moved item. Other users of this PC must change their own GAMCFGDIR.' + #13#10 +
+            '- NOT changed: batch, PowerShell, XML and other files that contain the old path, and scheduled tasks. Edit them, or they fail with path not found.' + #13#10 +
+            '- A folder that is in use (for example a command window open in GAMWork) cannot be removed and stays behind. Setup tells you what stayed.' + #13#10 +
+            '- The file GAM-files-moved.txt in each new folder lists everything that was done.' + #13#10;
+end;
+
+// One line per group: the names of the items with a given code
+function NamesWithCode(Names, Codes: TStringList; Code: Integer): String;
+var
+  I, N: Integer;
+begin
+  Result := '';
+  N := 0;
+  for I := 0 to Names.Count - 1 do
   begin
-    S := S + 'IF YOU LEAVE THEM WHERE THEY ARE (the safest choice)' + #13#10;
-    S := S + '- Nothing is moved, so nothing can break. GAM itself goes to ' + NewDir + ' and ' + OldDir + ' is taken off the PATH.' + #13#10;
-    S := S + '- Your files stay in ' + OldDir + '. Every signed-in user of this PC can change files in that folder. If it holds oauth2.txt, oauth2service.json or client_secrets.json, other users can read or replace them.' + #13#10;
-    S := S + '- Scripts and scheduled tasks that start ' + OldDir + '\gam.exe by its full path stop working because gam.exe is no longer there. Ones that just run gam keep working.' + #13#10;
-    S := S + '- GAMCFGDIR and gam.cfg keep pointing at the old folder and keep working.' + #13#10;
-    S := S + '- You can run this setup again later, or move the files yourself and then change GAMCFGDIR and the config_dir, cache_dir and drive_dir settings.';
-  end
-  else
-  begin
-    S := S + 'IF YOU MOVE THEM TO THE FOLDER ABOVE' + #13#10;
-    S := S + '- Each item in the list is copied there and then deleted from ' + OldDir + '. An item is skipped, and stays where it is, when the new folder already has one with the same name. Nothing is overwritten.' + #13#10;
-    S := S + '- Moved files take the permissions of the new folder, so choose a folder only your GAM users can use.' + #13#10;
-    S := S + '- GAMCFGDIR (computer setting and your own user setting) is changed when it pointed at a moved item, and so are the folder and file paths inside gam.cfg. A copy named gam.cfg.before-move is kept. Other users of this PC must change their own GAMCFGDIR.' + #13#10;
-    S := S + '- NOT changed: batch, PowerShell, XML and other files that contain the old path, and scheduled tasks. Edit them, or they fail with path not found.' + #13#10;
-    S := S + '- A folder that is in use (for example a command window open in GAMWork) cannot be removed and stays behind. Setup tells you what stayed.' + #13#10;
-    S := S + '- Do not choose a folder under Program Files, or one that OneDrive syncs, because your credentials would be uploaded.' + #13#10;
-    S := S + '- The file GAM-files-moved.txt in the new folder lists everything that was done.';
+    if StrToIntDef(Codes[I], 0) = Code then
+    begin
+      if N > 0 then
+        Result := Result + ', ';
+      Result := Result + Names[I];
+      N := N + 1;
+    end;
   end;
+end;
+
+function BuildSummary(): String;
+var
+  OldDir, NewDir, S, L0, L1, L2: String;
+begin
+  OldDir := PreviousInstallDir();
+  NewDir := RemoveBackslashUnlessRoot(WizardDirValue());
+  L0 := NamesWithCode(ShownNames, ShownCodes, 0);
+  L1 := NamesWithCode(ShownNames, ShownCodes, 1);
+  L2 := NamesWithCode(ShownNames, ShownCodes, 2);
+  S := '';
+  if L0 <> '' then
+    S := S + StayText(OldDir, NewDir) + 'Items: ' + L0 + #13#10#13#10;
+  if L1 <> '' then
+    S := S + PDText() + 'Items: ' + L1 + #13#10#13#10;
+  if L2 <> '' then
+    S := S + PersonalText() + 'Items: ' + L2 + #13#10#13#10;
+  if (L1 <> '') or (L2 <> '') then
+    S := S + MovedText(OldDir);
   Result := S;
 end;
 
-procedure ShowChoiceInfo();
+// ---- page 1: choose, item by item ----
+procedure RefreshItemList();
+var
+  I, Keep: Integer;
 begin
-  InfoMemo.Text := ChoiceText(MoveRadio.Checked, PreviousInstallDir(), RemoveBackslashUnlessRoot(WizardDirValue()));
+  Keep := ItemsList.ItemIndex;
+  ItemsList.Items.Clear;
+  for I := 0 to ShownNames.Count - 1 do
+    ItemsList.Items.Add(ShownNames[I] + '   -   ' + CodeText(StrToIntDef(ShownCodes[I], 0)));
+  if (Keep >= 0) and (Keep < ShownNames.Count) then
+    ItemsList.ItemIndex := Keep;
 end;
 
-procedure DataChoiceClick(Sender: TObject);
+procedure ItemSelected(Sender: TObject);
 begin
-  DataDirEdit.Enabled := MoveRadio.Checked;
-  BrowseButton.Enabled := MoveRadio.Checked;
-  ShowChoiceInfo();
+  if (ItemsList.ItemIndex >= 0) and (ItemsList.ItemIndex < ShownCodes.Count) then
+    DestCombo.ItemIndex := StrToIntDef(ShownCodes[ItemsList.ItemIndex], 0);
 end;
 
-procedure DataBrowseClick(Sender: TObject);
+procedure DestChanged(Sender: TObject);
+begin
+  if (ItemsList.ItemIndex >= 0) and (ItemsList.ItemIndex < ShownCodes.Count) then
+  begin
+    ShownCodes[ItemsList.ItemIndex] := IntToStr(DestCombo.ItemIndex);
+    RefreshItemList();
+  end;
+end;
+
+procedure ApplyToAll(Sender: TObject);
+var
+  I: Integer;
+begin
+  for I := 0 to ShownCodes.Count - 1 do
+    ShownCodes[I] := IntToStr(DestCombo.ItemIndex);
+  RefreshItemList();
+end;
+
+procedure PDBrowseClick(Sender: TObject);
 var
   Dir: String;
 begin
-  Dir := DataDirEdit.Text;
-  if BrowseForFolder('Choose the folder for your GAM files', Dir, True) then
-    DataDirEdit.Text := Dir;
+  Dir := PDEdit.Text;
+  if BrowseForFolder('Choose the ProgramData folder for your GAM files', Dir, True) then
+    PDEdit.Text := Dir;
 end;
 
-procedure CreateDataPage();
+procedure PersonalBrowseClick(Sender: TObject);
 var
-  Surface: TWinControl;
-  Wide: Integer;
+  Dir: String;
+begin
+  Dir := PersonalEdit.Text;
+  if BrowseForFolder('Choose the personal folder for your GAM files', Dir, True) then
+    PersonalEdit.Text := Dir;
+end;
+
+function MakeLabel(Page: TWizardPage; Top, Wide: Integer; Text: String): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(Page);
+  Result.Parent := Page.Surface;
+  Result.Left := 0;
+  Result.Top := Top;
+  Result.Width := Wide;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Height := ScaleY(16);
+  Result.Caption := Text;
+end;
+
+procedure CreateDataPages();
+var
+  Wide, BrowseWide: Integer;
 begin
   DataPage := CreateCustomPage(wpSelectDir, 'Your files in the old GAM folder',
-                               'GAM is moving to a new folder. Choose what happens to the files you keep in the old one.');
-  Surface := DataPage.Surface;
+                               'GAM is moving to a new folder. Choose what happens to each file and folder you keep in the old one.');
   Wide := DataPage.SurfaceWidth;
+  BrowseWide := ScaleX(80);
 
-  ItemsLabel := TNewStaticText.Create(DataPage);
-  ItemsLabel.Parent := Surface;
-  ItemsLabel.Left := 0;
-  ItemsLabel.Top := 0;
-  ItemsLabel.Width := Wide;
-  ItemsLabel.AutoSize := False;
-  ItemsLabel.WordWrap := True;
-  ItemsLabel.Height := ScaleY(28);
-  ItemsLabel.Caption := 'These items are in the old folder, but GAM did not install them:';
+  ItemsLabel := MakeLabel(DataPage, 0, Wide, 'GAM did not install these. Pick an item, then choose where it goes:');
 
-  ItemsMemo := TNewMemo.Create(DataPage);
-  ItemsMemo.Parent := Surface;
-  ItemsMemo.Left := 0;
-  ItemsMemo.Top := ScaleY(30);
-  ItemsMemo.Width := Wide;
-  ItemsMemo.Height := ScaleY(60);
-  ItemsMemo.ReadOnly := True;
-  ItemsMemo.ScrollBars := ssVertical;
+  ItemsList := TNewListBox.Create(DataPage);
+  ItemsList.Parent := DataPage.Surface;
+  ItemsList.Left := 0;
+  ItemsList.Top := ScaleY(18);
+  ItemsList.Width := Wide;
+  ItemsList.Height := ScaleY(110);
+  ItemsList.OnClick := @ItemSelected;
 
-  KeepRadio := TNewRadioButton.Create(DataPage);
-  KeepRadio.Parent := Surface;
-  KeepRadio.Left := 0;
-  KeepRadio.Top := ScaleY(96);
-  KeepRadio.Width := Wide;
-  KeepRadio.Height := ScaleY(17);
-  KeepRadio.Caption := 'Leave them where they are (recommended)';
-  KeepRadio.Checked := not MoveData;
-  KeepRadio.OnClick := @DataChoiceClick;
+  DestLabel := MakeLabel(DataPage, ScaleY(136), ScaleX(80), 'Selected item:');
+  DestCombo := TNewComboBox.Create(DataPage);
+  DestCombo.Parent := DataPage.Surface;
+  DestCombo.Style := csDropDownList;
+  DestCombo.Left := ScaleX(80);
+  DestCombo.Top := ScaleY(133);
+  DestCombo.Width := Wide - ScaleX(80) - BrowseWide - ScaleX(8);
+  DestCombo.Items.Add('Stay where it is');
+  DestCombo.Items.Add('Move to the ProgramData folder');
+  DestCombo.Items.Add('Move to the personal folder');
+  DestCombo.ItemIndex := 0;
+  DestCombo.OnChange := @DestChanged;
 
-  MoveRadio := TNewRadioButton.Create(DataPage);
-  MoveRadio.Parent := Surface;
-  MoveRadio.Left := 0;
-  MoveRadio.Top := ScaleY(115);
-  MoveRadio.Width := Wide;
-  MoveRadio.Height := ScaleY(17);
-  MoveRadio.Caption := 'Move them to this folder:';
-  MoveRadio.Checked := MoveData;
-  MoveRadio.OnClick := @DataChoiceClick;
+  ApplyAllButton := TNewButton.Create(DataPage);
+  ApplyAllButton.Parent := DataPage.Surface;
+  ApplyAllButton.Width := BrowseWide;
+  ApplyAllButton.Height := ScaleY(23);
+  ApplyAllButton.Left := Wide - BrowseWide;
+  ApplyAllButton.Top := ScaleY(132);
+  ApplyAllButton.Caption := 'Same for all';
+  ApplyAllButton.OnClick := @ApplyToAll;
 
-  BrowseButton := TNewButton.Create(DataPage);
-  BrowseButton.Parent := Surface;
-  BrowseButton.Width := ScaleX(80);
-  BrowseButton.Height := ScaleY(23);
-  BrowseButton.Left := Wide - BrowseButton.Width;
-  BrowseButton.Top := ScaleY(134);
-  BrowseButton.Caption := 'Browse...';
-  BrowseButton.OnClick := @DataBrowseClick;
+  PDLabel := MakeLabel(DataPage, ScaleY(170), Wide, 'ProgramData folder (shared by all users of this PC):');
+  PDEdit := TNewEdit.Create(DataPage);
+  PDEdit.Parent := DataPage.Surface;
+  PDEdit.Left := 0;
+  PDEdit.Top := ScaleY(187);
+  PDEdit.Width := Wide - BrowseWide - ScaleX(8);
+  PDEdit.Text := PDDir;
+  PDBrowse := TNewButton.Create(DataPage);
+  PDBrowse.Parent := DataPage.Surface;
+  PDBrowse.Width := BrowseWide;
+  PDBrowse.Height := ScaleY(23);
+  PDBrowse.Left := Wide - BrowseWide;
+  PDBrowse.Top := ScaleY(186);
+  PDBrowse.Caption := 'Browse...';
+  PDBrowse.OnClick := @PDBrowseClick;
 
-  DataDirEdit := TNewEdit.Create(DataPage);
-  DataDirEdit.Parent := Surface;
-  DataDirEdit.Left := ScaleX(18);
-  DataDirEdit.Top := ScaleY(135);
-  DataDirEdit.Width := Wide - ScaleX(18) - BrowseButton.Width - ScaleX(8);
-  if DataDir <> '' then
-    DataDirEdit.Text := DataDir
-  else
-    // The profile of the person running setup, outside Program Files and outside the OneDrive folders
-    DataDirEdit.Text := ExpandConstant('{%USERPROFILE}\GAM7Data');
+  PersonalLabel := MakeLabel(DataPage, ScaleY(222), Wide, 'Personal folder (yours; not in a OneDrive folder):');
+  PersonalEdit := TNewEdit.Create(DataPage);
+  PersonalEdit.Parent := DataPage.Surface;
+  PersonalEdit.Left := 0;
+  PersonalEdit.Top := ScaleY(239);
+  PersonalEdit.Width := Wide - BrowseWide - ScaleX(8);
+  PersonalEdit.Text := PersonalDir;
+  PersonalBrowse := TNewButton.Create(DataPage);
+  PersonalBrowse.Parent := DataPage.Surface;
+  PersonalBrowse.Width := BrowseWide;
+  PersonalBrowse.Height := ScaleY(23);
+  PersonalBrowse.Left := Wide - BrowseWide;
+  PersonalBrowse.Top := ScaleY(238);
+  PersonalBrowse.Caption := 'Browse...';
+  PersonalBrowse.OnClick := @PersonalBrowseClick;
 
-  InfoMemo := TNewMemo.Create(DataPage);
-  InfoMemo.Parent := Surface;
-  InfoMemo.Left := 0;
-  InfoMemo.Top := ScaleY(164);
-  InfoMemo.Width := Wide;
-  InfoMemo.Height := DataPage.SurfaceHeight - ScaleY(164);
-  InfoMemo.ReadOnly := True;
-  InfoMemo.ScrollBars := ssVertical;
-
-  DataChoiceClick(nil);
+  // The second page repeats the choices with what each one means
+  SummaryPage := CreateCustomPage(DataPage.ID, 'What will happen to your files',
+                                  'Read this before you continue. Use Back to change a choice.');
+  SummaryMemo := TNewMemo.Create(SummaryPage);
+  SummaryMemo.Parent := SummaryPage.Surface;
+  SummaryMemo.Left := 0;
+  SummaryMemo.Top := 0;
+  SummaryMemo.Width := SummaryPage.SurfaceWidth;
+  SummaryMemo.Height := SummaryPage.SurfaceHeight;
+  SummaryMemo.ReadOnly := True;
+  SummaryMemo.ScrollBars := ssVertical;
 end;
 
 procedure InitializeWizard();
+var
+  Mode, Folder, Plan, Item, CodeName: String;
+  P, E, Code, I: Integer;
 begin
   // A folder given on the command line with /DIR= is used as it is
   if (ExpandConstant('{param:DIR|}') = '') and IsOldDefaultDir(PreviousInstallDir()) then
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7');
-  // Command line choices for the files in the old folder; the wizard shows them as the starting choice
-  MoveData := CompareText(ExpandConstant('{param:OLDFILES|leave}'), 'move') = 0;
-  DataDir := Trim(ExpandConstant('{param:OLDFILESDIR|}'));
-  if DataDir <> '' then
-    DataDir := RemoveBackslashUnlessRoot(DataDir);
-  CreateDataPage();
+  ChoiceNames := TStringList.Create;
+  ChoiceCodes := TStringList.Create;
+  ShownNames := TStringList.Create;
+  ShownCodes := TStringList.Create;
+  // The ProgramData folder, and the personal folder: the profile of the person running setup, outside the OneDrive folders
+  PDDir := ExpandConstant('{commonappdata}\GAM7');
+  PersonalDir := ExpandConstant('{%USERPROFILE}\GAM7Data');
+  // Command line choices; the wizard shows them as the starting choice
+  SilentCode := 0;
+  Mode := Lowercase(ExpandConstant('{param:OLDFILES|leave}'));
+  Folder := Trim(ExpandConstant('{param:OLDFILESDIR|}'));
+  if Mode = 'programdata' then
+    SilentCode := 1
+  else if (Mode = 'move') and (Folder <> '') then
+  begin
+    SilentCode := 2;
+    PersonalDir := RemoveBackslashUnlessRoot(Folder);
+  end
+  else if Mode = 'move' then
+    Log('/OLDFILES=MOVE needs /OLDFILESDIR=<folder>; the files will stay where they are');
+  // /OLDFILESPLAN: item=stay|programdata|personal, separated by semicolons
+  Plan := Trim(ExpandConstant('{param:OLDFILESPLAN|}'));
+  while Plan <> '' do
+  begin
+    P := Pos(';', Plan);
+    if P = 0 then
+    begin
+      Item := Plan;
+      Plan := '';
+    end
+    else
+    begin
+      Item := Copy(Plan, 1, P - 1);
+      Plan := Copy(Plan, P + 1, Length(Plan));
+    end;
+    // the last = splits the name from the decision (a file name may contain =)
+    E := 0;
+    for I := 1 to Length(Item) do
+    begin
+      if Item[I] = '=' then
+        E := I;
+    end;
+    if E > 1 then
+    begin
+      CodeName := Lowercase(Trim(Copy(Item, E + 1, Length(Item))));
+      Item := Trim(Copy(Item, 1, E - 1));
+      Code := -1;
+      if CodeName = 'stay' then
+        Code := 0
+      else if CodeName = 'programdata' then
+        Code := 1
+      else if (CodeName = 'personal') and (Folder <> '') then
+        Code := 2;
+      if Code >= 0 then
+      begin
+        ChoiceNames.Add(Item);
+        ChoiceCodes.Add(IntToStr(Code));
+      end
+      else
+        Log('OLDFILESPLAN entry ignored (the item stays): ' + Item + '=' + CodeName + '; personal needs /OLDFILESDIR');
+    end;
+  end;
+  CreateDataPages();
 end;
 
-// Show the choice page only when there is something to choose about
+// Show the pages only when there is something to choose about
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
-  if PageID = DataPage.ID then
+  if (PageID = DataPage.ID) or (PageID = SummaryPage.ID) then
     Result := not NeedDataChoice();
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 var
   Items: TStringList;
+  I, J: Integer;
 begin
   if CurPageID = DataPage.ID then
   begin
-    // The list is read again each time the page is shown, so it matches the folder as it is now
+    // The list is read again each time the page is shown, so it matches the folder as it is now. Earlier choices
+    // are kept for items that are still there; new items start with the command line choice (stay by default).
     Items := TStringList.Create;
     try
       ListOldItems(PreviousInstallDir(), Items);
-      ItemsMemo.Text := Items.Text;
+      ShownNames.Clear;
+      ShownCodes.Clear;
+      for I := 0 to Items.Count - 1 do
+      begin
+        ShownNames.Add(Items[I]);
+        J := ChoiceNames.IndexOf(Items[I]);
+        if J >= 0 then
+          ShownCodes.Add(ChoiceCodes[J])
+        else
+          ShownCodes.Add(IntToStr(SilentCode));
+      end;
     finally
       Items.Free;
     end;
-    ShowChoiceInfo();
-  end;
+    ItemsList.ItemIndex := -1;
+    RefreshItemList();
+    if ShownNames.Count > 0 then
+    begin
+      ItemsList.ItemIndex := 0;
+      ItemSelected(nil);
+    end;
+  end
+  else if CurPageID = SummaryPage.ID then
+    SummaryMemo.Text := BuildSummary();
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Problem: String;
+  I, J: Integer;
+  UsePD, UsePersonal: Boolean;
 begin
   Result := True;
-  // A silent install never shows this page; its choice comes only from /OLDFILES= and /OLDFILESDIR=
+  // A silent install never shows these pages; its choice comes only from /OLDFILES= and /OLDFILESDIR=
   if (CurPageID = DataPage.ID) and (not WizardSilent) then
   begin
-    MoveData := MoveRadio.Checked;
-    DataDir := RemoveBackslashUnlessRoot(Trim(DataDirEdit.Text));
-    if MoveData then
+    PDDir := RemoveBackslashUnlessRoot(Trim(PDEdit.Text));
+    PersonalDir := RemoveBackslashUnlessRoot(Trim(PersonalEdit.Text));
+    UsePD := False;
+    UsePersonal := False;
+    for I := 0 to ShownCodes.Count - 1 do
     begin
-      Problem := DataDirProblem(DataDir, PreviousInstallDir(), RemoveBackslashUnlessRoot(WizardDirValue()));
-      if Problem <> '' then
+      if StrToIntDef(ShownCodes[I], 0) = 1 then
+        UsePD := True;
+      if StrToIntDef(ShownCodes[I], 0) = 2 then
+        UsePersonal := True;
+    end;
+    Problem := ChoiceProblem(UsePD, UsePersonal, PreviousInstallDir(), RemoveBackslashUnlessRoot(WizardDirValue()));
+    if Problem <> '' then
+    begin
+      MsgBox(Problem, mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+    // Remember the choices (also if the user goes back and the item list is read again)
+    for I := 0 to ShownNames.Count - 1 do
+    begin
+      J := ChoiceNames.IndexOf(ShownNames[I]);
+      if J >= 0 then
+        ChoiceCodes[J] := ShownCodes[I]
+      else
       begin
-        MsgBox(Problem, mbError, MB_OK);
-        Result := False;
+        ChoiceNames.Add(ShownNames[I]);
+        ChoiceCodes.Add(ShownCodes[I]);
       end;
     end;
+    WizardChoices := True;
   end;
 end;
 
 // The last page before the install repeats the choice
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  N0, N1, N2: Integer;
+  I: Integer;
 begin
   Result := MemoDirInfo;
   if NeedDataChoice() then
   begin
-    Result := Result + NewLine + NewLine + 'Your own files in ' + PreviousInstallDir() + ':' + NewLine;
-    if MoveData and (DataDir <> '') then
-      Result := Result + Space + 'Move them to ' + DataDir
-    else
-      Result := Result + Space + 'Leave them where they are';
+    N0 := 0;
+    N1 := 0;
+    N2 := 0;
+    for I := 0 to ShownCodes.Count - 1 do
+    begin
+      case StrToIntDef(ShownCodes[I], 0) of
+        1: N1 := N1 + 1;
+        2: N2 := N2 + 1;
+      else
+        N0 := N0 + 1;
+      end;
+    end;
+    Result := Result + NewLine + NewLine + 'Your own files in ' + PreviousInstallDir() + ':' + NewLine +
+              Space + IntToStr(N0) + ' stay where they are' + NewLine +
+              Space + IntToStr(N1) + ' move to ' + PDDir + NewLine +
+              Space + IntToStr(N2) + ' move to ' + PersonalDir;
   end;
 end;
 
@@ -517,10 +793,40 @@ begin
   Result := Output + Text;
 end;
 
-// Returns where the old path ended up after the move, or '' when it did not move
-function MapOldPath(Path, OldDir, NewDir: String; Moved: TStringList; AllMoved: Boolean): String;
+// The folder an item was moved to ('' when it was not moved)
+function MovedTo(Name: String; MovedNames, MovedDests: TStringList): String;
 var
-  Whole, Rest, Top: String;
+  I: Integer;
+begin
+  Result := '';
+  I := MovedNames.IndexOf(Name);
+  if I >= 0 then
+    Result := MovedDests[I];
+end;
+
+// '' unless every item in the old folder moved and they all went to the same folder; then that folder
+function UniformDest(MovedNames, MovedDests: TStringList; AllMoved: Boolean): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  if (not AllMoved) or (MovedDests.Count = 0) then
+    Exit;
+  Result := MovedDests[0];
+  for I := 1 to MovedDests.Count - 1 do
+  begin
+    if CompareText(MovedDests[I], Result) <> 0 then
+    begin
+      Result := '';
+      Exit;
+    end;
+  end;
+end;
+
+// Returns where the old path ended up after the move, or '' when it did not move
+function MapOldPath(Path, OldDir: String; MovedNames, MovedDests: TStringList; AllMoved: Boolean): String;
+var
+  Whole, Rest, Top, Dest: String;
   P: Integer;
 begin
   Result := '';
@@ -530,9 +836,8 @@ begin
   Rest := Copy(Whole, Length(OldDir) + 2, Length(Whole));
   if Rest = '' then
   begin
-    // The old folder itself: it only moved when everything in it moved
-    if AllMoved then
-      Result := NewDir;
+    // The old folder itself: it only moved when everything in it moved to one place
+    Result := UniformDest(MovedNames, MovedDests, AllMoved);
     Exit;
   end;
   P := Pos('\', Rest);
@@ -540,8 +845,9 @@ begin
     Top := Rest
   else
     Top := Copy(Rest, 1, P - 1);
-  if Moved.IndexOf(Top) >= 0 then
-    Result := NewDir + '\' + Rest;
+  Dest := MovedTo(Top, MovedNames, MovedDests);
+  if Dest <> '' then
+    Result := Dest + '\' + Rest;
 end;
 
 procedure AddIfNew(List: TStringList; Item: String);
@@ -558,10 +864,10 @@ end;
 
 // Change the old folder paths inside one gam.cfg to where the items moved. Only plain ASCII files are rewritten, so
 // no other character can be damaged; a copy of the original is kept first.
-procedure FixConfigFile(CfgFile, OldDir, NewDir: String; Moved: TStringList; AllMoved: Boolean; Notes: TStringList);
+procedure FixConfigFile(CfgFile, OldDir: String; MovedNames, MovedDests: TStringList; AllMoved: Boolean; Notes: TStringList);
 var
   Raw: AnsiString;
-  Text, NewText, FromPath, ToPath, FromSlash, ToSlash: String;
+  Text, NewText, FromPath, ToPath, FromSlash, ToSlash, Uniform: String;
   I, Total: Integer;
   Ascii: Boolean;
 begin
@@ -589,10 +895,10 @@ begin
   end;
   NewText := Text;
   Total := 0;
-  for I := 0 to Moved.Count - 1 do
+  for I := 0 to MovedNames.Count - 1 do
   begin
-    FromPath := OldDir + '\' + Moved[I];
-    ToPath := NewDir + '\' + Moved[I];
+    FromPath := OldDir + '\' + MovedNames[I];
+    ToPath := MovedDests[I] + '\' + MovedNames[I];
     NewText := ReplacePathNoCase(NewText, FromPath, ToPath, '\/"'';' + #13 + #10, Total);
     FromSlash := FromPath;
     ToSlash := ToPath;
@@ -600,12 +906,13 @@ begin
     StringChangeEx(ToSlash, '\', '/', True);
     NewText := ReplacePathNoCase(NewText, FromSlash, ToSlash, '\/"'';' + #13 + #10, Total);
   end;
-  if AllMoved then
+  Uniform := UniformDest(MovedNames, MovedDests, AllMoved);
+  if Uniform <> '' then
   begin
     // A setting that names the old folder itself (for example config_dir) now means the new folder
-    NewText := ReplacePathNoCase(NewText, OldDir, NewDir, '"'';' + #13 + #10, Total);
+    NewText := ReplacePathNoCase(NewText, OldDir, Uniform, '"'';' + #13 + #10, Total);
     FromSlash := OldDir;
-    ToSlash := NewDir;
+    ToSlash := Uniform;
     StringChangeEx(FromSlash, '\', '/', True);
     StringChangeEx(ToSlash, '\', '/', True);
     NewText := ReplacePathNoCase(NewText, FromSlash, ToSlash, '"'';' + #13 + #10, Total);
@@ -624,7 +931,7 @@ begin
 end;
 
 // Follow the moved items in one GAMCFGDIR setting; the gam.cfg it names is added to CfgFiles to be fixed
-procedure FixCfgDirSetting(RootKey: Integer; SubKey, Scope, OldDir, NewDir: String; Moved: TStringList; AllMoved: Boolean;
+procedure FixCfgDirSetting(RootKey: Integer; SubKey, Scope, OldDir: String; MovedNames, MovedDests: TStringList; AllMoved: Boolean;
                            CfgFiles, Notes: TStringList);
 var
   Value, Mapped: String;
@@ -634,7 +941,7 @@ begin
   Value := RemoveBackslashUnlessRoot(Trim(Value));
   if Value = '' then
     Exit;
-  Mapped := MapOldPath(Value, OldDir, NewDir, Moved, AllMoved);
+  Mapped := MapOldPath(Value, OldDir, MovedNames, MovedDests, AllMoved);
   if Mapped <> '' then
   begin
     if Pos('%', Value) > 0 then
@@ -648,7 +955,11 @@ begin
       AddNote(Notes, 'Could not change ' + CFGDIR_VARIABLE + ' (' + Scope + '); it still says ' + Value + '. Change it yourself to ' + Mapped);
   end
   else if IsInsideDir(Value, OldDir) then
-    AddNote(Notes, CFGDIR_VARIABLE + ' (' + Scope + ') still points to ' + Value + ' because that item was not moved.')
+  begin
+    AddNote(Notes, CFGDIR_VARIABLE + ' (' + Scope + ') still points to ' + Value + ' because that item stays where it is.');
+    // Its gam.cfg may still name items that moved
+    AddIfNew(CfgFiles, Value + '\gam.cfg');
+  end
   else
     // It names another folder; the gam.cfg there may still use paths inside the old folder
     AddIfNew(CfgFiles, Value + '\gam.cfg');
@@ -710,15 +1021,17 @@ end;
 // only after it has copied it, so anything that cannot be moved is simply still in the old folder.
 procedure MoveOldFiles();
 var
-  Items, Moved, Left, Notes, CfgFiles: TStringList;
+  Items, MovedNames, MovedDests, UsedDests, Left, Notes, CfgFiles: TStringList;
   I, Status: Integer;
-  AllMoved, NeedReport: Boolean;
-  Name, Profile, Summary: String;
+  AllMoved, AnyMove: Boolean;
+  Name, Folder, Summary: String;
 begin
-  if (OldInstallDir = '') or (not MoveData) then
+  if OldInstallDir = '' then
     Exit;
   Items := TStringList.Create;
-  Moved := TStringList.Create;
+  MovedNames := TStringList.Create;
+  MovedDests := TStringList.Create;
+  UsedDests := TStringList.Create;
   Left := TStringList.Create;
   Notes := TStringList.Create;
   CfgFiles := TStringList.Create;
@@ -730,25 +1043,47 @@ begin
       RemoveDir(OldInstallDir);
       Exit;
     end;
-    if not ForceDirectories(DataDir) then
+    AnyMove := False;
+    for I := 0 to Items.Count - 1 do
     begin
-      Log('Could not create ' + DataDir + '; the files stay in ' + OldInstallDir);
-      if not WizardSilent then
-        MsgBox('GAM is installed, but the folder ' + DataDir + ' could not be created, so your files were left in ' + OldInstallDir + '.', mbError, MB_OK);
+      if CodeOfItem(Items[I]) > 0 then
+        AnyMove := True;
+    end;
+    if not AnyMove then
+    begin
+      Log('Every item stays in ' + OldInstallDir);
       Exit;
     end;
-    AddNote(Notes, 'GAM setup moved files from ' + OldInstallDir + ' to ' + DataDir + ' on ' + GetDateTimeString('mm/dd/yyyy hh:nn:ss', '-', ':'));
+    AddNote(Notes, 'GAM setup moved files out of ' + OldInstallDir + ' on ' + GetDateTimeString('mm/dd/yyyy hh:nn:ss', '-', ':'));
     AddNote(Notes, '');
     for I := 0 to Items.Count - 1 do
     begin
       Name := Items[I];
-      Status := MoveOneItem(OldInstallDir, DataDir, Name);
+      Folder := FolderOfCode(CodeOfItem(Name));
+      if Folder = '' then
+      begin
+        Left.Add(Name);
+        AddNote(Notes, 'Stays (your choice): ' + Name);
+        Continue;
+      end;
+      if not ForceDirectories(Folder) then
+      begin
+        Left.Add(Name);
+        AddNote(Notes, 'Left (could not create ' + Folder + '): ' + Name);
+        Continue;
+      end;
+      Status := MoveOneItem(OldInstallDir, Folder, Name);
       case Status of
-        0: begin Moved.Add(Name); AddNote(Notes, 'Moved:     ' + Name); end;
+        0: begin MovedNames.Add(Name); MovedDests.Add(Folder); AddIfNew(UsedDests, Folder); AddNote(Notes, 'Moved to ' + Folder + ': ' + Name); end;
         1: begin Left.Add(Name); AddNote(Notes, 'Left (a link, never followed): ' + Name); end;
-        2: begin Left.Add(Name); AddNote(Notes, 'Left (the new folder already has one with this name): ' + Name); end;
+        2: begin Left.Add(Name); AddNote(Notes, 'Left (' + Folder + ' already has one with this name): ' + Name); end;
         4: AddNote(Notes, 'Gone before it could be moved: ' + Name);
-        5: begin Moved.Add(Name); AddNote(Notes, 'Moved, but the empty folder ' + Name + ' is still in the old folder (a program is using it); delete it later.'); end;
+        5: begin
+             MovedNames.Add(Name);
+             MovedDests.Add(Folder);
+             AddIfNew(UsedDests, Folder);
+             AddNote(Notes, 'Moved to ' + Folder + ': ' + Name + ' (the empty folder is still in the old folder because a program is using it; delete it later)');
+           end;
       else
         begin
           Left.Add(Name);
@@ -759,15 +1094,15 @@ begin
     AllMoved := (Left.Count = 0);
 
     // GAMCFGDIR for the computer and for the person running setup, and the gam.cfg files that go with them
-    FixCfgDirSetting(HKEY_LOCAL_MACHINE, ENVIRONMENT_KEY, 'computer', OldInstallDir, DataDir, Moved, AllMoved, CfgFiles, Notes);
-    FixCfgDirSetting(HKEY_CURRENT_USER, 'Environment', 'user', OldInstallDir, DataDir, Moved, AllMoved, CfgFiles, Notes);
-    Profile := ExpandConstant('{%USERPROFILE}');
-    AddIfNew(CfgFiles, Profile + '\.gam\gam.cfg');
-    AddIfNew(CfgFiles, DataDir + '\gam.cfg');
-    for I := 0 to Moved.Count - 1 do
-      AddIfNew(CfgFiles, DataDir + '\' + Moved[I] + '\gam.cfg');
+    FixCfgDirSetting(HKEY_LOCAL_MACHINE, ENVIRONMENT_KEY, 'computer', OldInstallDir, MovedNames, MovedDests, AllMoved, CfgFiles, Notes);
+    FixCfgDirSetting(HKEY_CURRENT_USER, 'Environment', 'user', OldInstallDir, MovedNames, MovedDests, AllMoved, CfgFiles, Notes);
+    AddIfNew(CfgFiles, ExpandConstant('{%USERPROFILE}') + '\.gam\gam.cfg');
+    for I := 0 to UsedDests.Count - 1 do
+      AddIfNew(CfgFiles, UsedDests[I] + '\gam.cfg');
+    for I := 0 to MovedNames.Count - 1 do
+      AddIfNew(CfgFiles, MovedDests[I] + '\' + MovedNames[I] + '\gam.cfg');
     for I := 0 to CfgFiles.Count - 1 do
-      FixConfigFile(CfgFiles[I], OldInstallDir, DataDir, Moved, AllMoved, Notes);
+      FixConfigFile(CfgFiles[I], OldInstallDir, MovedNames, MovedDests, AllMoved, Notes);
 
     AddNote(Notes, '');
     AddNote(Notes, 'NOT changed by setup: batch, PowerShell, XML and other files that contain ' + OldInstallDir + ', scheduled tasks,');
@@ -775,22 +1110,24 @@ begin
     // The old folder goes away only when it is empty; RemoveDir never deletes a folder that has anything in it
     if RemoveDir(OldInstallDir) then
       AddNote(Notes, 'The old folder ' + OldInstallDir + ' was empty and was removed.');
-    Notes.SaveToFile(DataDir + '\GAM-files-moved.txt');
+    for I := 0 to UsedDests.Count - 1 do
+      Notes.SaveToFile(UsedDests[I] + '\GAM-files-moved.txt');
 
-    NeedReport := (Left.Count > 0);
     if not WizardSilent then
     begin
-      Summary := IntToStr(Moved.Count) + ' item(s) were moved to ' + DataDir + '.';
-      if NeedReport then
-        Summary := Summary + #13#10#13#10 + IntToStr(Left.Count) + ' item(s) could not be moved and are still in ' + OldInstallDir + '.';
-      Summary := Summary + #13#10#13#10 + 'Scripts and scheduled tasks that contain the old path are not changed. See GAM-files-moved.txt in the new folder.';
+      Summary := IntToStr(MovedNames.Count) + ' item(s) were moved.';
+      if Left.Count > 0 then
+        Summary := Summary + #13#10 + IntToStr(Left.Count) + ' item(s) are still in ' + OldInstallDir + '.';
+      Summary := Summary + #13#10#13#10 + 'Scripts and scheduled tasks that contain the old path are not changed. See GAM-files-moved.txt in the new folder(s).';
       MsgBox(Summary, mbInformation, MB_OK);
     end;
   finally
     CfgFiles.Free;
     Notes.Free;
     Left.Free;
-    Moved.Free;
+    UsedDests.Free;
+    MovedDests.Free;
+    MovedNames.Free;
     Items.Free;
   end;
 end;
@@ -798,7 +1135,8 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   OldDir, NewDir, Problem: String;
-  Code: Integer;
+  Code, I: Integer;
+  UsePD, UsePersonal: Boolean;
 begin
   Result := '';
   OldInstallDir := '';
@@ -806,24 +1144,36 @@ begin
   NewDir := RemoveBackslashUnlessRoot(WizardDirValue());
   if IsOldDefaultDir(OldDir) and (CompareText(OldDir, NewDir) <> 0) then
   begin
-    // Check the choice for the user's files before anything is changed. A silent install that asks to move files
-    // but gives no folder leaves them alone.
-    if MoveData then
+    // Check the folders for the user's files before anything is changed
+    UsePD := False;
+    UsePersonal := False;
+    if WizardChoices then
     begin
-      if DataDir = '' then
+      for I := 0 to ChoiceCodes.Count - 1 do
       begin
-        Log('Moving the old files was asked for but no /OLDFILESDIR folder was given; they stay in ' + OldDir);
-        MoveData := False;
-      end
-      else
-      begin
-        Problem := DataDirProblem(DataDir, OldDir, NewDir);
-        if Problem <> '' then
-        begin
-          Result := Problem;
-          Exit;
-        end;
+        if StrToIntDef(ChoiceCodes[I], 0) = 1 then
+          UsePD := True;
+        if StrToIntDef(ChoiceCodes[I], 0) = 2 then
+          UsePersonal := True;
       end;
+    end
+    else
+    begin
+      UsePD := (SilentCode = 1);
+      UsePersonal := (SilentCode = 2);
+      for I := 0 to ChoiceCodes.Count - 1 do
+      begin
+        if StrToIntDef(ChoiceCodes[I], 0) = 1 then
+          UsePD := True;
+        if StrToIntDef(ChoiceCodes[I], 0) = 2 then
+          UsePersonal := True;
+      end;
+    end;
+    Problem := ChoiceProblem(UsePD, UsePersonal, OldDir, NewDir);
+    if Problem <> '' then
+    begin
+      Result := Problem;
+      Exit;
     end;
     Log('Moving GAM from ' + OldDir + ' to ' + NewDir);
     // Uninstall first: both folders use one uninstall entry, which the new install writes afterwards
