@@ -74786,8 +74786,8 @@ def createSheet(users):
         writeStdout(f'{spreadsheetId}\n')
         continue
       if FJQC.formatJSON:
-        printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "parentId": "{parentId}", '\
-                    '"parentAssignment": "{parentMsg}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+        printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'parentId': parentId, 'parentAssignment': parentMsg, 'JSON': result},
+                             ensure_ascii=False, sort_keys=False))
         continue
       Ind.Increment()
       for field in ['spreadsheetId', 'spreadsheetUrl']:
