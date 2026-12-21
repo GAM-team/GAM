@@ -43274,7 +43274,7 @@ def _getCalendarEventAttribute(myarg, body, parameters, function):
               item.pop(subfield, None)
         else:
           for subfield in subfields:
-            body.pop(subfield, None)
+            body[field].pop(subfield, None)
 
   cd = None
   if function == 'insert' and myarg in {'id', 'eventid'}:
