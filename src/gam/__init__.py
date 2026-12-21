@@ -57878,10 +57878,16 @@ def createStatusEvent(users, eventType):
             body['end']['dateTime'] = ISOformatTimeStamp(last)
             kvList[7] = body['end']['dateTime']
           else:
+            # body is reused for every date entry; an earlier timerange entry must not leave dateTime in an all-day event
+            body['start'].pop('dateTime', None)
+            body['end'].pop('dateTime', None)
             body['start']['date'] = first.strftime(YYYYMMDD_FORMAT)
             kvList[5] = body['start']['date']
             body['end']['date'] = (first.shift(days=1)).strftime(YYYYMMDD_FORMAT)
         else:
+          # an earlier all-day entry must not leave date in a timed event
+          body['start'].pop('date', None)
+          body['end'].pop('date', None)
           body['start']['dateTime'] = ISOformatTimeStamp(first)
           kvList[5] = body['start']['dateTime']
           body['end']['dateTime'] = ISOformatTimeStamp(last)
