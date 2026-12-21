@@ -38730,6 +38730,8 @@ def doPrintGroupMembers():
                 row['name'] = memberNames[memberId]
               mbinfo = memberInfo.get(memberId, {})
             if not FJQC.formatJSON:
+              if allowExternalMembers is not None:
+                row['allowExternalMembers'] = allowExternalMembers
               if addCSVData:
                 row.update(addCSVData)
               csvPF.WriteRowTitles(flattenJSON(mbinfo, flattened=row))
@@ -38738,6 +38740,8 @@ def doPrintGroupMembers():
               fjrow = {}
               if groupColumn:
                 fjrow['group'] = groupEmail
+              if allowExternalMembers is not None:
+                fjrow['allowExternalMembers'] = allowExternalMembers
               if addCSVData:
                 fjrow.update(addCSVData)
               fjrow['JSON'] = json.dumps(cleanJSON(row, skipObjects=USER_SKIP_OBJECTS, timeObjects=USER_TIME_OBJECTS),
