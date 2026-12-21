@@ -35,6 +35,7 @@ _PRODUCTS = {
   '101047': 'Gemini',
   '101049': 'Education Endpoint Management',
   '101050': 'Colab',
+  '101068': 'Gemini Team',
   'Google-Apps': 'Google Workspace',
   'Google-Chrome-Device-Management': 'Google Chrome Device Management',
   'Google-Drive-storage': 'Google Drive Storage',
@@ -119,6 +120,10 @@ _SKUS = {
     'product': '101050', 'aliases': ['colabpro'], 'displayName': 'Colab Pro'},
   '1010500002': {
     'product': '101050', 'aliases': ['colabpro+', 'colabproplus'], 'displayName': 'Colab Pro+'},
+  '1010680001': {
+    'product': '101068', 'aliases': ['geminiteamstandard', 'gts'], 'displayName': 'Gemini Team Standard'},
+  '1010680005': {
+    'product': '101068', 'aliases': ['geminiteampremium', 'gtp'], 'displayName': 'Gemini Team Premium'},
   'Google-Apps': {
     'product': 'Google-Apps', 'aliases': ['standard', 'free'], 'displayName': 'G Suite Legacy'},
   'Google-Apps-For-Business': {
