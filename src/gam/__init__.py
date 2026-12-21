@@ -32555,7 +32555,7 @@ def doCreateCIAllowlistedDomains():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.UNIMPLEMENTED_ERROR,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         body={'domain': domainName})
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           pname = result['response'].get('name', domainName)
           entityActionPerformed([Ent.CLOUD_IDENTITY_ALD, pname, Ent.DOMAIN, domainName], i, count)
@@ -32584,7 +32584,7 @@ def doDeleteCIAllowlistedDomains():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=pname)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.CLOUD_IDENTITY_ALD, pname], i, count)
         else:
@@ -32855,7 +32855,7 @@ def _performCIDeviceAction(action):
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, **kwargs)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE, name], i, count)
         else:
@@ -33054,7 +33054,7 @@ def doSyncCIDevices():
                           name=name, **kwargs)
       else:
         result = {'done': True}
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.COMPANY_DEVICE, deviceId], i, count)
         else:
@@ -33395,7 +33395,7 @@ def _performCIDeviceUserAction(action):
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, **kwargs)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE_USER, name], i, count)
         else:
@@ -33662,7 +33662,7 @@ def doUpdateCIDeviceUserState():
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, customer=customer, updateMask=','.join(body.keys()), body=body)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE_USER_CLIENT_STATE, name], i, count)
           result = result['response']
@@ -40234,7 +40234,7 @@ def doCreateUpdateCIPolicy():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.UNIMPLEMENTED_ERROR,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         body=policy)
-    if result['done']:
+    if result.get('done'):
       if 'error' not in result:
         if not updateCmd:
           pname = result['response'].get('name', pname)
@@ -40286,7 +40286,7 @@ def doDeleteCIPolicies():
                           throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                         GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                           name=pname)
-        if result['done']:
+        if result.get('done'):
           if 'error' not in result:
             entityActionPerformed([Ent.POLICY, pname], j, jcount)
           else:
@@ -51378,7 +51378,7 @@ def _showInboundSSOAssignment(assignment, FJQC, ci, cd, i=0, count=0):
   Ind.Decrement()
 
 def _processInboundSSOAssignmentResult(result, kvlist, ci, cd, function):
-  if result['done']:
+  if result.get('done'):
     if 'error' not in result:
       if 'response' in result:
         _showInboundSSOAssignment(result['response'], None, ci, cd)
