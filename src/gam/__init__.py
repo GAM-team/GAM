@@ -38158,9 +38158,11 @@ def doPrintGroups():
       _printGroupRow(groupEntity, None, None)
       continue
     if getCloudIdentity:
-      _, name, groupEmail = convertGroupEmailToCloudID(ci, groupEmail, i, count)
+      _, name, ciGroupEmail = convertGroupEmailToCloudID(ci, groupEmail, i, count)
       printGettingEntityItemForWhom(Ent.CLOUD_IDENTITY_GROUP, groupEmail, i, count)
-      if name and groupEmail:
+# A failed lookup returns no name/email; keep groupEmail for the member and settings requests below
+      if name and ciGroupEmail:
+        groupEmail = ciGroupEmail
         try:
           ciGroup = callGAPI(cib.groups(), 'get',
                              throwReasons=GAPI.CIGROUP_GET_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
