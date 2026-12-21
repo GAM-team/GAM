@@ -42147,6 +42147,7 @@ def doPrintShowFeatures():
     for feature in features:
       j += 1
       printEntity([Ent.FEATURE, feature['name']], j, jcount)
+    Ind.Decrement()
   else:
     for feature in features:
       csvPF.WriteRowTitles(flattenJSON(feature))
@@ -62728,12 +62729,11 @@ def printShowFileComments(users):
           if not FJQC.formatJSON:
             entityPerformActionNumItems([Ent.DRIVE_FILE_ID, fileId], kcount, Ent.DRIVE_FILE_COMMENT, j, jcount)
           Ind.Increment()
-          if not countsOnly:
-            k = 0
-            for comment in comments:
-              k += 1
-              _showComment(comment, stripPhotoLinks, timeObjects, k, kcount, FJQC)
-        Ind.Decrement()
+          k = 0
+          for comment in comments:
+            k += 1
+            _showComment(comment, stripPhotoLinks, timeObjects, k, kcount, FJQC)
+          Ind.Decrement()
       elif countsOnly:
         if not positiveCountsOnly or kcount > 0:
           row = {'User': user, 'fileId': fileId}
@@ -75163,6 +75163,7 @@ def appendSheetRanges(users):
                           spreadsheetId=spreadsheetId, range=body['range'], body=body, **kwargs)
         if FJQC.formatJSON:
           printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          Ind.Decrement()
           continue
         for field in ['tableRange']:
           if field in result:
@@ -75174,6 +75175,7 @@ def appendSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -75207,6 +75209,7 @@ def updateSheetRanges(users):
                           spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
           printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          Ind.Decrement()
           continue
         for field in ['totalUpdatedRows', 'totalUpdatedColumns', 'totalUpdatedCells', 'totalUpdatedSheets']:
           printKeyValueList([field, result[field]])
@@ -75220,6 +75223,7 @@ def updateSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -75259,6 +75263,7 @@ def clearSheetRanges(users):
                                spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
           printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps({"clearedRanges": result}, ensure_ascii=False, sort_keys=False)}'+'}')
+          Ind.Decrement()
           continue
         k = 0
         for clearedRange in result:
@@ -75270,6 +75275,7 @@ def clearSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -81897,6 +81903,7 @@ def createNotesACLs(users):
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
         break
+    Ind.Decrement()
 
 # gam <UserTypeEntity> delete noteacl <NotesNameEntity>
 #	(user|group <EmailAddress>)+
@@ -81928,7 +81935,7 @@ def deleteNotesACLs(users):
     for name in noteNames:
       j += 1
       name = normalizeNoteName(name)
-      rbody = body.copy()
+      rbody = {'names': list(body['names'])}
       if emails['user'] or emails['group']:
         try:
           note = callGAPI(keep.notes(), 'get',
@@ -81964,6 +81971,7 @@ def deleteNotesACLs(users):
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
         break
+    Ind.Decrement()
 
 def verifyTasksServiceEnabled(svc, user, i, count):
   try:
