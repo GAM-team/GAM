@@ -83,6 +83,33 @@ start a new terminal session and reissue the command from above.
   - Download the installer and run it.
   - Start a Command Prompt/PowerShell session.
 
+## Windows installer: upgrading from a GAM in C:\GAM7
+
+The installer puts GAM in `C:\Program Files\GAM7`, where only administrators can change the program.
+When it finds a GAM that was installed in `C:\GAM7` it uninstalls that one, removes `C:\GAM7` from the system Path and
+installs the new one. To keep GAM in `C:\GAM7`, run the installer with `/DIR="C:\GAM7"`.
+
+The uninstall removes only the files the old installer put there. Anything of yours that is in `C:\GAM7`, for example
+GAMWork, GAMConfig, oauth2.txt, oauth2service.json, gam.cfg, batch files or CSV files, is left alone unless you tell
+the installer to move it. When there are such files the installer shows a page that lists them and asks:
+
+* Leave them where they are (the default). Nothing is changed, so nothing breaks. The files stay in `C:\GAM7`, a
+  folder every signed-in user of the computer can change, and scripts that start `C:\GAM7\gam.exe` by its full path
+  stop working because gam.exe is no longer there; scripts that just run `gam` keep working.
+* Move them to a folder you choose (the page suggests a folder in your user profile). Each item is copied there and
+  then deleted from `C:\GAM7`; an item that already exists in the new folder is skipped and nothing is overwritten.
+  Moved files take the permissions of the new folder. The installer changes `GAMCFGDIR` (for the computer and for the
+  user running the installer) and the folder and file paths in gam.cfg to follow the move; the original gam.cfg is
+  kept as gam.cfg.before-move. It does not change batch or PowerShell files and scheduled tasks that contain the old
+  path, or the `GAMCFGDIR` of other users of the computer. A folder that is in use cannot be removed and stays behind.
+  The file GAM-files-moved.txt in the new folder lists what was done.
+  Do not choose a folder under Program Files, which only administrators can write to, or one that OneDrive syncs.
+
+A silent install leaves the files alone unless it is given both switches:
+```
+gam-7.wx.yz-windows-x86_64.exe /VERYSILENT /OLDFILES=MOVE /OLDFILESDIR="D:\GAMData"
+```
+
 ## Homebrew
 
 * Homebrew, Linux/Mac OS
