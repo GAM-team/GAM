@@ -46960,7 +46960,7 @@ def doCreateCopyVaultQuery(copyCmd):
   else:
     _validateVaultQuery(body, VAULT_CORPUS_ARGUMENT_MAP)
     if not body['displayName']:
-      body['displayName'] = 'GAM {body["query"]["corpus"]} Query - {ISOformatTimeStamp(todaysTime())}'
+      body['displayName'] = f'GAM {body["query"]["corpus"]} Query - {ISOformatTimeStamp(todaysTime())}'
     resultId = matterId
     resultNameId = matterNameId
   try:
@@ -72471,7 +72471,7 @@ def doPrintShowOrgunitSharedDrives():
       else:
         csvPF.WriteRowTitles(flattenJSON(shareddrive))
   if csvPF:
-    csvPF.writeCSVfile('OrgUnit {orgUnitPath} SharedDrives')
+    csvPF.writeCSVfile(f'OrgUnit {orgUnitPath} SharedDrives')
 
 # gam [<UserTypeEntity>] copy shareddriveacls <SharedDriveEntity> to <SharedDriveEntity>
 #	[asadmin]
