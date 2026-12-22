@@ -29598,7 +29598,9 @@ def getGroupMemberID(cd, group, groupList):
 def createChatMember(users):
   def addMembers(members, field, entityType, i, count):
     jcount = len(members)
-    entityPerformActionNumItems(kvList, jcount, entityType, i, count)
+    # returnidonly and formatjson write only the member IDs or JSON to stdout, so the action line is not shown
+    if not returnIdOnly and not FJQC.formatJSON:
+      entityPerformActionNumItems(kvList, jcount, entityType, i, count)
     if jcount == 0:
       return
     kvList.extend([entityType, ''])
