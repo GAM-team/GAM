@@ -66237,7 +66237,7 @@ def copyDriveFile(users):
     i += 1
     origUser = user
     user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity,
-                                                  entityType=Ent.DRIVE_FILE_OR_FOLDER if returnIdLink is None else None)
+                                                  entityType=Ent.DRIVE_FILE_OR_FOLDER if returnIdLink is None and not csvPF else None)
     if jcount == 0:
       continue
     if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
@@ -66370,7 +66370,8 @@ def copyDriveFile(users):
                                  True, 0)
             kcount = len(shortcutsToCreate)
             if kcount > 0:
-              entityPerformActionNumItems([Ent.USER, user], kcount, Ent.DRIVE_FILE_SHORTCUT, i, count)
+              if not csvPF:
+                entityPerformActionNumItems([Ent.USER, user], kcount, Ent.DRIVE_FILE_SHORTCUT, i, count)
               Ind.Increment()
               k = 0
               for shortcut in shortcutsToCreate:
@@ -73803,7 +73804,7 @@ def checkUserInGroups(users):
       groupKeys = getEntityList(Cmd.OB_GROUP_ENTITY)
   if not rolesSet:
     rolesSet = ALL_GROUP_ROLES
-  notMemberOrRole = Msg.NOT_AN_ENTITY.format('|'.join(rolesSet))
+  notMemberOrRole = Msg.NOT_AN_ENTITY.format('|'.join(sorted(rolesSet)))
   userGroupLists = groupKeys if isinstance(groupKeys, dict) else None
   for group in groupKeys:
     checkGroupsSet.add(normalizeEmailAddressOrUID(group))
@@ -73818,7 +73819,8 @@ def checkUserInGroups(users):
       for group in userGroupKeys:
         checkGroupsSet.add(normalizeEmailAddressOrUID(group))
     jcount = len(checkGroupsSet)
-    entityPerformActionModifierNumItems([Ent.USER, user], Act.MODIFIER_IN, jcount, Ent.GROUP, i, count)
+    if not csvPF:
+      entityPerformActionModifierNumItems([Ent.USER, user], Act.MODIFIER_IN, jcount, Ent.GROUP, i, count)
     Ind.Increment()
     j = 0
     for groupEmail in sorted(checkGroupsSet):
