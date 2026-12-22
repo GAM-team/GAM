@@ -73634,12 +73634,14 @@ def updateUserGroups(users):
         checkForExtraneousArguments()
   else:
     checkForExtraneousArguments()
+# groupKeys is reassigned for each user below, so decide once whether all of a user's groups are to be updated
+  allUserGroups = groupKeys is None
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
     origUser = user
     user = normalizeEmailAddressOrUID(user)
-    if groupKeys is None:
+    if allUserGroups:
       _setUserGroupArgs(user, kwargs)
       try:
         result = callGAPIpages(cd.groups(), 'list', 'groups',
