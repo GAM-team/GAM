@@ -36695,7 +36695,8 @@ def doUpdateGroups():
         else:
           roleList = groupMemberLists[origGroup]
         for role in roleList:
-          role = role.upper()
+# A CSV role may be plural (owners), the sets are keyed by the normalized role (OWNER)
+          role = GROUP_ROLES_MAP.get(role.lower(), role.upper())
           syncMembersSets[role] = set()
           syncMembersMaps[role] = {}
       rolesSet = set()
@@ -39595,7 +39596,8 @@ def doUpdateCIGroups():
         else:
           roleList = groupMemberLists[origGroup]
         for role in roleList:
-          role = role.upper()
+# A CSV role may be plural (owners), the sets are keyed by the normalized role (OWNER)
+          role = GROUP_ROLES_MAP.get(role.lower(), role.upper())
           syncMembersSets[role] = set()
           syncMembersMaps[role] = {}
       rolesSet = set()
