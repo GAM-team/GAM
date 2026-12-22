@@ -47588,6 +47588,9 @@ def doPrintVaultCounts():
     except GAPI.notFound as e:
       entityActionFailedExit([Ent.VAULT_OPERATION, operation['name']], str(e))
     doWait = True
+# A failed operation has no response; without this every account would be reported with a count of 0
+  if 'error' in operation:
+    entityActionFailedExit([Ent.VAULT_OPERATION, operation['name']], operation['error'].get('message', str(operation['error'])))
   response = operation.get('response', {})
   query = operation['metadata']['query']
   search_method = query.get('method')
