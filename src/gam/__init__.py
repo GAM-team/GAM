@@ -42270,6 +42270,8 @@ def _doUpdateResourceCalendars(entityList):
   body, autoAcceptInvitations, featureChanges = _getResourceCalendarAttributes(cd, {}, True)
   if autoAcceptInvitations is not None:
     cal = buildGAPIObject(API.CALENDAR)
+  # body is reused for every resource; keep the features given on the command line so one resource's features are not added to the next
+  baseFeatureInstances = list(body.get('featureInstances', []))
   i = 0
   count = len(entityList)
   for resourceId in entityList:
@@ -42280,7 +42282,7 @@ def _doUpdateResourceCalendars(entityList):
                           throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE, GAPI.FORBIDDEN],
                           retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                           customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, fields='resourceEmail,featureInstances(feature(name))')
-        bodyFeatures = body.pop('featureInstances', [])
+        bodyFeatures = baseFeatureInstances
         body['featureInstances'] = []
         featureSet = set()
         for feature in bodyFeatures:
