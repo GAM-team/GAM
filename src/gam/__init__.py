@@ -3414,7 +3414,7 @@ class CSVRowReader(csv.DictReader):
     try:
       return super().__next__()
     except (csv.Error, UnicodeError) as e:
-      systemErrorExit(FILE_ERROR_RC, e)
+      systemErrorExit(FILE_ERROR_RC, str(e))
 
 def openCSVFileReader(filename, fieldnames=None):
   filenameLower = filename.lower()

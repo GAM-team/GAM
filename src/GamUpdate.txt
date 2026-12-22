@@ -6,6 +6,8 @@ Added the following License SKUs:
 1010680005 Gemini Team Premium
 ```
 
+Many bug fixes thanks to @gurugabe.
+
 7.57.01
 
 More bug fixes thanks to @gurugabe.
