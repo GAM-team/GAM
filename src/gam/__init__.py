@@ -11908,7 +11908,7 @@ Continue to authorization by entering a 'c'
           if selection == 's':
             i = 0
             for a_scope in scopesList:
-              selectedScopes[i] = ' ' if a_scope.get('offByDefault', False) else '*'
+              selectedScopes[i] = ' ' if a_scope.get('offByDefault', False) else 'R' if a_scope.get('roByDefault', False) else '*'
               i += 1
           elif selection == 'u':
             for i in range(numScopes):
