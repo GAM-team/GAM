@@ -28673,16 +28673,16 @@ def createUpdateChatSection(users):
       returnIdOnly = True
     else:
       FJQC.GetFormatJSON(myarg)
-    if updateCmd:
-      if not name:
-        missingArgumentExit('<ChatSection>')
-      if 'sortOrder' in posbody and 'relativePosition' in posbody:
-        Cmd.SetLocation(posloc-1)
-        usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'position'))
-    else:
-      if 'displayName' not in body:
-        missingArgumentExit('displayname')
-      body['type'] = 'CUSTOM_SECTION'
+  if updateCmd:
+    if not name:
+      missingArgumentExit('<ChatSection>')
+    if 'sortOrder' in posbody and 'relativePosition' in posbody:
+      Cmd.SetLocation(posloc-1)
+      usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'position'))
+  else:
+    if 'displayName' not in body:
+      missingArgumentExit('displayname')
+    body['type'] = 'CUSTOM_SECTION'
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
