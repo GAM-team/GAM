@@ -925,6 +925,9 @@ def deprecatedCommandExit():
 # Choices is the valid set of choices that was expected
 def formatChoiceList(choices):
   choiceList = [c if c else "''" for c in choices]
+  if isinstance(choices, (set, frozenset)):
+    # A set has no fixed order (it changes from run to run), so list its members sorted
+    choiceList.sort()
   if len(choiceList) <= 5:
     return '|'.join(choiceList)
   return '|'.join(sorted(choiceList))
@@ -81383,7 +81386,7 @@ def _showNote(note, j=0, jcount=0, FJQC=None, compact=False):
   printEntity([Ent.NOTE, note['name']], j, jcount)
   Ind.Increment()
   printKeyValueList(['title', note.get('title', None)])
-  for field in NOTES_TIME_OBJECTS:
+  for field in ['createTime', 'updateTime', 'trashTime']:
     if field in note:
       printKeyValueList([field, formatLocalTime(note[field])])
   if 'trashed' in note:
