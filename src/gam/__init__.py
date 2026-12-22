@@ -69790,6 +69790,7 @@ def deleteEmptyDriveFolders(users):
       if mimeType != MIMETYPE_GA_FOLDER:
         entityValueList = [Ent.USER, user, _getEntityMimeType(fileEntryInfo), fileEntryInfo['name']]
         entityActionNotPerformedWarning(entityValueList, Msg.INVALID_MIMETYPE.format(mimeType, MIMETYPE_GA_FOLDER), i, count)
+        Ind.Decrement()
         continue
       _deleteEmptyChildDriveFolders(drive, fileEntryInfo, user, i, count, pathList, True)
     except (GAPI.fileNotFound, GAPI.notFound) as e:
