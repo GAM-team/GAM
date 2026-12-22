@@ -30092,14 +30092,14 @@ def printShowChatMembers(users):
   pfilter = ''
   kwargs = {}
   kwargsCS = {}
-  parentList = []
+  argParentList = []
   addCSVData = {}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
       csvPF.GetTodriveParameters()
     elif myarg == 'space' or myarg.startswith('spaces/') or myarg.startswith('space/'):
-      parentList.append({'name': getSpaceName(myarg), 'displayName': ''})
+      argParentList.append({'name': getSpaceName(myarg), 'displayName': ''})
     elif getFieldsList(myarg, CHAT_MEMBERS_FIELDS_CHOICE_MAP, fieldsList, initialField='name', onlyFieldsArg=True):
       pass
     elif myarg == 'showinvited':
@@ -30117,13 +30117,13 @@ def printShowChatMembers(users):
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
   if useAdminAccess:
-    if not parentList:
+    if not argParentList:
       kwargsCS['orderBy'] = OBY.orderBy
       substituteQueryTimes(queries, queryTimes)
       kwargsCS['query'] = queries[0]
       kwargsCS['useAdminAccess'] = True
   else:
-    if not parentList and not kwargsCS:
+    if not argParentList and not kwargsCS:
       kwargsCS['filter'] = 'spaceType = "SPACE" OR spaceType = "GROUP_CHAT" OR spaceType = "DIRECT_MESSAGE"'
   if pfilter:
     if 'member.type' not in pfilter:
@@ -30150,6 +30150,8 @@ def printShowChatMembers(users):
       _, chatsp, _ = buildChatServiceObject(API.CHAT_SPACES, user, i, count, None, useAdminAccess)
     if not chatsp:
       continue
+# Start every user from the spaces named on the command line; spaces found by the search/list below belong to this user only
+    parentList = [parent.copy() for parent in argParentList]
     if kwargsCS:
       if useAdminAccess:
         try:
