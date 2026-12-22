@@ -33331,16 +33331,19 @@ def doPrintCIDevices():
                                  throwReasons=throwReasons,
                                  retryReasons=retryReasons,
                                  customer=customer, filter=query, parent='devices/-/deviceUsers/-')
+# Index the device users by name once; scanning the whole list for every client state is quadratic on large fleets
+          deviceUsersByName = {}
+          for deviceUser in deviceUsers:
+            deviceUsersByName.setdefault(deviceUser['name'], deviceUser)
           for state in states:
             mg = DEVICE_USERNAME_CLIENT_STATE_PATTERN.match(state['name'])
             if mg:
               du = mg.group(1)
               state_name = mg.group(2)
-              for deviceUser in deviceUsers:
-                if deviceUser['name'] == du:
-                  deviceUser.setdefault('clientstates', {})
-                  deviceUser['clientstates'][state_name] = state
-                  break
+              deviceUser = deviceUsersByName.get(du)
+              if deviceUser is not None:
+                deviceUser.setdefault('clientstates', {})
+                deviceUser['clientstates'][state_name] = state
         for deviceUser in deviceUsers:
           mg = DEVICE_USERNAME_PATTERN.match(deviceUser['name'])
           if mg:
