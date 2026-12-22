@@ -12829,7 +12829,7 @@ def convertGCPFolderNameToID(parent, crm):
     j = 0
     for folder in folders:
       j += 1
-      printKeyValueListWithCount(['Name', folder['name'], 'ID', folder['displayName']], j, jcount)
+      printKeyValueListWithCount(['Name', folder['displayName'], 'ID', folder['name']], j, jcount)
     Ind.Decrement()
     systemErrorExit(MULTIPLE_PROJECT_FOLDERS_FOUND_RC, None)
   return folders[0]['name']
