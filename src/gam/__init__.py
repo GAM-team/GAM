@@ -18324,7 +18324,8 @@ def doCreateUpdateAdminRoles():
         row['JSON'] = json.dumps(cleanJSON(result), ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(row)
   except (GAPI.duplicate, GAPI.invalid, GAPI.required) as e:
-    entityActionFailedWarning([Ent.ADMIN_ROLE, f"{body['roleName']}"], str(e))
+# update adminrole without name has no roleName in the body; identify the role by its ID
+    entityActionFailedWarning([Ent.ADMIN_ROLE, body['roleName'] if 'roleName' in body else roleId], str(e))
   except (GAPI.notFound, GAPI.failedPrecondition, GAPI.conflict) as e:
     entityActionFailedWarning([Ent.ADMIN_ROLE, roleId], str(e))
   except (GAPI.badRequest, GAPI.customerNotFound):
