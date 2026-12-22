@@ -82229,7 +82229,6 @@ def processTasks(users):
       except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist, Ent.TASK, task], str(e), j, jcount)
       except GAPI.serviceNotAvailable:
-        Ind.Decrement()
         userTasksServiceNotEnabledWarning(user, i, count)
         break
     Ind.Decrement()
@@ -82529,7 +82528,6 @@ def processTasklists(users):
       except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist], str(e), j, jcount)
       except GAPI.serviceNotAvailable:
-        Ind.Decrement()
         userTasksServiceNotEnabledWarning(user, i, count)
         break
     Ind.Decrement()
