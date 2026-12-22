@@ -2006,18 +2006,22 @@ def getDelta(argstr, pattern):
   if sign == '-':
     delta = -delta
   baseTime = todaysDate()
-  if unit in {'h', 'm'}:
-    baseTime = baseTime.shift(hours=GM.Globals[GM.DATETIME_NOW].hour, minutes=GM.Globals[GM.DATETIME_NOW].minute)
-  if unit == 'y':
-    return baseTime.shift(days=delta*365)
-  if unit == 'w':
-    return baseTime.shift(weeks=delta)
-  if unit == 'd':
-    return baseTime.shift(days=delta)
-  if unit == 'h':
-    return baseTime.shift(hours=delta)
-  if unit == 'm':
-    return baseTime.shift(minutes=delta)
+  # A delta far outside the range of dates (for example +99999999999d) is an invalid argument, not a traceback
+  try:
+    if unit in {'h', 'm'}:
+      baseTime = baseTime.shift(hours=GM.Globals[GM.DATETIME_NOW].hour, minutes=GM.Globals[GM.DATETIME_NOW].minute)
+    if unit == 'y':
+      return baseTime.shift(days=delta*365)
+    if unit == 'w':
+      return baseTime.shift(weeks=delta)
+    if unit == 'd':
+      return baseTime.shift(days=delta)
+    if unit == 'h':
+      return baseTime.shift(hours=delta)
+    if unit == 'm':
+      return baseTime.shift(minutes=delta)
+  except (OverflowError, ValueError):
+    return None
   return baseTime
 
 DELTA_DATE_PATTERN = re.compile(r'^([+-])(\d+)([dwy])$')
@@ -2159,7 +2163,8 @@ def getTimeOrDeltaFromNow(returnDateTime=False):
         if not returnDateTime:
           return argstr.replace(' ', 'T')
         return (fullDateTime, fullDateTime.tzinfo, argstr.replace(' ', 'T'))
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError):
+        # arrow.parser.ParserError is a ValueError; so is an out of range value such as hour 25
         pass
       invalidArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
   missingArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
