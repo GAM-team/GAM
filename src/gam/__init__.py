@@ -43847,7 +43847,6 @@ def _createCalendarEvents(user, origCal, function, calIds, count, body, paramete
       entityActionFailedWarning([Ent.CALENDAR, calId, Ent.EVENT, event['id']], str(e), i, count)
     except GAPI.forbidden as e:
       entityActionFailedWarning([Ent.CALENDAR, calId], str(e), i, count)
-      break
     except GAPI.notACalendarUser:
       userCalServiceNotEnabledWarning(calId, i, count)
       break
