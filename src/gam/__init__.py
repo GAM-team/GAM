@@ -74866,7 +74866,7 @@ def createSheet(users):
       Ind.Decrement()
     except (GAPI.notFound, GAPI.forbidden, GAPI.internalError,
             GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.badRequest,
-            GAPI.invalid, GAPI.invalidArgument) as e:
+            GAPI.invalid, GAPI.invalidArgument, GAPI.permissionDenied, GAPI.failedPrecondition) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, ''], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -79510,7 +79510,7 @@ def updateForm(users):
                    throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                    formId=formId, body=pbody)
         entityActionPerformed([Ent.USER, user, Ent.FORM, formId], j, jcount)
-      except (GAPI.notFound, GAPI.invalidArgument) as e:
+      except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
 
@@ -79580,7 +79580,7 @@ def printShowForms(users):
             result['info'] = info
             baserow['JSON'] = json.dumps(cleanJSON(result), ensure_ascii=False, sort_keys=True)
             csvPF.WriteRowNoFilter(baserow)
-      except GAPI.notFound as e:
+      except (GAPI.notFound, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
   if csvPF:
@@ -79692,7 +79692,7 @@ def printShowFormResponses(users):
                           'JSON': json.dumps(cleanJSON(response, timeObjects=FORM_RESPONSE_TIME_OBJECTS),
                                              ensure_ascii=False, sort_keys=True)})
               csvPF.WriteRowNoFilter(row)
-      except GAPI.notFound as e:
+      except (GAPI.notFound, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
   if csvPF:
