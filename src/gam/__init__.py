@@ -29655,7 +29655,8 @@ def createChatMember(users):
         entityActionFailedWarning(kvList, str(e))
       except GAPI.failedPrecondition:
         userChatServiceNotEnabledWarning(user, i, count)
-  Ind.Decrement()
+    Ind.Decrement()
+    del kvList[-2:]
 
   cd = buildGAPIObject(API.DIRECTORY)
   FJQC = FormatJSONQuoteChar()
@@ -29708,12 +29709,10 @@ def createChatMember(users):
     user, chat, kvList = buildChatServiceObject(api, user, i, count, [Ent.CHAT_SPACE, parent], useAdminAccess)
     if not chat:
       continue
-    Ind.Increment()
     if userMembers:
       addMembers(userMembers, 'member', userEntityType, i, count)
     if groupMembers:
       addMembers(groupMembers, 'groupMember', Ent.CHAT_MEMBER_GROUP, i, count)
-    Ind.Decrement()
 
 def _deleteChatMembers(chat, kvList, jcount, memberNames, i, count, kwargsUAA):
   j = 0
