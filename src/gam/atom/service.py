@@ -673,7 +673,7 @@ def HttpRequest(service, operation, data, uri, extra_headers=None,
 
 def __SendDataPart(data, connection):
     """This method is deprecated, use atom.http._send_data_part"""
-    deprecated('call to deprecated function __SendDataPart')
+    deprecation('call to deprecated function __SendDataPart')
     if isinstance(data, str):
         # TODO add handling for unicode.
         connection.send(data)
