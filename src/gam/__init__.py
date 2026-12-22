@@ -71892,7 +71892,7 @@ def createSharedDrive(users, useDomainAdminAccess=False):
           entityActionPerformed([Ent.USER, user, Ent.SHAREDDRIVE_NAME, driveName, Ent.SHAREDDRIVE_ID, driveId], i, count)
       if orgUnit:
         ci = _moveSharedDriveToOU(orgUnit, orgUnitId, driveId, user, i, count, ci, returnIdOnly or csvPF)
-    except (GAPI.notFound, GAPI.forbidden, GAPI.badRequest, GAPI.internalError,
+    except (GAPI.notFound, GAPI.forbidden, GAPI.badRequest, GAPI.internalError, GAPI.permissionDenied,
             GAPI.noManageTeamDriveAdministratorPrivilege, GAPI.outsideDomainMemberCannotChangeTeamDriveRestrictions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
