@@ -17048,6 +17048,8 @@ def doUpdateResoldSubscription():
           unknownArgumentExit()
     else:
       unknownArgumentExit()
+  if function is None:
+    missingArgumentExit('activate|suspend|startpaidservice|renewal|seats|plan')
   try:
     subscription = callGAPI(res.subscriptions(), function,
                             throwReasons=GAPI.RESELLER_THROW_REASONS,
