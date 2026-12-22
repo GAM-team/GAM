@@ -27372,12 +27372,13 @@ def doMoveChromeBrowsers():
                mapNotFound=False,
                throwReasons=[GAPI.RESOURCE_NOT_FOUND,GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                parent=parent, body=body)
-      for deviceId in deviceIds:
+      for deviceId in body['resource_ids']:
         j += 1
         entityActionPerformed([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.CHROME_BROWSER, deviceId], j, jcount)
       bcount += kcount
     except (GAPI.resourceNotFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.CHROME_BROWSER, f'IDs: {deviceIds[bcount]} - {deviceIds[bcount+kcount-1]}'], str(e))
+      j += kcount
       bcount += kcount
 
 UPDATE_BROWSER_ARGUMENT_TO_PROPERTY_MAP = {
