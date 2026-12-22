@@ -67933,7 +67933,7 @@ def updateGoogleDocument(users):
                           throwReasons=GAPI.DOCS_ACCESS_THROW_REASONS,
                           documentId=documentId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "documentId": "{documentId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'documentId': documentId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           continue
         entityActionPerformed([Ent.USER, user, Ent.DOCUMENT, documentId], j, jcount)
         Ind.Increment()
@@ -74903,7 +74903,7 @@ def updateSheets(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           continue
         entityActionPerformed([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], j, jcount)
         Ind.Increment()
@@ -75177,7 +75177,7 @@ def _showValueRange(valueRange):
   Ind.Increment()
   printKeyValueList(['majorDimension', valueRange['majorDimension']])
   printKeyValueList(['range', valueRange['range']])
-  printKeyValueList(['value', '{'+f'"values": {json.dumps(valueRange.get("values", []), ensure_ascii=False, sort_keys=False)}'+'}'])
+  printKeyValueList(['value', json.dumps({'values': valueRange.get('values', [])}, ensure_ascii=False, sort_keys=False)])
   Ind.Decrement()
 
 def _showUpdateValuesResponse(result, k, kcount):
@@ -75222,7 +75222,7 @@ def appendSheetRanges(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, range=body['range'], body=body, **kwargs)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           Ind.Decrement()
           continue
         for field in ['tableRange']:
@@ -75268,7 +75268,7 @@ def updateSheetRanges(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           Ind.Decrement()
           continue
         for field in ['totalUpdatedRows', 'totalUpdatedColumns', 'totalUpdatedCells', 'totalUpdatedSheets']:
@@ -75322,7 +75322,7 @@ def clearSheetRanges(users):
                                throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                                spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps({"clearedRanges": result}, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': {'clearedRanges': result}}, ensure_ascii=False, sort_keys=False))
           Ind.Decrement()
           continue
         k = 0
@@ -75397,7 +75397,7 @@ def printShowSheetRanges(users):
         if not csvPF:
           if FJQC.formatJSON:
             if not valueRangesOnly:
-              printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+              printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
             else:
               printLine(json.dumps(result.get('valueRanges', []), ensure_ascii=False, sort_keys=False))
             continue
