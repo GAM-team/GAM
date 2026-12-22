@@ -55405,6 +55405,8 @@ def createClassroomInvitations(users):
       entityPerformActionNumItems([Ent.USER, userId], jcount, entityType, i, count)
     if jcount == 0:
       continue
+# The course list may be shared by all users, so restart the course count for each one
+    j = 0
     for courseId, courseInfo in coursesInfo.items():
       j += 1
       courseNameId = f'{courseInfo["name"]} ({courseId})'
@@ -55434,7 +55436,6 @@ def createClassroomInvitations(users):
         entityUnknownWarning(Ent.COURSE, courseNameId, j, jcount)
       except (GAPI.failedPrecondition, GAPI.alreadyExists, GAPI.forbidden) as e:
         entityActionFailedWarning([Ent.USER, userId, Ent.COURSE, courseNameId, entityType, None], str(e), j, jcount)
-    Ind.Decrement()
   if csvPF:
     csvPF.writeCSVfile('ClassroomInvitations')
 
