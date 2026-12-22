@@ -35,6 +35,8 @@ _PRODUCTS = {
   '101047': 'Gemini',
   '101049': 'Education Endpoint Management',
   '101050': 'Colab',
+  '101052': 'Google Chat Interoperability',
+  '101054': 'AppSheet User Pass',
   '101068': 'Gemini Team',
   'Google-Apps': 'Google Workspace',
   'Google-Chrome-Device-Management': 'Google Chrome Device Management',
@@ -120,6 +122,10 @@ _SKUS = {
     'product': '101050', 'aliases': ['colabpro'], 'displayName': 'Colab Pro'},
   '1010500002': {
     'product': '101050', 'aliases': ['colabpro+', 'colabproplus'], 'displayName': 'Colab Pro+'},
+  '1010520001': {
+    'product': '101052', 'aliases': ['chatinterop', 'chatinteroperability'], 'displayName': 'Google Chat Interoperability'},
+  '1010540001': {
+    'product': '101054', 'aliases': ['appsheetuserpass'], 'displayName': 'AppSheet User Pass'},
   '1010680001': {
     'product': '101068', 'aliases': ['geminiteamstandard', 'gts'], 'displayName': 'Gemini Team Standard'},
   '1010680005': {

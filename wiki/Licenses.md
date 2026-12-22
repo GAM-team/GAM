@@ -30,7 +30,7 @@
 | Education Endpoint Management | 101049 |
 | Gemini | 101047 |
 | Gemini Team | 101068 |
-| Google Chat Interoperbility | 101052 |
+| Google Chat Interoperability | 101052 |
 | Google Chrome Device Management | Google-Chrome-Device-Management |
 | Google Drive Storage | Google-Drive-storage |
 | Google Meet Global Dialing | 101036 |
@@ -50,11 +50,13 @@
 | AppSheet Core | 1010380001 | appsheetcore |
 | AppSheet Enterprise Standard | 1010380002 | appsheetstandard |
 | AppSheet Enterprise Plus | 1010380003 | appsheetplus |
+| AppSheet User Pass | 1010540001 | appsheetuserpass |
 | Assured Controls | 1010390001 | assuredcontrols |
 | Assured Controls Plus | 1010390002 | assuredcontrolsplus |
 | Chrome Enterprise Premium | 1010400001 | cep | chromeenterprisepremium |
 | Cloud Identity Free | 1010010001 | cloudidentity |
 | Cloud Identity Premium | 1010050001 | cloudidentitypremium |
+| Google Chat Interoperability | 1010520001 | chatinterop |
 | Cloud Search | 1010350001 | cloudsearch |
 | Colab Pro | 1010500001 | colabpro |
 | Colab Pro+ | 1010500002 | colabpro+ | colabproplus |
@@ -67,7 +69,7 @@
 | Gemini Education Premium | 1010470005 | geminiedupremium |
 | Gemini Enterprise - Legacy | 1010470001 | geminient |
 | Gemini Team Premium | 1010680005 | geminiteampremium |
-| Gemini Team Standard | 1010680001 | geminiteamstanddard |
+| Gemini Team Standard | 1010680001 | geminiteamstandard |
 | Google AI Pro for Education | 1010470004 | gaiproedu |
 | Google AI Ultra for Business | 1010470008 | geminiultra |
 | Google Apps Message Security | Google-Apps-For-Postini | postini |
@@ -169,12 +171,14 @@
         appsheetcore | 1010380001 | AppSheet Core |
         appsheetstandard | appsheetenterprisestandard | 1010380002 | AppSheet Enterprise Standard |
         appsheetplus | appsheetenterpriseplus | 1010380003 | AppSheet Enterprise Plus |
+        appsheetuserpass | 1010540001 | AppSheet User Pass |
         assuredcontrols | 1010390001 | Assured Controls |
         assuredcontrolsplus | 1010390002 | Assured Controls Plus |
         bce | beyondcorp | beyondcorpenterprise | cep | chromeenterprisepremium | 1010400001 | Chrome Enterprise Premium |
         cdm | chrome | googlechromedevicemanagement | Google-Chrome-Device-Management |
         cloudidentityfree | cloudidentity | identity | 1010010001 | Cloud Identity Free |
         cloudidentitypremium | identitypremium | 1010050001 | Cloud Identity Premium |
+        chatinterop | chatinteroperability | 1010520001 | Google Chat Interoperability |
         cloudsearch | 1010350001 | Cloud Search |
         colabpro | 1010500001 | Colab Pro |
         colabpro+ | colabproplus | 1010500002 | Colab Pro+ |
@@ -194,7 +198,7 @@
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
-        gts | geminiteamstanddard | 1010680001 | Gemini Team Standard | 
+        gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
         gwegmo | workspaceeducationgmailonly | 1010070004 | Google Workspace for Education Gmail Only |
