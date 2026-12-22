@@ -81879,7 +81879,7 @@ def getNoteAttachments(users):
           if downloadOK and parentSpecified:
             body['name'] = filename
             body['mimeType'] = mimeType
-            media_body = googleapiclient.http.MediaFileUpload(filename, mimetype=mimeType, resumable=True)
+            media_body = googleapiclient.http.MediaFileUpload(localFilename, mimetype=mimeType, resumable=True)
             Act.Set(Act.CREATE)
             try:
               result = callGAPI(drive.files(), 'create',
