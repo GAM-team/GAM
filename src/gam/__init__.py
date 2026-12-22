@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.57.02'
+__version__ = '7.57.03'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -18918,7 +18918,7 @@ def doCreateDataTransfer():
       result = callGAPI(dt.transfers(), 'get',
                         throwReasons=[GAPI.NOT_FOUND],
                         dataTransferId=dtId, fields='overallTransferStatusCode')
-      status = result['overallTransferStatusCode']
+      status = result.get('overallTransferStatusCode', status)
       if status in {'completed', 'failed'}:
         break
       retry += 1
