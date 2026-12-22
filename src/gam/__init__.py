@@ -29058,7 +29058,7 @@ def createChatSpace(users):
   csvPF = None
   FJQC = FormatJSONQuoteChar(csvPF)
   addCSVData = {}
-  body = {'space': {'spaceType': CHAT_SPACE_TYPE_MAP['space'], 'displayName': ''}, 'requestId': str(uuid.uuid4())}
+  body = {'space': {'spaceType': CHAT_SPACE_TYPE_MAP['space'], 'displayName': ''}}
   members = []
   tbody = {}
   returnIdOnly = False
@@ -29130,6 +29130,8 @@ def createChatSpace(users):
                                                 [Ent.CHAT_SPACE, body['space'].get('displayName', spaceType)])
     if not chat:
       continue
+# A request ID may not be reused by a different user, so each user needs their own
+    body['requestId'] = str(uuid.uuid4())
     try:
       space = callGAPI(chat.spaces(), 'setup',
                        throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
