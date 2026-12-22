@@ -28852,7 +28852,6 @@ def moveShowChatSectionItem(users):
       ptarget = target
       if not ptarget.startswith('users/'):
         ptarget = f'users/{user}/{target}'
-      kvList[-1] = ptarget
       callGAPI(chat.users().sections().items(), 'move',
                          bailOnInternalError=True,
                          throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.INTERNAL_ERROR,
