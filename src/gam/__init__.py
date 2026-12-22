@@ -27142,7 +27142,8 @@ def doInfoPrintShowChromeTelemetry():
         _printDevice(device)
     else:
       jcount = len(devices)
-      performActionNumItems(jcount, Ent.CROS_DEVICE)
+      if not FJQC.formatJSON:
+        performActionNumItems(jcount, Ent.CROS_DEVICE)
       j = 0
       for device in devices:
         j += 1
@@ -28179,7 +28180,8 @@ def doPrintShowChromeBrowserTokens():
                              parent=parent, filter=cbfilter, fields=fields)
       if not csvPF:
         jcount = len(tokens)
-        performActionNumItems(jcount, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
+        if not FJQC.formatJSON:
+          performActionNumItems(jcount, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
         Ind.Increment()
         j = 0
         for token in tokens:
@@ -42054,7 +42056,8 @@ def doPrintShowBuildings():
     accessErrorExit(cd)
   if not csvPF:
     jcount = len(buildings)
-    performActionNumItems(jcount, Ent.BUILDING)
+    if not FJQC.formatJSON:
+      performActionNumItems(jcount, Ent.BUILDING)
     Ind.Increment()
     j = 0
     for building in buildings:
@@ -50731,7 +50734,8 @@ def doPrintShowCIUserInvitations():
     return
   if not csvPF:
     jcount = len(invitations)
-    performActionNumItems(jcount, Ent.USER_INVITATION)
+    if not FJQC.formatJSON:
+      performActionNumItems(jcount, Ent.USER_INVITATION)
     Ind.Increment()
     j = 0
     for invitation in invitations:
