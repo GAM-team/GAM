@@ -248,7 +248,7 @@ If an item contains spaces, it should be surrounded by ".
         101052 |
         101054 |
         101068 |
-    Google-Apps |
+        Google-Apps |
         Google-Chrome-Device-Management |
         Google-Drive-storage |
         Google-Vault
@@ -294,7 +294,7 @@ If an item contains spaces, it should be surrounded by ".
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
-        gts | geminiteamstanddard | 1010680001 | Gemini Team Standard | 
+        gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
         gwegmo | workspaceeducationgmailonly | 1010070004 | Google Workspace for Education Gmail Only |

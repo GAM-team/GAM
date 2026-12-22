@@ -67,7 +67,7 @@
 | Gemini Education Premium | 1010470005 | geminiedupremium |
 | Gemini Enterprise - Legacy | 1010470001 | geminient |
 | Gemini Team Premium | 1010680005 | geminiteampremium |
-| Gemini Team Standard | 1010680001 | geminiteamstanddard |
+| Gemini Team Standard | 1010680001 | geminiteamstandard |
 | Google AI Pro for Education | 1010470004 | gaiproedu |
 | Google AI Ultra for Business | 1010470008 | geminiultra |
 | Google Apps Message Security | Google-Apps-For-Postini | postini |
@@ -194,7 +194,7 @@
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
-        gts | geminiteamstanddard | 1010680001 | Gemini Team Standard | 
+        gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
         gwegmo | workspaceeducationgmailonly | 1010070004 | Google Workspace for Education Gmail Only |
