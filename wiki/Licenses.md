@@ -20,14 +20,17 @@
 | Product Name | Product ID |
 |--------------|------------|
 | AppSheet | 101038 |
+| AppSheet User Pass | 101054 |
 | Assured Controls | 101039 |
-| Chrome Enterprise | 101040 |
+| Chrome Enterprise Premium | 101040 |
 | Cloud Identity | 101001 |
 | Cloud Identity Premium | 101005 |
 | Cloud Search | 101035 |
 | Colab | 101050 |
 | Education Endpoint Management | 101049 |
 | Gemini | 101047 |
+| Gemini Team | 101068 |
+| Google Chat Interoperbility | 101052 |
 | Google Chrome Device Management | Google-Chrome-Device-Management |
 | Google Drive Storage | Google-Drive-storage |
 | Google Meet Global Dialing | 101036 |
@@ -62,7 +65,9 @@
 | G Suite Lite | Google-Apps-Lite | gsuitelite |
 | Gemini Business | 1010470003 | geminibiz
 | Gemini Education Premium | 1010470005 | geminiedupremium |
-| Gemini Enterprise - Legacy | 1010470001 | geminient | duetai |
+| Gemini Enterprise - Legacy | 1010470001 | geminient |
+| Gemini Team Premium | 1010680005 | geminiteampremium |
+| Gemini Team Standard | 1010680001 | geminiteamstanddard |
 | Google AI Pro for Education | 1010470004 | gaiproedu |
 | Google AI Ultra for Business | 1010470008 | geminiultra |
 | Google Apps Message Security | Google-Apps-For-Postini | postini |
@@ -138,6 +143,9 @@
         101047 |
         101049 |
         101050 |
+        101052 |
+        101054 |
+        101068 |
         Google-Apps |
         Google-Chrome-Device-Management |
         Google-Drive-storage |
@@ -185,6 +193,8 @@
         gsuiteenterpriseeducationstudent | gsefes | e4es | 1010310003 | Google Workspace for Education Plus - Legacy (Student) |
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
+        gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
+        gts | geminiteamstanddard | 1010680001 | Gemini Team Standard | 
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
         gwegmo | workspaceeducationgmailonly | 1010070004 | Google Workspace for Education Gmail Only |
