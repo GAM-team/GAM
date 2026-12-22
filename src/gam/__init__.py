@@ -19963,7 +19963,7 @@ def doCheckOrgUnit():
       f.write(f'{Cmd.COMMIT_BATCH_CMD}\n')
     else:
       commitBatch = True
-    f.write(f'{Cmd.PRINT_CMD} Move {field} from {orgUnitPath} to {moveToOrgUnitPath}\n')
+    f.write(f'{Cmd.PRINT_CMD} {Cmd.QuotedArgumentList([f"Move {field} from {orgUnitPath} to {moveToOrgUnitPath}"])}\n')
 
   cd = buildGAPIObject(API.DIRECTORY)
   csvPF = CSVPrintFile(['orgUnitPath', 'orgUnitId', 'empty'])
@@ -20031,7 +20031,7 @@ def doCheckOrgUnit():
         orgUnitItemCounts['browsers'] += len(browsers)
       if f is not None and orgUnitItemCounts['browsers'] > 0:
         writeCommandInfo('browsers')
-        f.write(f'gam move browsers ou {moveToOrgUnitPath} browserou {orgUnitPath}\n')
+        f.write(f'gam move browsers ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} browserou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
     except (GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedExit([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], str(e))
   if 'devices' in fieldsList:
@@ -20058,7 +20058,7 @@ def doCheckOrgUnit():
           printGotAccountEntities(totalItems)
           if f is not None and orgUnitItemCounts['devices'] > 0:
             writeCommandInfo('devices')
-            f.write(f'gam update  ou {moveToOrgUnitPath} add cros_ou {orgUnitPath}\n')
+            f.write(f'gam update ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} add cros_ou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
           break
       except GAPI.invalidInput as e:
         message = str(e)
@@ -20091,14 +20091,14 @@ def doCheckOrgUnit():
       writeCommandInfo('Shared Drives')
       for sd in sds:
         name = sd['name'].split(';')[1]
-        f.write(f'gam update shareddrive {name} ou {moveToOrgUnitPath}\n')
+        f.write(f'gam update shareddrive {name} ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])}\n')
   if 'subous' in fieldsList:
     subOus = _getOrgUnits(cd, orgUnitPath, ['orgUnitPath'], 'children', False, False, None, None)
     orgUnitItemCounts['subOus'] = len(subOus)
     if f is not None and orgUnitItemCounts['subOus'] > 0:
       writeCommandInfo('Sub OrgUnit')
       for ou in subOus:
-        f.write(f'gam update ou {ou["orgUnitPath"]} parent {moveToOrgUnitPath}\n')
+        f.write(f'gam update ou {Cmd.QuotedArgumentList([ou["orgUnitPath"]])} parent {Cmd.QuotedArgumentList([moveToOrgUnitPath])}\n')
   if 'users' in fieldsList:
     printGettingAllEntityItemsForWhom(Ent.USER, orgUnitPath, entityType=Ent.ORGANIZATIONAL_UNIT)
     pageMessage = getPageMessageForWhom()
@@ -20116,7 +20116,7 @@ def doCheckOrgUnit():
             orgUnitItemCounts['users'] += 1
       if f is not None and orgUnitItemCounts['users'] > 0:
         writeCommandInfo('users')
-        f.write(f'gam update ou {moveToOrgUnitPath} add ou {orgUnitPath}\n')
+        f.write(f'gam update ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} add ou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
     except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.invalidInput, GAPI.badRequest, GAPI.backendError,
             GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
       checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, orgUnitPath)
