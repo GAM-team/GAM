@@ -65150,7 +65150,8 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
       Cmd.SetLocation(csvInputLocation)
       usageErrorExit(Msg.MAP_PERMISSIONS_EMAIL_FILE_HEADERS_REQUIRED.format(myarg))
     for row in csvFile:
-      copyMoveOptions['mapPermissionsEmails'][row['sourceEmail']] = row['destinationEmail']
+# The lookup uses the lower case source address, same as mappermissionsemail on the command line
+      copyMoveOptions['mapPermissionsEmails'][row['sourceEmail'].strip().lower()] = row['destinationEmail'].strip().lower()
     closeFile(f)
   elif myarg == 'mappermissionsdomain':
     oldDomain = getString(Cmd.OB_DOMAIN_NAME).lower()
