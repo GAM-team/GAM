@@ -69439,7 +69439,7 @@ def claimOwnership(users):
       continue
     if changeParents:
       if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
-        return
+        continue
       addParents = ','.join(parentBody['parents'])
     entityPerformActionNumItems([Ent.USER, user], jcount, Ent.DRIVE_FILE_OR_FOLDER, i, count)
     if jcount == 0:
