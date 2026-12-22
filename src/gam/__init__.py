@@ -1870,7 +1870,7 @@ def validateREPatternSubstitution(pattern, replacement):
   try:
     re.sub(pattern, replacement, '')
     return (pattern, replacement)
-  except re.error as e:
+  except (re.error, IndexError) as e:
     Cmd.Backup()
     usageErrorExit(f'{Cmd.OB_RE_SUBSTITUTION} {Msg.ERROR}: {e}')
 
@@ -11497,7 +11497,7 @@ def getSubFields(initial_argv, fieldNames):
           try:
             re.sub(rematch.group(2), rematch.group(3), '')
             subFields[GAM_argvI].append((RE_TYPE, fieldName, submatch.start(), submatch.end(), rematch.group(2), rematch.group(3)))
-          except re.error as e:
+          except (re.error, IndexError) as e:
             usageErrorExit(f'{Cmd.OB_RE_PATTERN} {Msg.ERROR}: {e}')
         pos = submatch.end()
       GAM_argv.append(myarg)
@@ -76241,6 +76241,11 @@ def updateLabels(users):
         missingArgumentExit('replace')
       Cmd.SetLocation(replaceLocation)
       usageErrorExit(Msg.MISMATCH_SEARCH_REPLACE_SUBFIELDS.format(pattern.groups, search, replace.count('%s'), replace))
+    try:
+      replace % (('',)*pattern.groups)
+    except (TypeError, ValueError) as e:
+      Cmd.SetLocation(replaceLocation)
+      usageErrorExit(f'{Cmd.OB_RE_SUBSTITUTION} {Msg.ERROR}: {e}')
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
