@@ -27271,11 +27271,11 @@ def _getChromeBrowserFieldOptions(myarg, fieldsList, parameters):
 def _getChromeBrowerFieldsList(fieldsList, parameters):
   if not fieldsList:
     if parameters['projection'] == 'BASIC':
-      fieldsList = BROWSER_BASIC_FIELDS
+      fieldsList = BROWSER_BASIC_FIELDS[:]
       if parameters['annotated']:
         fieldsList.extend(BROWSER_ANNOTATED_FIELDS_LIST)
     elif parameters['projection'] == 'ANNOTATED':
-      fieldsList = BROWSER_ANNOTATED_FIELDS_LIST
+      fieldsList = BROWSER_ANNOTATED_FIELDS_LIST[:]
   elif parameters['annotated']:
     fieldsList.extend(BROWSER_ANNOTATED_FIELDS_LIST)
   return fieldsList
@@ -62867,7 +62867,7 @@ def printShowFilePaths(users):
       OBY.GetChoice()
     else:
       unknownArgumentExit()
-  fieldsList = FILEPATH_FIELDS_TITLES
+  fieldsList = FILEPATH_FIELDS_TITLES[:]
   if followShortcuts:
     fieldsList.append('shortcutDetails')
   pathFields = ','.join(fieldsList)
@@ -74251,7 +74251,7 @@ def getLicenseParameters(operation):
     elif myarg == 'preview':
       parameters['preview'] = True
     elif myarg == 'actioncsv':
-      titles = LICENSE_PREVIEW_TITLES
+      titles = LICENSE_PREVIEW_TITLES[:]
       if operation == 'patch':
         titles.insert(2, 'oldskuId')
       parameters['csvPF'] = CSVPrintFile(titles)
