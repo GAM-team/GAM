@@ -67883,12 +67883,12 @@ def getGoogleDocument(users):
           lenComments = len(commentRows)
           lenSuggestions = len(suggestionRows)
           baserow = {'User': user, 'id': fileId}
-          for i in range(max(lenComments, lenSuggestions)):
+          for r in range(max(lenComments, lenSuggestions)):
             row = baserow.copy()
-            if i < lenComments:
-              row.update(commentRows[i])
-            if i < lenSuggestions:
-              row.update(suggestionRows[i])
+            if r < lenComments:
+              row.update(commentRows[r])
+            if r < lenSuggestions:
+              row.update(suggestionRows[r])
             csvPF.WriteRow(row)
       except GAPI.fileNotFound:
         entityActionFailedWarning([Ent.USER, user, Ent.DOCUMENT, fileId], Msg.DOES_NOT_EXIST, j, jcount)
