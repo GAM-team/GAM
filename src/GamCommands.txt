@@ -320,7 +320,7 @@ If an item contains spaces, it should be surrounded by ".
         wsbizplus | workspacebusinessplus | 1010020025 | Google Workspace Business Plus |
         wsbizplusarchived | workspacebusinessplusarchived | 1010340003 | Google Workspace Business Plus - Archived User |
         wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard }
-        wsbizstanarchived | workspacebusinessstandardarchived | 1010340006 | Google Workspace Business Standard - Archived User |
+        wsbizstanarchived | workspacebusinessstanarchived | 1010340006 | Google Workspace Business Standard - Archived User |
         wsbizstarter | workspacebusinessstarter | wsbizstart | 1010020027 | Google Workspace Business Starter |
         wsbizstarterarchived | workspacebusinessstarterarchived | 1010340005 | Google Workspace Business Starter - Archived User |
         wsentess | workspaceenterpriseessentials | 1010060003 | Google Workspace Enterprise Essentials |
@@ -972,7 +972,7 @@ Specify a collection of Users by directly specifying them or by specifying items
         (datafile
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName> [charset <Charset>])|
@@ -982,7 +982,7 @@ Specify a collection of Users by directly specifying them or by specifying items
         (csvdatafile
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName>(:<FieldName>)+ [charset <Charset>] )|
@@ -997,7 +997,7 @@ Specify a collection of Users by directly specifying them or by specifying items
         (csvkmd
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName>|
