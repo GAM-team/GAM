@@ -80545,7 +80545,7 @@ def createSmime(users):
                  throwReasons=GAPI.GMAIL_SMIME_THROW_REASONS,
                  userId='me', sendAsEmail=sendAsEmail, id=smimeId)
         entityActionPerformedMessage([Ent.USER, user, Ent.SENDAS_ADDRESS, sendAsEmail, Ent.SMIME_ID, smimeId], Msg.DEFAULT_SMIME, i, count)
-    except (GAPI.forbidden, GAPI.invalidArgument, GAPI.permissionDenied) as e:
+    except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.USER, user], str(e), i, count)
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
@@ -80573,7 +80573,7 @@ def _getSmimeIds(gmail, user, i, count, sendAsEmail, function):
       Ind.Decrement()
     else:
       return smimes[0]['id']
-  except GAPI.forbidden as e:
+  except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
     entityActionFailedWarning([Ent.USER, user], str(e), i, count)
   except GAPI.serviceNotAvailable:
     userGmailServiceNotEnabledWarning(user, i, count)
@@ -80735,7 +80735,7 @@ def printShowSmimes(users):
             csvPF.WriteRowNoFilter({'User': user})
       elif csvPF and GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'User': user})
-    except (GAPI.forbidden, GAPI.invalidArgument) as e:
+    except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.USER, user], str(e), i, count)
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
