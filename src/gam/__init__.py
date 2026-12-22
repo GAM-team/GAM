@@ -18912,8 +18912,8 @@ def doCreateDataTransfer():
       result = callGAPI(dt.transfers(), 'get',
                         throwReasons=[GAPI.NOT_FOUND],
                         dataTransferId=dtId, fields='overallTransferStatusCode')
-      if result['overallTransferStatusCode'] == 'completed':
-        status = result['overallTransferStatusCode']
+      status = result.get('overallTransferStatusCode', status)
+      if status in {'completed', 'failed'}:
         break
       retry += 1
       if retry >= waitRetries:
