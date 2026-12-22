@@ -10,6 +10,16 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.57.03
+
+Added the following License SKUs:
+```
+1010520001 Google Chat Interoperability
+1010540001 AppSheet User Pass
+```
+
+Many bug fixes thanks to @gurugabe.
+
 7.57.02
 
 Added the following License SKUs:
