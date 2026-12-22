@@ -58280,7 +58280,7 @@ def printShowYouTubeChannel(users):
         if FJQC.formatJSON:
           printLine(json.dumps(cleanJSON(channel, timeObjects=YOUTUBE_CHANNEL_TIME_OBJECTS),
                                ensure_ascii=False, sort_keys=True))
-          break
+          continue
         printEntity([Ent.YOUTUBE_CHANNEL, channel['id']], j, jcount)
         Ind.Increment()
         showJSON(None, channel, skipObjects={'id'}, timeObjects=YOUTUBE_CHANNEL_TIME_OBJECTS)
