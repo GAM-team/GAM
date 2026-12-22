@@ -71302,14 +71302,14 @@ def printShowDriveLabelPermissions(users, useAdminAccess=False):
                                    throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.PERMISSION_DENIED, GAPI.NOT_FOUND],
                                    parent=name, **parameters, fields='nextPageToken,labelPermissions', pageSize=200)
         if not csvPF:
-          jcount = len(labelperms)
+          kcount = len(labelperms)
           if not FJQC.formatJSON:
-            entityPerformActionNumItems(kvList, jcount, Ent.CLASSIFICATION_LABEL_PERMISSION, i, count)
+            entityPerformActionNumItems(kvList, kcount, Ent.CLASSIFICATION_LABEL_PERMISSION, i, count)
           Ind.Increment()
-          j = 0
+          k = 0
           for labelperm in labelperms:
-            j += 1
-            _showDriveLabelPermission(labelperm, j, jcount, FJQC)
+            k += 1
+            _showDriveLabelPermission(labelperm, k, kcount, FJQC)
           Ind.Decrement()
         else:
           for labelperm in labelperms:
@@ -75021,11 +75021,11 @@ def infoPrintShowSheets(users):
               if field != 'sheets':
                 showJSON(field, result[field])
               else:
-                jcount = len(result[field])
-                j = 0
+                kcount = len(result[field])
+                k = 0
                 for usheet in result[field]:
-                  j += 1
-                  printEntity([Ent.SHEET, usheet.get('properties', {}).get('title', '')], j, jcount)
+                  k += 1
+                  printEntity([Ent.SHEET, usheet.get('properties', {}).get('title', '')], k, kcount)
                   Ind.Increment()
                   showJSON(None, usheet)
                   Ind.Decrement()
