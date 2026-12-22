@@ -81577,7 +81577,7 @@ def createNote(users):
         _showNote(note, FJQC=FJQC, compact=compact)
       else:
         entityActionPerformed(entityKVList, i, count)
-    except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+    except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.NOTE, body['title']], str(e), i, count)
     except GAPI.authError:
       userKeepServiceNotEnabledWarning(user, i, count)
@@ -81645,7 +81645,7 @@ def deleteInfoNotes(users):
                    throwReasons=GAPI.KEEP_THROW_REASONS,
                    name=name)
           entityActionPerformed([Ent.USER, user, Ent.NOTE, name], j, jcount)
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.NOTE, name], str(e), j, jcount)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
@@ -81789,7 +81789,7 @@ def printShowNotes(users):
               csvPF.WriteRowNoFilter(row)
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'User': user})
-    except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+    except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.NOTE, None], str(e), i, count)
     except GAPI.authError:
       userKeepServiceNotEnabledWarning(user, i, count)
@@ -81971,7 +81971,7 @@ def createNotesACLs(users):
           Ind.Increment()
           _showNotePermissions(permissions['permissions'])
           Ind.Decrement()
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound, GAPI.failedPrecondition) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound, GAPI.failedPrecondition) as e:
         entityActionFailedWarning(entityKVList, str(e), i, count)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
@@ -82039,7 +82039,7 @@ def deleteNotesACLs(users):
                  throwReasons=GAPI.KEEP_THROW_REASONS,
                  parent=name, body=rbody)
         entityNumItemsActionPerformed(entityKVList, kcount, Ent.NOTE_ACL, j, jcount)
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
         entityActionFailedWarning(entityKVList, str(e), i, count)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
@@ -82416,7 +82416,7 @@ def printShowTasks(users):
           for parent in taskParents.values():
             for task in parent:
               _printTaskAndChildren(tasklist, task['taskId'])
-      except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist, Ent.TASK, None], str(e), i, count)
       except GAPI.serviceNotAvailable:
         userTasksServiceNotEnabledWarning(user, i, count)
@@ -82528,7 +82528,7 @@ def processTasklists(users):
           Ind.Increment()
           _showTasklist(result, j, jcount, FJQC)
           Ind.Decrement()
-      except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist], str(e), j, jcount)
       except GAPI.serviceNotAvailable:
         userTasksServiceNotEnabledWarning(user, i, count)
