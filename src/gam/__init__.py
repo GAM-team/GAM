@@ -82867,7 +82867,7 @@ def CAABuildDevicePolicy():
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'requirescreenlock':
-      device_policy['requireScreenLock'] = getBoolean()
+      device_policy['requireScreenlock'] = getBoolean()
     elif myarg == 'allowedencryptionstatuses':
       device_policy['allowedEncryptionStatuses'] = []
       for status in getString(Cmd.OB_STRING).lower().split(','):
