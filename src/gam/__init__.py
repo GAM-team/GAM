@@ -16257,7 +16257,6 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
           if not tag['matchfield']:
             if items:
               data = items[0]
-              data['buildingName'] = GM.Globals[GM.MAP_BUILDING_ID_TO_NAME].get(data.get('buildingId', ''), '')
             else:
               data = {}
           else:
@@ -16266,6 +16265,8 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
                 break
             else:
               data = {}
+          if field == 'locations' and data:
+            data['buildingName'] = GM.Globals[GM.MAP_BUILDING_ID_TO_NAME].get(data.get('buildingId', ''), '')
         elif field == 'thumbnailPhotoUrl':
           data = results
         else:
