@@ -43848,6 +43848,8 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
     elif parameters['clearAttendees']:
       body['attendees'] = []
   pfields = '' if parameters['csvPF'] is None else '*'
+  # body is reused for every event; remember its description so an event without one does not inherit the previous event's text
+  bodyDescription = body.get('description')
   i = 0
   for calId in calIds:
     i += 1
@@ -43866,10 +43868,15 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
                            throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.DELETED, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR],
                            retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS+[GAPI.BACKEND_ERROR],
                            calendarId=calId, eventId=eventId, fields=updateFields)
-          if 'description' in updateFieldList and 'description' in event:
-            body['description'] = event['description']
-            for replacement in parameters['replaceDescription']:
-              body['description'] = re.sub(replacement[0], replacement[1], body['description'])
+          if 'description' in updateFieldList:
+            if 'description' in event:
+              body['description'] = event['description']
+              for replacement in parameters['replaceDescription']:
+                body['description'] = re.sub(replacement[0], replacement[1], body['description'])
+            elif bodyDescription is not None:
+              body['description'] = bodyDescription
+            else:
+              body.pop('description', None)
           if 'attendees' in updateFieldList:
             if not parameters['clearAttendees']:
               if 'attendees' in event:
