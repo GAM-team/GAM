@@ -31059,7 +31059,7 @@ def createMeetSpace(users):
       else:
         writeStdout(f'{space["name"]}\n')
     except (GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_SPACE, None], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> update meetspace <MeetSpaceName>
 #	<MeetSpaceOptions>*
@@ -31094,7 +31094,7 @@ def updateMeetSpace(users):
       _showMeetItem(space, FJQC)
       Ind.Decrement()
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_SPACE, name], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> info meetspace <MeetSpaceName>
 #	[formatjson]
@@ -31125,7 +31125,7 @@ def infoMeetSpace(users):
       _showMeetItem(space, FJQC)
       Ind.Decrement()
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> end meetconference <MeetSpaceName>
 def endMeetConference(users):
@@ -31150,7 +31150,7 @@ def endMeetConference(users):
                name=name)
       entityActionPerformed(kvList, i,count)
     except (GAPI.failedPrecondition, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_CONFERENCE, name], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 def _getMeetPageMessage(entityType, user, i, count, pfilter):
   printGettingAllEntityItemsForWhom(entityType, user, i, count, pfilter)
@@ -31231,7 +31231,7 @@ def printShowMeetConferences(users):
                                throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                                pageSize=100, **kwargs)
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
       continue
     jcount = len(confRecs)
     if jcount == 0:
@@ -31319,7 +31319,7 @@ def _printShowMeetItems(users, entityType):
                                throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                                parent=parent, pageSize=pageSize, **kwargs)
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
       continue
     jcount = len(confRecs)
     if jcount == 0:
