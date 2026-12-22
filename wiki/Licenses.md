@@ -224,7 +224,7 @@
         wsbizplus | workspacebusinessplus | 1010020025 | Google Workspace Business Plus |
         wsbizplusarchived | workspacebusinessplusarchived | 1010340003 | Google Workspace Business Plus - Archived User |
         wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard }
-        wsbizstanarchived | workspacebusinessstandardarchived | 1010340006 | Google Workspace Business Standard - Archived User |
+        wsbizstanarchived | workspacebusinessstanarchived | 1010340006 | Google Workspace Business Standard - Archived User |
         wsbizstarter | workspacebusinessstarter | wsbizstart | 1010020027 | Google Workspace Business Starter |
         wsbizstarterarchived | workspacebusinessstarterarchived | 1010340005 | Google Workspace Business Starter - Archived User |
         wsentess | workspaceenterpriseessentials | 1010060003 | Google Workspace Enterprise Essentials |
