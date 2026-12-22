@@ -55626,7 +55626,7 @@ def doPrintShowClassroomInvitations():
     status, invitations = _getClassroomInvitations(croom, None, courseId, role, i, count)
     if status > 0:
       jcount = len(invitations)
-      if not FJQC.formatJSON:
+      if not csvPF and not FJQC.formatJSON:
         entityPerformActionNumItems([Ent.COURSE, f'{courseName} ({courseId})'], jcount, entityType, i, count)
       if not csvPF:
         if not FJQC.formatJSON:
@@ -62939,7 +62939,7 @@ def printFileParentTree(users):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
-    user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity, entityType=Ent.FILE_PARENT_TREE)
+    user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity)
     if jcount == 0:
       continue
     try:
@@ -63508,7 +63508,7 @@ def printDiskUsage(users):
   for user in users:
     i += 1
     origUser = user
-    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, entityType=Ent.DRIVE_DISK_USAGE)
+    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity)
     if jcount == 0:
       continue
     j = 0
@@ -63957,7 +63957,7 @@ def printShowFileTree(users):
         continue
     else:
       fileTree = {}
-    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, drive=drive, entityType=Ent.DRIVE_FILE_OR_FOLDER)
+    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, drive=drive, entityType=None if csvPF else Ent.DRIVE_FILE_OR_FOLDER)
     if jcount == 0:
       continue
     if csvPF:
@@ -71309,7 +71309,7 @@ def printShowDriveLabelPermissions(users, useAdminAccess=False):
   for user in users:
     i += 1
     user, drive, labelNames, jcount = _validateUserGetObjectList(user, i, count, driveLabelNameEntity,
-                                                                 api=api, showAction=FJQC is None or not FJQC.formatJSON)
+                                                                 api=api, showAction=not csvPF and not FJQC.formatJSON)
     if jcount == 0:
       continue
     Ind.Increment()
@@ -82312,7 +82312,7 @@ def printShowTasks(users):
     else:
       userTasklists = None
       user, svc, tasklists, jcount = _validateUserGetObjectList(user, i, count, tasklistEntity, api=API.TASKS,
-                                                                showAction=FJQC is None or not FJQC.formatJSON)
+                                                                showAction=not csvPF and not FJQC.formatJSON)
       if jcount == 0:
         continue
     taskCount = 0
