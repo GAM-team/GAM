@@ -27012,6 +27012,10 @@ def doInfoPrintShowChromeTelemetry():
     for field in CROS_TELEMETRY_SCALAR_FIELDS:
       if field in device:
         baserow[field] = device[field]
+# A device without any list items still gets its row; do not drop it from the CSV
+    if maxLen == 0:
+      csvPF.WriteRowTitles(baserow)
+      return
     for i in range(maxLen):
       row = baserow.copy()
       for field, fieldLen in listLens.items():
