@@ -82117,6 +82117,7 @@ def processTasks(users):
     tasklistTaskEntity = getUserObjectEntity(Cmd.OB_TASKLIST_ID_TASK_ID_ENTITY, Ent.TASK, shlexSplit=True)
   else:
     tasklistTaskEntity = getUserObjectEntity(Cmd.OB_TASKLIST_ID_ENTITY, Ent.TASK, shlexSplit=True)
+  returnIdOnly = False
   if action in {Act.DELETE, Act.CLEAR}:
     FJQC = None
     checkForExtraneousArguments()
@@ -82124,7 +82125,7 @@ def processTasks(users):
     FJQC = FormatJSONQuoteChar()
     body = {}
     kwargs = {}
-    compact = returnIdOnly = False
+    compact = False
     while Cmd.ArgumentsRemaining():
       myarg = getArgument()
       if action in {Act.CREATE, Act.UPDATE} and getTaskAttribute(myarg, body):
@@ -82140,8 +82141,9 @@ def processTasks(users):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    # returnidonly must write nothing but the task ID to stdout, so the action line is not shown for it
     user, svc, tasklistTasks, jcount = _validateUserGetObjectList(user, i, count, tasklistTaskEntity,
-                                                                  api=API.TASKS, showAction=FJQC is None or not FJQC.formatJSON)
+                                                                  api=API.TASKS, showAction=not returnIdOnly and (FJQC is None or not FJQC.formatJSON))
     if jcount == 0 or not verifyTasksServiceEnabled(svc, user, i, count):
       continue
     userTasklists = None
