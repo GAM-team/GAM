@@ -52247,8 +52247,8 @@ class CourseAttributes():
 
   def CopyMaterials(self, drive, newCourseId, body, entityType, entityId, teacherFolderId):
     def _copyMaterialsError(fileId, errMsg):
-      entityModifierItemValueListActionNotPerformedWarning([Ent.COURSE, newCourseId, entityType, entityId, Ent.COURSE_MATERIAL_DRIVEFILE, ''], Act.MODIFIER_FROM,
-                                                           [Ent.COURSE, self.courseId, Ent.COURSE_MATERIAL_DRIVEFILE, fileId], errMsg)
+      entityModifierItemValueListActionFailedWarning([Ent.COURSE, newCourseId, entityType, entityId, Ent.COURSE_MATERIAL_DRIVEFILE, ''], Act.MODIFIER_FROM,
+                                                     [Ent.COURSE, self.courseId, Ent.COURSE_MATERIAL_DRIVEFILE, fileId], errMsg)
 
     if 'materials' not in body:
       return
