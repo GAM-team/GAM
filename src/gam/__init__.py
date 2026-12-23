@@ -79636,6 +79636,7 @@ def printShowFormResponses(users):
       frfilter = frfilter.replace(f'#{filterTimeName}#', filterTimeValue)
   if csvPF:
     if countsOnly:
+      csvPF.SetFormatJSON(False)
       csvPF.SetTitles(['User', 'formId', 'responses'])
     if addCSVData:
       csvPF.AddTitles(sorted(addCSVData.keys()))
