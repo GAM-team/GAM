@@ -70870,6 +70870,7 @@ def printShowDriveFileACLs(users, useDomainAdminAccess=False):
         showTitles = False
       if csvPF:
         csvPF.AddTitles('name')
+        csvPF.AddJSONTitles('name')
         csvPF.SetSortAllTitles()
     elif getDriveFilePermissionsFields(myarg, fieldsList):
       pass
