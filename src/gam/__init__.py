@@ -870,6 +870,14 @@ def entityIsNotUniqueExit(entityType, entityName, valueType, valueList, i=0, cou
                                                               [Ent.Singular(entityType), entityName, Msg.IS_NOT_UNIQUE.format(Ent.Plural(valueType), ','.join(valueList))],
                                                               currentCountNL(i, count)))
 
+def validTimeFormat(timeFormat):
+# strftime raises ValueError on Windows for a directive it does not know
+  try:
+    arrow.now().strftime(timeFormat)
+    return True
+  except ValueError:
+    return False
+
 def usageErrorExit(message, extraneous=False):
   writeStderr(Cmd.CommandLineWithBadArgumentMarked(extraneous))
   stderrErrorMsg(message)
@@ -4334,6 +4342,10 @@ def SetGlobalVariables():
       GC.Values[itemName] = _getCfgStringList(sectionName, itemName)
     elif varType == GC.TYPE_FILE:
       GC.Values[itemName] = _getCfgFile(sectionName, itemName)
+# Time formats
+  for itemName in [GC.OUTPUT_DATEFORMAT, GC.OUTPUT_TIMEFORMAT, GC.TODRIVE_TIMEFORMAT, GC.TODRIVE_SHEET_TIMEFORMAT]:
+    if GC.Values[itemName] and not validTimeFormat(GC.Values[itemName]):
+      _printValueError(sectionName, itemName, f'"{GC.Values[itemName]}"', f'{Msg.EXPECTED}: <strftime format>')
 # Row filters
   for itemName, itemEntry in sorted(GC.VAR_INFO.items()):
     varType = itemEntry[GC.VAR_TYPE]
@@ -9176,12 +9188,18 @@ class CSVPrintFile():
         self.todrive['timestamp'] = getBoolean()
       elif myarg == 'tdtimeformat':
         self.todrive['timeformat'] = getString(Cmd.OB_STRING, minLen=0)
+        if not validTimeFormat(self.todrive['timeformat']):
+          Cmd.Backup()
+          invalidArgumentExit('strftime format')
       elif myarg == 'tdsheettitle':
         self.todrive['sheettitle'] = getString(Cmd.OB_STRING, minLen=0)
       elif myarg == 'tdsheettimestamp':
         self.todrive['sheettimestamp'] = getBoolean()
       elif myarg == 'tdsheettimeformat':
         self.todrive['sheettimeformat'] = getString(Cmd.OB_STRING, minLen=0)
+        if not validTimeFormat(self.todrive['sheettimeformat']):
+          Cmd.Backup()
+          invalidArgumentExit('strftime format')
       elif myarg == 'tddaysoffset':
         self.todrive['daysoffset'] = getInteger(minVal=0)
       elif myarg == 'tdhoursoffset':
