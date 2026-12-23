@@ -40231,8 +40231,8 @@ def doCreateUpdateCIPolicy():
       policy['setting']['value'].pop('createTime', None)
       policy['setting']['value'].pop('deleteTime', None)
       policy['setting']['value'].pop('updateTime', None)
-      if policy['setting']['type'] == 'settings/detector.word_list':
-        if isinstance(policy['setting']['value']['wordList'], str):
+      if policy['setting'].get('type') == 'settings/detector.word_list':
+        if isinstance(policy['setting']['value'].get('wordList'), str):
           wordList = policy['setting']['value'].pop('wordList')
           policy['setting']['value']['wordList']['words'] = shlexSplitList(wordList, dataDelimiter=',')
   while Cmd.ArgumentsRemaining():
@@ -40291,7 +40291,7 @@ def doCreateUpdateCIPolicy():
       else:
         entityActionFailedWarning([Ent.POLICY, pname], result['error']['message'])
     else:
-      entityActionPerformedMessage([Ent.POLICY, pname], Msg.ACTION_IN_PROGRESS.format('delete'))
+      entityActionPerformedMessage([Ent.POLICY, pname], Msg.ACTION_IN_PROGRESS.format('update' if updateCmd else 'create'))
   except (GAPI.invalid, GAPI.invalidArgument, GAPI.unimplementedError,
           GAPI.notFound, GAPI.permissionDenied, GAPI.internalError) as e:
     entityActionFailedWarning([Ent.POLICY, pname], str(e))
