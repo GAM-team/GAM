@@ -67050,6 +67050,7 @@ def moveDriveFile(users):
   def _recursiveFolderMove(drive, user, i, count, j, jcount,
                            source, targetChildren, newFolderName, newParentId, newParentName, mergeParentModifiedTime, atTop):
     folderId = source['id']
+    startItemsLeftBehind = itemsLeftBehind[0]
     newFolderId, newFolderName, existingTargetFolder, status = _cloneFolderMove(drive, user, i, count, j, jcount,
                                                                                 source, targetChildren, newFolderName,
                                                                                 newParentId, newParentName, mergeParentModifiedTime,
@@ -67093,12 +67094,15 @@ def moveDriveFile(users):
         childNameId = f'{childName}({childId})'
         childMimeType = child['mimeType']
         if movedFiles.get(childId):
+# The target folder is inside the source folder; deleting the source would delete it
+          itemsLeftBehind[0] += 1
           continue
         trashed = child.pop('trashed', False)
         if (childId == newFolderId) or (copyMoveOptions['destDriveId'] and trashed):
           entityActionNotPerformedWarning([Ent.USER, user, _getEntityMimeType(child), childNameId],
                                           [Msg.NOT_MOVABLE, Msg.NOT_MOVABLE_IN_TRASH][trashed], k, kcount)
           _incrStatistic(statistics, STAT_FILE_NOT_COPYABLE_MOVABLE)
+          itemsLeftBehind[0] += 1
           continue
         childParents = child.pop('parents', [])
         child['parents'] = [newFolderId]
@@ -67125,7 +67129,9 @@ def moveDriveFile(users):
       Ind.Decrement()
     sourceName = source['name']
     kvList = [Ent.USER, user, Ent.DRIVE_FOLDER, f"{sourceName}({folderId})"]
-    if (atTop and (copyMoveOptions['mergeWithParentRetain'] or copyMoveOptions['sourceIsMyDriveSharedDrive'])) or copyMoveOptions['retainSourceFolders']:
+# Deleting a folder also deletes everything still in it, so keep it if anything was left behind
+    if ((atTop and (copyMoveOptions['mergeWithParentRetain'] or copyMoveOptions['sourceIsMyDriveSharedDrive'])) or
+        copyMoveOptions['retainSourceFolders'] or itemsLeftBehind[0] != startItemsLeftBehind):
       Act.Set(Act.RETAIN)
       entityActionPerformed(kvList, i, count)
     else:
@@ -67165,6 +67171,7 @@ def moveDriveFile(users):
   copyMoveOptions = initCopyMoveOptions(False)
   newParentsSpecified = False
   movedFiles = {}
+  itemsLeftBehind = [0]
   verifyOrganizer = True
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
