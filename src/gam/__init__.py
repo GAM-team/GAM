@@ -7421,7 +7421,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             entitySet.add(email)
             entityList.append(email)
       else:
-        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, groupEmail)
+        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, group)
   elif entityType in {Cmd.ENTITY_CIGROUP_USERS}:
     ci = buildGAPIObject(API.CLOUDIDENTITY_GROUPS)
     groups = convertEntityToList(entity)
@@ -7723,6 +7723,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     queries = convertEntityToList(entity, shlexSplit=entityType == Cmd.ENTITY_BROWSER_QUERIES,
                                   nonListEntityType=entityType == Cmd.ENTITY_BROWSER_QUERY)
     for query in queries:
+      if not query.strip(): # A blank query would select every browser
+        continue
       printGettingAllAccountEntities(Ent.CHROME_BROWSER, query)
       try:
         feed = yieldGAPIpages(cm.customers().chromeBrowsers(), 'list', 'chromeBrowsers',
