@@ -49548,6 +49548,9 @@ def infoUsers(entityList):
               if groupEmail not in groupParents:
                 getGroupParents(cd, groupParents, groupEmail, group['name'], {})
               addJsonGroupParents(groupParents, group, groupEmail)
+        elif getCIGroupsTree:
+          memberships.pop('@type', None)
+          user['cigrouptree'] = memberships
         if getLicenses:
           user['licenses'] = [SKU.formatSKUIdDisplayName(u_license) for u_license in licenses]
         if getBuildingNames:
