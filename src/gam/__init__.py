@@ -76219,11 +76219,6 @@ def updateLabelSettingsById(users):
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
 #
-def cleanLabelQuery(labelQuery):
-  for ch in '/ (){}':
-    labelQuery = labelQuery.replace(ch, '-')
-  return labelQuery.lower()
-
 # gam <UserTypeEntity> update label|labels
 #	[search <REMatchPattern>] [replace <RESubstitution>] [merge [keepoldlabel]]
 #	search defaults to '^Inbox/(.*)$' which will find all labels in the Inbox
@@ -76297,7 +76292,7 @@ def updateLabels(users):
               Act.Set(Act.MERGE)
               entityPerformActionModifierNewValue([Ent.USER, user, Ent.LABEL, label['name']], Act.MODIFIER_WITH, newLabelName, i, count)
               messagesToRelabel = callGAPIpages(gmail.users().messages(), 'list', 'messages',
-                                                userId='me', q=f'label:{cleanLabelQuery(label["name"])}', maxResults=500)
+                                                userId='me', labelIds=[label['id']], includeSpamTrash=True, maxResults=500)
               Act.Set(Act.RELABEL)
               jcount = len(messagesToRelabel)
               Ind.Increment()
