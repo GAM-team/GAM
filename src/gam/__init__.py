@@ -18928,6 +18928,8 @@ def doCreateDataTransfer():
       entityActionFailedWarning([Ent.TRANSFER_ID, dtId], Msg.DOES_NOT_EXIST)
       break
   printEntity([Ent.TRANSFER_ID, dtId, Ent.STATUS, status])
+  if status == 'failed':
+    setSysExitRC(ACTION_FAILED_RC)
 
 def _showTransfer(apps, transfer, i, count):
   printEntity([Ent.TRANSFER_ID, transfer['id']], i, count)
