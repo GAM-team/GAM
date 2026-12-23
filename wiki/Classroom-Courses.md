@@ -542,7 +542,7 @@ for /f "delims=" %a in ('gam print courses states active showitemcountonly') do 
 ## Display course announcements
 ```
 gam print course-announcements [todrive <ToDriveAttribute>*]
-        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
+        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
         (courseannouncementids <CourseAnnouncementIDEntity>)|(announcementstates <CourseAnnouncementStateList>)*
         (orderby <CourseAnnouncementOrderByFieldName> [ascending|descending])*)
         [showcreatoremails|creatoremail] [showcreatornames|creatorname]
@@ -594,7 +594,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Display course materials
 ```
 gam print course-materials [todrive <ToDriveAttribute>*]
-        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
+        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
         (materialids <CourseMaterialIDEntity>)|(materialstates <CourseMaterialStateList>)*
         (orderby <CourseMaterialOrderByFieldName> [ascending|descending])*)
         [showcreatoremails|creatoremail] [showcreatornames|creatorname] [showtopicnames]
@@ -651,7 +651,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Display course topics
 ```
 gam print course-topics [todrive <ToDriveAttribute>*]
-        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
+        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
         [topicids <CourseTopicIDEntity>]
         [timefilter updatetime] [start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>]
         [countsonly] [formatjson [quotechar <Character>]]
@@ -692,7 +692,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Display course work
 ```
 gam print course-work [todrive <ToDriveAttribute>*]
-        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
+        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
         (workids <CourseWorkIDEntity>)|(workstates <CourseWorkStateList>)*
         (orderby <CourseWorkOrderByFieldName> [ascending|descending])*)
         [showcreatoremails|creatoremail] [showcreatornames|creatorname] [showtopicnames]
@@ -753,7 +753,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Display course submissions
 ```
 gam print course-submissions [todrive <ToDriveAttribute>*]
-        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
+        (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] [states <CourseStateList>])
         (workids <CourseWorkIDEntity>)|(workstates <CourseWorkStateList>)*
         (orderby <CourseWorkOrderByFieldName> [ascending|descending])*)
         (submissionids <CourseSubmissionIDEntity>)|(submissionstates <CourseSubmissionStateList>)*) [late|notlate]
