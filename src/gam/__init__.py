@@ -13517,9 +13517,9 @@ def checkServiceAccount(users):
 
   printPassFail = _printCheckStatus
 
-  def authorizeScopes(message):
+  def authorizeScopes(message, extraScopes=()):
     long_url = ('https://admin.google.com/ac/owl/domainwidedelegation'
-                f'?clientScopeToAdd={",".join(sorted(checkScopes))}'
+                f'?clientScopeToAdd={",".join(sorted(set(checkScopes).union(extraScopes)))}'
                 f'&clientIdToAdd={service_account}&overwriteClientId=true')
     if GC.Values[GC.DOMAIN]:
       long_url += f'&dn={GC.Values[GC.DOMAIN]}'
@@ -13730,9 +13730,8 @@ def checkServiceAccount(users):
         authorizeScopes(Msg.SCOPE_AUTHORIZATION_UPDATE_PASSED)
     else:
       # Tack on email scope for more accurate checking
-      checkScopes.append(API.USERINFO_EMAIL_SCOPE)
       setSysExitRC(SCOPES_NOT_AUTHORIZED_RC)
-      authorizeScopes(Msg.SCOPE_AUTHORIZATION_FAILED)
+      authorizeScopes(Msg.SCOPE_AUTHORIZATION_FAILED, [API.USERINFO_EMAIL_SCOPE])
     printBlankLine()
 
 # gam check svcacct <UserTypeEntity> (scope|scopes <APIScopeURLList>)*
