@@ -47677,6 +47677,9 @@ def _getGroupOrgUnitMap():
   f, csvFile, fieldnames = openCSVFileReader(filename)
   keyField = getKeyFieldInfo('keyfield', 'Group')
   dataField = getKeyFieldInfo('datafield', 'OrgUnit')
+  for fieldName in [keyField, dataField]:
+    if fieldName not in fieldnames:
+      csvFieldErrorExit(fieldName, fieldnames)
   groupOrgUnitMap = {}
   for row in csvFile:
     group = row[keyField].strip().lower()
