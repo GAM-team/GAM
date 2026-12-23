@@ -40134,14 +40134,15 @@ def _cleanPolicy(policy, add_warnings, no_appnames, no_idmapping,
                  cd, groups_ci):
   # convert any wordlists into spaced strings to reduce output complexity
   if policy['setting']['type'] == 'settings/detector.word_list':
-    wordList = ''
+    words = []
     for word in policy['setting']['value']['wordList']['words']:
-      wordList += "'"
-      wordList += word.replace("'", r"\'")
-      wordList += "',"
-    if wordList:
-      wordList = wordList[:-1]
-    policy['setting']['value']['wordList'] = wordList
+      if "'" not in word:
+        words.append(f"'{word}'")
+      else:
+# A single quote can not be escaped inside single quotes, use double quotes
+        word = word.replace('\\', '\\\\').replace('"', '\\"')
+        words.append(f'"{word}"')
+    policy['setting']['value']['wordList'] = ','.join(words)
   # get application name for application id
   if policy['setting']['type'] == 'settings/workspace_marketplace.apps_allowlist' and not no_appnames:
     httpObj = getHttpObj(timeout=10)
@@ -40234,7 +40235,7 @@ def doCreateUpdateCIPolicy():
       if policy['setting']['type'] == 'settings/detector.word_list':
         if isinstance(policy['setting']['value']['wordList'], str):
           wordList = policy['setting']['value'].pop('wordList')
-          policy['setting']['value']['wordList']['words'] = shlexSplitList(wordList, dataDelimiter=',')
+          policy['setting']['value']['wordList'] = {'words': shlexSplitList(wordList, dataDelimiter=',')}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg in {'ou', 'org', 'orgunit'}:
