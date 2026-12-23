@@ -53246,8 +53246,6 @@ def doPrintCourses():
     i += 1
     if applyCourseItemFilter and not _courseItemPassesFilter(course, courseItemFilter):
       continue
-    for field in courseShowProperties['skips']:
-      course.pop(field, None)
     courseId = course['id']
     ocroom = _getCourseOwnerSA(croom, course, useOwnerAccess)
     if not ocroom:
@@ -53261,6 +53259,9 @@ def doPrintCourses():
           continue
       if courseShowProperties['ownerName']:
         course['ownerName'] = ownerName
+# Remove skipped fields only now, ownerId is needed above
+    for field in courseShowProperties['skips']:
+      course.pop(field, None)
     if showItemCountOnly:
       itemCount += 1
       continue
