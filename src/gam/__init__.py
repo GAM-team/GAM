@@ -9354,7 +9354,7 @@ class CSVPrintFile():
 
   def SortIndexedTitles(self, titlesList):
     for field in self.indexedTitles:
-      fieldDotN = re.compile(fr'({field}){GC.Values[GC.CSV_OUTPUT_SUBFIELD_DELIMITER]}(\d+)(.*)')
+      fieldDotN = re.compile(fr'({field}){re.escape(GC.Values[GC.CSV_OUTPUT_SUBFIELD_DELIMITER])}(\d+)(.*)')
       indexes = []
       subtitles = []
       for i, v in enumerate(titlesList):
