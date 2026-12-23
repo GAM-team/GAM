@@ -32730,6 +32730,8 @@ def getUpdateDeleteCIDeviceOptions(entityType, count, action, doit, actionChoice
     myarg = getArgument()
     if not action and myarg == 'action':
       action = getChoice(actionChoices)
+      if action == 'cancelwipe':
+        action = 'cancelWipe' # The API method name
     elif action == 'wipe' and myarg == 'removeresetlock':
       kwargs = {'body': {'removeResetLock': True}}
     elif myarg == 'doit':
