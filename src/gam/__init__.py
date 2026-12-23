@@ -25425,20 +25425,23 @@ CROS_COMMAND_TIME_OBJECTS = {'executeTime', 'issueTime', 'commandExpireTime'}
 def displayCrOSCommandResult(cd, deviceId, commandId, checkResultRetries, i, count, csvPF, addCSVData):
   Ind.Increment()
   try:
-    for _ in range(0, checkResultRetries):
+    for retry in range(1, checkResultRetries+1):
       time.sleep(2)
       result = callGAPI(cd.customer().devices().chromeos().commands(), 'get',
                         throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
                         customerId=GC.Values[GC.CUSTOMER_ID], deviceId=deviceId, commandId=commandId)
+      final = result.get('state') in CROS_COMMAND_FINAL_STATES
       if csvPF:
+# One row per command: the final state, or the last state seen
+        if not final and retry < checkResultRetries:
+          continue
         result['deviceId'] = deviceId
         if addCSVData:
           result.update(addCSVData)
         csvPF.WriteRowTitles(flattenJSON(result, timeObjects=CROS_COMMAND_TIME_OBJECTS))
         break
       showJSON(None, result, timeObjects=CROS_COMMAND_TIME_OBJECTS)
-      state = result.get('state')
-      if state in CROS_COMMAND_FINAL_STATES:
+      if final:
         break
   except (GAPI.invalidArgument, GAPI.badRequest, GAPI.notFound, GAPI.forbidden) as e:
     entityActionFailedWarning([Ent.CROS_DEVICE, deviceId, Ent.COMMAND_ID, commandId], str(e), i, count)
