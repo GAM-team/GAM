@@ -58729,6 +58729,10 @@ def getSharedDriveEntity():
     pass
   else:
     fileIdEntity['shareddrive']['driveId'] = myarg
+# An empty value (shareddrive:) would be treated as no Shared Drive, so the command would act on My Drive
+  if not fileIdEntity['shareddrive']['driveId'] and not fileIdEntity.get('shareddrivename'):
+    Cmd.Backup()
+    emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
   return fileIdEntity
 
 def _convertSharedDriveNameToId(drive, user, i, count, fileIdEntity, useDomainAdminAccess=False):
