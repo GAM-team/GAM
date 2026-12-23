@@ -2704,7 +2704,7 @@ def entityActionFailedWarning(entityValueList, errMessage, i=0, count=0):
 
 def entityModifierItemValueListActionFailedWarning(entityValueList, modifier, infoTypeValueList, errMessage, i=0, count=0):
   setSysExitRC(ACTION_FAILED_RC)
-  writeStdout(formatKeyValueList(Ind.Spaces(),
+  writeStderr(formatKeyValueList(Ind.Spaces(),
                                  Ent.FormatEntityValueList(entityValueList)+[f'{Act.ToPerform()} {modifier}', None]+Ent.FormatEntityValueList(infoTypeValueList)+[Act.Failed(), errMessage],
                                  currentCountNL(i, count)))
 
@@ -2735,7 +2735,8 @@ def entityActionNotPerformedWarning(entityValueList, errMessage, i=0, count=0):
                                  currentCountNL(i, count)))
 
 def entityItemValueListActionNotPerformedWarning(entityValueList, infoTypeValueList, errMessage, i=0, count=0):
-  writeStdout(formatKeyValueList(Ind.Spaces(),
+  setSysExitRC(ACTION_NOT_PERFORMED_RC)
+  writeStderr(formatKeyValueList(Ind.Spaces(),
                                  Ent.FormatEntityValueList(entityValueList)+[Act.NotPerformed(), '']+Ent.FormatEntityValueList(infoTypeValueList)+[errMessage],
                                  currentCountNL(i, count)))
 
