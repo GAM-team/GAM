@@ -3457,7 +3457,7 @@ def openCSVFileReader(filename, fieldnames=None):
   if not checkArgumentPresent('endcsv') and checkArgumentPresent('fields'):
     fieldnames = shlexSplitList(getString(Cmd.OB_FIELD_NAME_LIST))
   try:
-    csvFile = CSVRowReader(f, fieldnames=fieldnames,
+    csvFile = CSVRowReader(f, fieldnames=fieldnames, restval='',
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
