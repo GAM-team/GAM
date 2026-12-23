@@ -48121,7 +48121,9 @@ def getUserAttributes(cd, updateCmd, noUid=False):
     elif updateCmd and myarg == 'setchangepasswordoncreate':
       parameters['setChangePasswordOnCreate'] = getBoolean()
     elif updateCmd and myarg in {'immutableous', 'immutableorgs', 'immutableorgunitpaths'}:
-      parameters['immutableOUs'] = set(getEntityList(Cmd.OB_ORGUNIT_ENTITY, shlexSplit=True))
+# OU paths are not case sensitive and may be given without the leading /
+      parameters['immutableOUs'] = {makeOrgUnitPathAbsolute(ou).lower()
+                                    for ou in getEntityList(Cmd.OB_ORGUNIT_ENTITY, shlexSplit=True) if ou.strip()}
     elif not updateCmd and myarg == 'addnumericsuffixonduplicate':
       parameters['addNumericSuffixOnDuplicate'] = getInteger(minVal=0, default=0)
     elif not updateCmd and myarg in {'license', 'licence', 'licenses', 'licences'}:
@@ -48708,10 +48710,14 @@ def updateUsers(entityList):
           result = callGAPI(cd.users(), 'get',
                             throwReasons=GAPI.USER_GET_THROW_REASONS,
                             userKey=userKey, fields='orgUnitPath')
-          if result['orgUnitPath'] in parameters['immutableOUs']:
+          if result['orgUnitPath'].lower() in parameters['immutableOUs']:
             body.pop('orgUnitPath')
-        except Exception:
-          pass
+        except GAPI.userNotFound:
+          pass # The update will report it
+        except (GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.badRequest,
+                GAPI.backendError, GAPI.systemError) as e:
+# The user might be in an immutable OU, so don't move them
+          entityActionNotPerformedWarning([Ent.USER, user, Ent.ORGANIZATIONAL_UNIT, body.pop('orgUnitPath')], str(e), i, count)
       if body:
         if 'primaryEmail' in body and parameters['verifyNotInvitable']:
           isInvitableUser, ci = _getIsInvitableUser(ci, body['primaryEmail'])
