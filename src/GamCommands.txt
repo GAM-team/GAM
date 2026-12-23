@@ -2611,7 +2611,7 @@ gam <CrOSTypeEntity> update <CrOSAttribute>+ [quickcrosmove [<Boolean>]] [nobatc
 <CrOSListFieldNameList> ::= "<CrOSListFieldName>(,<CrOSListFieldName>)*"
 
 <CrOSOrderByFieldName> ::=
-        lastsync|location|notes|serialnumber|status|supportenddate|user
+        lastsync|location|notes|serialnumber|status|user
 
 gam info cros <CrOSEntity>
         [basic|full|allfields] <CrOSFieldName>* [fields <CrOSFieldNameList>]
