@@ -8766,7 +8766,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
       if rowDateTimeFilterMatch(filterVal[2] == 'date', filterVal[3], filterVal[4]):
         return True
     elif filterVal[2] in {'daterange', 'timerange'}:
-      if rowDateTimeRangeFilterMatch(filterVal[2] == 'date', filterVal[3], filterVal[4], filterVal[5]):
+      if rowDateTimeRangeFilterMatch(filterVal[2] == 'daterange', filterVal[3], filterVal[4], filterVal[5]):
         return True
     elif filterVal[2] == 'timeofdayrange':
       if rowTimeOfDayRangeFilterMatch(filterVal[3], filterVal[4], filterVal[5]):
