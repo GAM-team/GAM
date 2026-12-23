@@ -11409,7 +11409,7 @@ def doBatch(threadBatch=False):
           continue
         cmd = argv[0].strip().lower()
         if cmd == Cmd.DATETIME_CMD:
-          if len(argv) == 2:
+          if len(argv) == 2 and validTimeFormat(argv[1]):
             kwValues['datetime'] = todaysTime().strftime(argv[1])
           else:
             writeStderr(f'Command: >>>{Cmd.QuotedArgumentList([argv[0]])}<<< {Cmd.QuotedArgumentList(argv[1:])}\n')
@@ -59429,6 +59429,9 @@ def getDriveFileAttribute(myarg, body, parameters, updateCmd):
     parameters[DFA_TIMESTAMP] = getBoolean()
   elif myarg == 'timeformat':
     parameters[DFA_TIMEFORMAT] = getString(Cmd.OB_DATETIME_FORMAT, minLen=0)
+    if not validTimeFormat(parameters[DFA_TIMEFORMAT]):
+      Cmd.Backup()
+      invalidArgumentExit(Cmd.OB_DATETIME_FORMAT)
   elif getDriveFileCopyAttribute(myarg, body, parameters):
     pass
   else:
@@ -78398,6 +78401,9 @@ def printShowMessagesThreads(users, entityType):
         dateHeaderFormat = IS08601_TIME_FORMAT
       elif dateHeaderFormat == 'rfc2822':
         dateHeaderFormat = RFC2822_TIME_FORMAT
+      elif not validTimeFormat(dateHeaderFormat):
+        Cmd.Backup()
+        invalidArgumentExit(Cmd.OB_STRING)
     elif myarg == 'dateheaderconverttimezone':
       dateHeaderConvertTimezone = getBoolean()
       if not dateHeaderFormat:
