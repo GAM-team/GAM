@@ -2366,17 +2366,20 @@ def getJSON(deleteFields, allowList=False):
     argstr = Cmd.Current()
 #    argstr = Cmd.Current().replace(r'\\"', r'\"')
     Cmd.Advance()
+    if encoding != UTF8:
+      try:
+        argstr = argstr.encode(encoding).decode(UTF8)
+      except (LookupError, UnicodeError):
+# The argument was already decoded correctly, use it as is
+        pass
     try:
-      if encoding == UTF8:
-        jsonData = json.loads(argstr)
-      else:
-        jsonData = json.loads(argstr.encode(encoding).decode(UTF8))
+      jsonData = json.loads(argstr)
     except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
-      usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{str(e)}: {argstr}')
     if not _validJSONType(jsonData):
       Cmd.Backup()
-      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr}')
   else:
     fileLocation = Cmd.Location()
     filename = getString(Cmd.OB_FILE_NAME)
