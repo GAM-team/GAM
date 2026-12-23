@@ -15175,14 +15175,10 @@ def doReport():
                     myvalue = value
                   if mycount and myvalue:
                     values.append(f'{myvalue}:{mycount}')
-                value = ' '.join(values)
               elif 'version_number' in subitem and 'num_devices' in subitem:
                 values.append(f'{subitem["version_number"]}:{subitem["num_devices"]}')
-              else:
-                continue
-              value = ' '.join(sorted(values, reverse=True))
             csvPF.AddTitles(name)
-            row['name'] = value
+            row[name] = ' '.join(sorted(values, reverse=True))
     csvPF.WriteRow(row)
     return (True, lastDate)
 
