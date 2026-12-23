@@ -59554,7 +59554,10 @@ def printDriveActivity(users):
     elif myarg in {'consolidationstrategy', 'groupingstrategy'}:
       strategy = getChoice(CONSOLIDATION_GROUPING_STRATEGY_CHOICE_MAP, mapChoice=True)
     elif myarg == 'idmapfile':
-      f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      f, csvFile, fieldnames = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      for fieldName in ['id', 'primaryEmail']:
+        if fieldName not in fieldnames:
+          csvFieldErrorExit(fieldName, fieldnames)
       for row in csvFile:
         userInfo[row['id']] = (row['primaryEmail'], row.get('name.fullName', UNKNOWN))
       closeFile(f)
