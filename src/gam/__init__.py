@@ -16208,7 +16208,7 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
                            userKey=user, projection='custom', customFieldMask=tagReplacements['customFieldMask'], fields=tagReplacements['fields'])
       except (GAPI.userNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.badRequest, GAPI.backendError, GAPI.systemError):
         entityUnknownWarning(Ent.USER, user, i, count)
-        return
+        return False
     else:
       results = {'primaryEmail': user}
   userName, domain = splitEmailAddress(user)
@@ -16281,6 +16281,7 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
     trregex = tag.get('trregex', None)
     if trregex is not None:
       tag['value'] = re.sub(trregex[0], trregex[1], tag['value'])
+  return True
 
 RTL_PATTERN = re.compile(r'(?s){RTL}.*?{/RTL}')
 RT_PATTERN = re.compile(r'(?s){RT}.*?{/RT}')
@@ -77691,7 +77692,8 @@ def _draftImportInsertMessage(users, operation):
     if not emlFile:
       if tagReplacements['tags']:
         if tagReplacements['subs']:
-          _getTagReplacementFieldValues(user, i, count, tagReplacements)
+          if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+            continue
         tmpText = _processTagReplacements(tagReplacements, msgText)
         tmpHTML = _processTagReplacements(tagReplacements, msgHTML)
       if attachments or embeddedImages:
@@ -80334,7 +80336,8 @@ def createUpdateSendAs(users):
     if not gmail:
       continue
     if signature is not None and tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       kwargs['body']['signature'] = _processSignature(tagReplacements, signature, html)
     _processSendAs(user, i, count, Ent.SENDAS_ADDRESS, emailAddress, i, count, gmail, ['create', 'patch'][updateCmd], False, **kwargs)
 
@@ -81147,7 +81150,8 @@ def setSignature(users):
     if not gmail:
       continue
     if tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       body['signature'] = _processSignature(tagReplacements, signature, html)
     if primary:
       try:
@@ -81269,7 +81273,8 @@ def setVacation(users):
     if not gmail:
       continue
     if (message or subject) and tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       if message:
         body[responseBodyType] = _processTagReplacements(tagReplacements, message)
       if subject:
