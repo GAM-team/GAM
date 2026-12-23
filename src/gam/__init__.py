@@ -14670,7 +14670,7 @@ def doReportUsage():
     return selectorChoices
 
   def validateYYYYMMDD(argstr):
-    if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+    if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
       if argstr == 'NOW':
         argstr = 'TODAY'
       deltaDate = getDelta(argstr, DELTA_DATE_PATTERN)
@@ -77710,6 +77710,8 @@ def _draftImportInsertMessage(users, operation):
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
           value = _substituteForUser(value, user, userName)
+# Replace a header already set by the MIME classes, such as Content-Type
+        del message[header]
         message[header] = Header()
         if header in SMTP_ADDRESS_HEADERS:
           match = SMTP_NAME_ADDRESS_PATTERN.match(value.strip())
