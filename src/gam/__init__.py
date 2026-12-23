@@ -57441,7 +57441,6 @@ def updateCalendarAttendees(users):
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg in {'csv', 'csvfile'}:
-      errors = 0
       f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME), fieldnames=['addr', 'op', 'optional', 'status'])
       for row in csvFile:
         updAddr = row['addr']
