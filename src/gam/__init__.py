@@ -74870,6 +74870,8 @@ def createSheet(users):
           entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], parentMsg, i, count)
           Act.Set(action)
         continue
+      if parentMsg != Act.SUCCESS:
+        setSysExitRC(ACTION_FAILED_RC)
       if FJQC.formatJSON:
         printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'parentId': parentId, 'parentAssignment': parentMsg, 'JSON': result},
                              ensure_ascii=False, sort_keys=False))
