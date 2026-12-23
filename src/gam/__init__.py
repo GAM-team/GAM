@@ -2371,9 +2371,10 @@ def getJSON(deleteFields, allowList=False):
         jsonData = json.loads(argstr)
       else:
         jsonData = json.loads(argstr.encode(encoding).decode(UTF8))
-    except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
+    except (LookupError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
-      usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+# argstr as typed: re-encoding it is what may have failed
+      usageErrorExit(f'{str(e)}: {argstr}')
     if not _validJSONType(jsonData):
       Cmd.Backup()
       usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
@@ -48043,6 +48044,8 @@ def getUserAttributes(cd, updateCmd, noUid=False):
     if (itemName in body) and (body[itemName] is None):
       del body[itemName]
     body.setdefault(itemName, [])
+    if checkBlankField is not None and checkBlankField not in itemValue:
+      missingArgumentExit(checkBlankField)
     if checkBlankField is None or itemValue[checkBlankField]:
 # Throw an error if multiple items are marked primary
       if itemValue.get('primary', False):
