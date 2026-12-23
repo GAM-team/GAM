@@ -6907,7 +6907,8 @@ def _validateDeviceQuery(entityType, query):
   else:
     qfield = ''
     qvalue = query
-  if (qfield and not qvalue) or ('?' in query):
+# A blank query or value could select every device
+  if (not query.strip()) or (qfield and not qvalue.strip()) or ('?' in query):
     Cmd.Backup()
     usageErrorExit(Msg.INVALID_DEVICE_QUERY.format(Ent.Singular(entityType), query))
 
