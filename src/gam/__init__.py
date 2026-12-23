@@ -50611,7 +50611,7 @@ def _getIsInvitableUser(ci, email):
     result = callGAPI(ci.customers().userinvitations(), 'isInvitableUser',
                       throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                       name=name)
-    return (result['isInvitableUser'], ci)
+    return (result.get('isInvitableUser', False), ci) # the API leaves out a false value
   except GAPI.notFound:
     return (False, ci)
   except (GAPI.invalid, GAPI.invalidArgument, GAPI.permissionDenied):
