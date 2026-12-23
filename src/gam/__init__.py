@@ -73269,6 +73269,7 @@ def processDataStudioPermissions(users):
     action = Act.ADD
   modifier = DATASTUDIO_PERMISSION_MODIFIER_MAP[action]
   parameters, assetTypes = initDataStudioAssetSelectionParameters()
+  OBY = OrderBy(DATASTUDIO_ASSETS_ORDERBY_CHOICE_MAP, ascendingKeyword='ascending', descendingKeyword='')
   permissions = {}
   assetIdEntity = None
   showDetails = True
@@ -73276,6 +73277,8 @@ def processDataStudioPermissions(users):
     myarg = getArgument()
     if getDataStudioAssetSelectionParameters(myarg, parameters, assetTypes):
       pass
+    elif myarg == 'orderby':
+      OBY.GetChoice()
     elif myarg in {'assetid', 'assetids'}:
       assetIdEntity = getUserObjectEntity(Cmd.OB_USER_ENTITY, Ent.DATASTUDIO_ASSETID)
     elif myarg == 'role':
@@ -73302,7 +73305,7 @@ def processDataStudioPermissions(users):
     if not ds:
       continue
     if assetIdEntity is None:
-      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', None)
+      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', OBY.orderBy)
       if assets is None:
         continue
     entityPerformActionSubItemModifierNumItems([Ent.USER, user], Ent.DATASTUDIO_PERMISSION, modifier, jcount, Ent.DATASTUDIO_ASSET, i, count)
@@ -73359,6 +73362,7 @@ def printShowDataStudioPermissions(users):
   FJQC = FormatJSONQuoteChar(csvPF)
   delimiter = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER]
   parameters, assetTypes = initDataStudioAssetSelectionParameters()
+  OBY = OrderBy(DATASTUDIO_ASSETS_ORDERBY_CHOICE_MAP, ascendingKeyword='ascending', descendingKeyword='')
   assetIdEntity = None
   role = None
   while Cmd.ArgumentsRemaining():
@@ -73367,6 +73371,8 @@ def printShowDataStudioPermissions(users):
       csvPF.GetTodriveParameters()
     elif getDataStudioAssetSelectionParameters(myarg, parameters, assetTypes):
       pass
+    elif myarg == 'orderby':
+      OBY.GetChoice()
     elif myarg in {'assetid', 'assetids'}:
       assetIdEntity = getUserObjectEntity(Cmd.OB_USER_ENTITY, Ent.DATASTUDIO_ASSETID)
     elif myarg == 'role':
@@ -73382,7 +73388,7 @@ def printShowDataStudioPermissions(users):
     if not ds:
       continue
     if assetIdEntity is None:
-      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', None)
+      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', OBY.orderBy)
       if assets is None:
         continue
     if not csvPF:
