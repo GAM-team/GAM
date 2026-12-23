@@ -7421,7 +7421,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             entitySet.add(email)
             entityList.append(email)
       else:
-        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, groupEmail)
+        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, group)
   elif entityType in {Cmd.ENTITY_CIGROUP_USERS}:
     ci = buildGAPIObject(API.CLOUDIDENTITY_GROUPS)
     groups = convertEntityToList(entity)
