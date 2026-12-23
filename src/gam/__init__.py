@@ -66796,7 +66796,9 @@ def moveDriveFile(users):
     elif copyMoveOptions['duplicateFolders'] == DUPLICATE_FOLDER_MERGE:
       newFolderNameLower = newFolderName.lower()
       for target in targetChildren:
-        if not target.get('processed', False) and newFolderNameLower == target['name'].lower() and sourceMimeType == target['mimeType']:
+# A folder being moved can't be a merge target: it is deleted once its contents have moved
+        if (not target.get('processed', False) and newFolderNameLower == target['name'].lower() and sourceMimeType == target['mimeType'] and
+            target['id'] not in movingFolders):
           target['processed'] = True
           if target['capabilities']['canAddChildren']:
             newFolderId = target['id']
@@ -67051,6 +67053,7 @@ def moveDriveFile(users):
                            source, targetChildren, newFolderName, newParentId, newParentName, mergeParentModifiedTime, atTop):
     folderId = source['id']
     startItemsLeftBehind = itemsLeftBehind[0]
+    movingFolders.add(folderId)
     newFolderId, newFolderName, existingTargetFolder, status = _cloneFolderMove(drive, user, i, count, j, jcount,
                                                                                 source, targetChildren, newFolderName,
                                                                                 newParentId, newParentName, mergeParentModifiedTime,
@@ -67172,6 +67175,7 @@ def moveDriveFile(users):
   newParentsSpecified = False
   movedFiles = {}
   itemsLeftBehind = [0]
+  movingFolders = set()
   verifyOrganizer = True
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
