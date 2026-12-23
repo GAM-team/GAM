@@ -163,9 +163,9 @@
   downloadrestrictions.effectivedownloadrestrictionwithcontext
 
 <ClassificationLabelInfoSubfieldName> ::=
-        labels.id|              # modifiedByMe
-        labels.revisionid|      # copyRequiresWriterPermission
-        labels.fields           # viewedByMe
+        labelinfo.id|
+        labelinfo.revisionid|
+        labelinfo.fields
 
 <ClassificationLabelsSubfieldName~> ::=
         labels.modified|        # modifiedByMe
@@ -236,8 +236,8 @@
 
 <DriveShortcutDetailsSubfieldName> ::=
         shortcutdetails.targetid|
-        shortcutdetails.targetmimetype
-        shortcutdetails.resourcekey
+        shortcutdetails.targetmimetype|
+        shortcutdetails.resourcekey|shortcutdetails.targetresourcekey
 ```
 ```
 <DriveFieldName> ::=
