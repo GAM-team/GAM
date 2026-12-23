@@ -6097,7 +6097,7 @@ def callGDataPages(service, function,
       pageItems = 0
     if pageMessage:
       show_message = pageMessage.replace(TOTAL_ITEMS_MARKER, str(totalItems))
-      writeGotMessage(show_message.format(Ent.ChooseGetting(totalItems)))
+      writeGotMessage(show_message.replace('{0}', str(Ent.ChooseGetting(totalItems))))
     if nextLink is None:
       if pageMessage and (pageMessage[-1] != '\n'):
         writeStderr('\r\n')
