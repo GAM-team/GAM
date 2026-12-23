@@ -37370,6 +37370,11 @@ def infoGroups(entityList):
               (not checkShowCategory or _checkMemberCategory(member, memberDisplayOptions))):
             members.append(member)
       if FJQC.formatJSON:
+        if settings and not showDeprecatedAttributes:
+          for attributes in [GROUP_DISCOVER_ATTRIBUTES, GROUP_ASSIST_CONTENT_ATTRIBUTES, GROUP_MODERATE_CONTENT_ATTRIBUTES,
+                             GROUP_MODERATE_MEMBERS_ATTRIBUTES, GROUP_DEPRECATED_ATTRIBUTES]:
+            for attr in attributes.values():
+              settings.pop(attr[0], None)
         basic_info.update(settings)
         if cigInfo:
           basic_info['cloudIdentity'] = cigInfo
