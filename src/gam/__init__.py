@@ -44153,6 +44153,8 @@ def doCalendarsMoveEvents(calIds):
 def doCalendarsMoveEventsOld(calIds):
   calendarEventEntity = initCalendarEventEntity()
   parameters, newCalId = _getCalendarMoveEventsOptions(calendarEventEntity)
+  if newCalId is None:
+    missingChoiceExit(['destination'])
   if not checkCalendarExists(None, newCalId, 0, 0, True):
     return
   _moveCalendarEvents(None, None, None, calIds, len(calIds), calendarEventEntity, newCalId, parameters)
