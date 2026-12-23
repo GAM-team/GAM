@@ -36556,7 +36556,8 @@ def doUpdateGroups():
       if body:
         try:
           group = callGAPI(cd.groups(), 'update',
-                           throwReasons=GAPI.GROUP_UPDATE_THROW_REASONS, retryReasons=GAPI.GROUP_GET_RETRY_REASONS,
+                           throwReasons=GAPI.GROUP_UPDATE_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.SYSTEM_ERROR, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
+                           retryReasons=GAPI.GROUP_GET_RETRY_REASONS,
                            groupKey=group, body=body, fields='email')['email']
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.backendError, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput,
                 GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.forbidden) as e:
