@@ -3321,7 +3321,7 @@ def getGSheetData():
 # Check for HTTP error or HTML error message instead of data
       if resp.status == 200 and content[0:15] != b'<!DOCTYPE html>':
         break
-      tg = HTML_TITLE_PATTERN.match(content[0:600].decode('utf-8'))
+      tg = HTML_TITLE_PATTERN.match(content[0:600].decode('utf-8', errors='replace'))
       errMsg = tg.group(1) if tg else f'{resp.status}: {resp.reason}'
       getGDocSheetDataRetryWarning([Ent.USER, user, Ent.SPREADSHEET, result['name'], sheetEntity['sheetType'], sheetEntity['sheetValue']], errMsg, n, triesLimit)
       time.sleep(20)
