@@ -43347,7 +43347,7 @@ def _getCalendarEventAttribute(myarg, body, parameters, function):
   elif myarg in  {'start', 'starttime'}:
     body['start'] = getEventTime()
   elif myarg in {'originalstart', 'originalstarttime'}:
-    body['originalStart'] = getEventTime()
+    body['originalStartTime'] = getEventTime()
   elif myarg in {'end', 'endtime'}:
     body['end'] = getEventTime()
   elif myarg == 'allday':
