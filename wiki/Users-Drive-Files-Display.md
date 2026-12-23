@@ -167,7 +167,7 @@
         labelinfo.revisionid|
         labelinfo.fields
 
-<ClassificationLabelsSubfieldName~> ::=
+<ClassificationLabelsSubfieldName> ::=
         labels.modified|        # modifiedByMe
         labels.restricted|      # copyRequiresWriterPermission
         labels.starred|         # starred
