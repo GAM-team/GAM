@@ -69197,15 +69197,7 @@ def transferOwnership(users):
                      fileId=xferFileId, permissionId=permissionId, transferOwnership=True, body=body, fields='')
             entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_TO, None, [Ent.USER, newOwner], k, kcount)
           else:
-            if changeParents and entityType != Ent.DRIVE_SHORTCUT:
-              callGAPI(drive.files(), 'delete',
-                       throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
-                       fileId=xferFileId, supportsAllDrives=True)
-              action = Act.Get()
-              Act.Set(Act.DELETE_SHORTCUT)
-              entityActionPerformed(kvList, k, kcount)
-              Act.Set(action)
-            else:
+            if not changeParents or entityType == Ent.DRIVE_SHORTCUT:
               entityActionNotPerformedWarning(kvList, Msg.NOT_APPROPRIATE, k, kcount)
         except GAPI.permissionNotFound:
           # this might happen if target user isn't explicitly in ACL (i.e. shared with anyone)
@@ -69260,7 +69252,7 @@ def transferOwnership(users):
                 Act.Set(action)
           else:
             if changeParents and 'addParents' in fileInfo and entityType != Ent.DRIVE_SHORTCUT:
-              body = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
+              shortcutBody = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
                       'parents': [fileInfo['addParents']], 'shortcutDetails': {'targetId': fileInfo['shortcutDetails']['targetId']}}
               callGAPI(targetDrive.files(), 'create',
                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
@@ -69268,14 +69260,24 @@ def transferOwnership(users):
                                                                    GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                    GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID,
                                                                    GAPI.TARGET_USER_ROLE_LIMITED_BY_LICENSE_RESTRICTION],
-                                body=body, fields='id', supportsAllDrives=True)
+                                body=shortcutBody, fields='id', supportsAllDrives=True)
+              action = Act.Get()
               Act.Set(Act.CREATE_SHORTCUT)
               entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_IN, None, [Ent.DRIVE_FOLDER, fileInfo['addParents']], k, kcount)
+              Act.Set(action)
+              kvList = [Ent.USER, user, entityType, fileDesc]
+              callGAPI(drive.files(), 'delete',
+                       throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
+                       fileId=xferFileId, supportsAllDrives=True)
+              Act.Set(Act.DELETE_SHORTCUT)
+              entityActionPerformed(kvList, k, kcount)
               Act.Set(action)
         except GAPI.fileNotFound:
           entityActionFailedWarning(kvList, Msg.DOES_NOT_EXIST, k, kcount)
         except (GAPI.forbidden, GAPI.cannotAddParent, GAPI.insufficientPermissions, GAPI.insufficientParentPermissions,
-                GAPI.invalid, GAPI.badRequest, GAPI.unknownError) as e:
+                GAPI.invalid, GAPI.badRequest, GAPI.unknownError, GAPI.internalError, GAPI.insufficientFilePermissions,
+                GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed, GAPI.teamDriveFileLimitExceeded,
+                GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.targetUserRoleLimitedByLicenseRestriction) as e:
           entityActionFailedWarning(kvList, str(e), k, kcount)
         except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
           userDriveServiceNotEnabledWarning(newOwner, str(e), 0, 0)
