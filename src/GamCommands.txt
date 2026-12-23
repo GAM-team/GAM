@@ -367,7 +367,7 @@ If an item contains spaces, it should be surrounded by ".
         See: https://docs.python.org/3/library/re.html
 <REMatchPattern> ::= <RegularExpression>
 <RESearchPattern> ::= <RegularExpression>
-<RESubstitution> ::= <String>>
+<RESubstitution> ::= <String>
 <ProjectID> ::= <String>
         Must match this Python Regular Expression: [a-z][a-z0-9-]{4,28}[a-z0-9]
 <ServiceAccountName> ::= <String>
@@ -1203,7 +1203,7 @@ Specify a collection of items by directly specifying them; the item type is dete
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 <DriveFilePermissionEntity> ::=
         <DriveFilePermissionList> |
         <JSONData> |
@@ -1374,7 +1374,7 @@ For redirect csv, the optional arguments can be specfified in any order but `tod
 must be last.
 
 <Redirect> ::=
-        redirect csv <FileName> [delayopen] multiprocess] [append] [noheader] [charset <Charset>]
+        redirect csv <FileName> [delayopen] [multiprocess] [append] [noheader] [charset <Charset>]
                      [columndelimiter <Character>] [quotechar <Character>] [noescapechar [<Boolean>]]
                      [sortheaders <StringList>] [timestampcolumn <String>] [transpose [<Boolean>]]
                      [todrive <ToDriveAttribute>*] |
@@ -1562,9 +1562,9 @@ gam print privileges [todrive <ToDriveAttribute>*]
 gam show privileges
 
 <Privilege> ::= <String>
-<PrivilegeList> ::= "<Privilege>(,<Privilege)*"
+<PrivilegeList> ::= "<Privilege>(,<Privilege>)*"
 <RoleAssignmentID> ::= <String>
-<RoleItem> ::= id:<String>|uid:<string>|<String>
+<RoleItem> ::= id:<String>|uid:<String>|<String>
 
 gam create adminrole <String> [description <String>]
         privileges all|all_ou|<PrivilegeList>|(select <FileSelector>|<CSVFileSelector>)|<JSONData>
@@ -2173,7 +2173,7 @@ gam info chatevent name <ChatEvent>
         (annotatedassetid|asset|assetid <String>)|
         (annotatedlocation|location <String>)|
         (annotatednotes|notes <String>)|(updatenotes <String>)|
-        (annotateduser|user <String>
+        (annotateduser|user <String>)
 
 <BrowserFieldName> ::=
         annotatedassetid|asset|assetid|
@@ -2239,7 +2239,7 @@ gam info browser <BrowserPermanentID>
          (rawfields "<BrowserFieldNameList>"))
         [formatjson]
 gam show browsers
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
+        (([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>)])|(select <BrowserEntity>))
         [querytime<String> <Time>]
         [orderby <BrowserOrderByFieldName> [ascending|descending]]
         (basic|allfields|full|annotated | 
@@ -2247,7 +2247,7 @@ gam show browsers
          (rawfields "<BrowserFieldNameList>"))
         [formatjson]
 gam print browsers [todrive <ToDriveAttribute>*]
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
+        (([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>)])|(select <BrowserEntity>))
         [querytime<String> <Time>]
         [orderby <BrowserOrderByFieldName> [ascending|descending]]
         (basic|allfields|full|annotated | 
@@ -2281,12 +2281,12 @@ gam info browsertoken <TokenPermanentID>
         <BrowserTokenFieldName>* [fields <BrowserTokenFieldNameList>]
         [formatjson]
 gam show browsertokens
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken>)|(queries <QueryBrowserTokenList>)))
+        [ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken>)|(queries <QueryBrowserTokenList>)]
         [querytime<String> <Time>]
         <BrowserTokenFieldName>* [fields <BrowserTokenFieldNameList>]
         [formatjson]
 gam print browsertokens [todrive <ToDriveAttribute>*]
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken>)|(queries <QueryBrowserTokenList>)))
+        [ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken>)|(queries <QueryBrowserTokenList>)]
         [querytime<String> <Time>]
         <BrowserTokenFieldName>* [fields <BrowserTokenFieldNameList>]
         [formatjson [quotechar <Character>]]
@@ -2657,7 +2657,7 @@ Print fields for specified CrOS devices.
 gam print cros [todrive <ToDriveAttribute>*] select <CrOSTypeEntity>
         [orderby <CrOSOrderByFieldName> [ascending|descending]]
         [basic|full|allfields] <CrOSFieldName>* [fields <CrOSFieldNameList>]
-        [nolists|(<CrOSListFieldName>* [onerow])
+        [nolists|(<CrOSListFieldName>* [onerow])]
         [start <Date>] [end <Date>] [listlimit <Number>]
         [reverselists <CrOSListFieldNameList>]
         [timerangeorder ascending|descending] [showdvrsfp]
@@ -3730,7 +3730,7 @@ gam show domainaliases|aliasdomains
         [updated_min <Date>]
 
 gam create contact <ContactAttribute>+
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 gam update contacts <ContactEntity>|<ContactSelection> <ContactAttribute>+
 gam clear contacts <ContactEntity>|<ContactSelection>
         [emailclearpattern <REMatchPattern>] [emailcleartype work|home|other|<String>]
@@ -4692,13 +4692,13 @@ gam info printer <PrinterID>
 gam show printers
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
-        [filter <String>] [showinherited [<Boolean>]
+        [filter <String>] [showinherited [<Boolean>]]
         [fields <PrinterFieldNameList>]
         [formatjson]
 gam print printers [todrive <ToDriveAttribute>*]
         [(ou <OrgUnitItem>)|(ou_and_children <OrgUnitItem>)|
          (ous <OrgUnitList>)|(ous_and_children <OrgUnitList>)]
-        [filter <String>] [showinherited [<Boolean>]
+        [filter <String>] [showinherited [<Boolean>]]
         [fields <PrinterFieldNameList>] [formatjson [quotechar <Character>]]
 
 gam show printermodels
@@ -5247,7 +5247,7 @@ gam <UserTypeEntity> show shareddrives
             [typelist|nottypelist <DriveFileACLTypeList>] [rolelist|notrolelist <DriveFileACLRoleList>]
             [allowfilediscovery|withlink <Boolean>]
             [emailaddress <RegularExpression>] [emailaddressList <EmailAddressList>]
-            [permissionidlist <PermissionIDList>
+            [permissionidlist <PermissionIDList>]
             [name|displayname <String>]
             [domain|notdomain <RegularExpression>] [domainlist|notdomainlist <DomainNameList>]
             [expirationstart <Time>] [expirationend <Time>]
@@ -5306,7 +5306,7 @@ gam show drivefileacls <SharedDriveEntityAdmin>
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [includepermissionsforview published]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [showtitles|(addtitle <String>)]]
+        [showtitles|(addtitle <String>)]
         (orderby <DriveFileOrderByFieldName> [ascending|descending])*
         [formatjson]
 gam print drivefileacls <SharedDriveEntityAdmin> [todrive <ToDriveAttribute>*]
@@ -5314,7 +5314,7 @@ gam print drivefileacls <SharedDriveEntityAdmin> [todrive <ToDriveAttribute>*]
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [includepermissionsforview published]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [showtitles|(addtitle <String>)]]
+        [showtitles|(addtitle <String>)]
         (orderby <DriveFileOrderByFieldName> [ascending|descending])*
         (addcsvdata <FieldName> <String>)* [includecsvdatainjson [<Boolean>]]
         [formatjson [quotechar <Character>]]
@@ -5351,7 +5351,7 @@ gam <UserTypeEntity> show drivefileacls <SharedDriveEntityAdmin> adminaccess
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [includepermissionsforview published]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [showtitles|(addtitle <String>)]]
+        [showtitles|(addtitle <String>)]
         (orderby <DriveFileOrderByFieldName> [ascending|descending])*
         [formatjson]
 gam <UserTypeEntity> print drivefileacls <SharedDriveEntityAdmin> [todrive <ToDriveAttribute>*] adminaccess
@@ -5359,7 +5359,7 @@ gam <UserTypeEntity> print drivefileacls <SharedDriveEntityAdmin> [todrive <ToDr
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [includepermissionsforview published]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [showtitles|(addtitle <String>)]]
+        [showtitles|(addtitle <String>)]
         (orderby <DriveFileOrderByFieldName> [ascending|descending])*
         (addcsvdata <FieldName> <String>)* [includecsvdatainjson [<Boolean>]]
         [formatjson [quotechar <Character>]]
@@ -5882,14 +5882,14 @@ gam download storagefile <StorageBucketObjectName>
         (ipwhitelisted <Boolean>)|
         (language clear|<LanguageList>)|
         (lastname|familyname <String>)|
-        (note clear|([text_html|text_plain] <UserNoteContent))|
+        (note clear|([text_html|text_plain] <UserNoteContent>))|
         (ou|org|orgunitpath <OrgUnitPath>|<OrgUnitID>|root)
         (password (random [<Integer>])|(uniquerandom [<Integer>])|
                    blocklogin|
                    prompt|uniqueprompt|
                    <Password>)|
         (recoveryemail <EmailAddress>)|
-        (recoveryphone <string>)|
+        (recoveryphone <String>)|
         (suspend|suspended <Boolean>)|
         (<SchemaNameField> [scalarnonempty|
                              [multivalued|multivalue|value|multinonempty [type home|other|work|(custom <String>)]]]
@@ -6124,7 +6124,7 @@ gam print users [todrive <ToDriveAttribute>*]
         (filtermultiattrcustom <UserMultiAttributeFilterName> <String>)*
         [delimiter <Character>] [sortheaders [<Boolean>]] [scalarsfirst [<Boolean>]]
         [formatjson [quotechar <Character>]] [quoteplusphonenumbers]
-        ([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
+        [([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
         [disabledafter <DateTime>] [disabledbefore <DateTime>]
         [aliasmatchpattern <REMatchPattern>]
         [showvalidcolumn] (addcsvdata <FieldName> <String>)* [includecsvdatainjson [<Boolean>]]
@@ -6145,7 +6145,7 @@ gam print users [todrive <ToDriveAttribute>*] select <UserTypeEntity>
         (filtermultiattrcustom <UserMultiAttributeFilterName> <String>)*
         [delimiter <Character>] [sortheaders [<Boolean>]] [scalarsfirst [<Boolean>]]
         [formatjson [quotechar <Character>]] [quoteplusphonenumbers]
-        ([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
+        [([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
         [disabledafter <DateTime>] [disabledbefore <DateTime>]
         [aliasmatchpattern <REMatchPattern>]
         [showvalidcolumn] (addcsvdata <FieldName> <String>)* [includecsvdatainjson [<Boolean>]]
@@ -6164,7 +6164,7 @@ gam <UserTypeEntity> print users [todrive <ToDriveAttribute>*]
         (filtermultiattrcustom <UserMultiAttributeFilterName> <String>)*
         [delimiter <Character>] [sortheaders [<Boolean>]] [scalarsfirst [<Boolean>]]
         [formatjson [quotechar <Character>]] [quoteplusphonenumbers]
-        ([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
+        [([issuspended [<Boolean>]] [isarchived [<Boolean>]])|(isdisabled [<Boolean>])]
         [disabledafter <DateTime>] [disabledbefore <DateTime>]
         [aliasmatchpattern <REMatchPattern>]
         [showvalidcolumn] (addcsvdata <FieldName> <String>)* [includecsvdatainjson [<Boolean>]]
@@ -6330,11 +6330,11 @@ gam <UserTypeEntity> info calendars <UserCalendarEntity>
         [fields <CalendarListFieldList>] [permissions]
         [formatjson]
 gam <UserTypeEntity> show calendars
-        [ownedsecondary | ([primary] <CalendarSelectProperty>* [noprimary] [nogroups] [noresources] [nosystem] [nousers])
+        [ownedsecondary | ([primary] <CalendarSelectProperty>* [noprimary] [nogroups] [noresources] [nosystem] [nousers])]
         [fields <CalendarListFieldList>] [permissions]
         [formatjson]
 gam <UserTypeEntity> print calendars [todrive <ToDriveAttribute>*]
-        [ownedsecondary | ([primary] <CalendarSelectProperty>* [noprimary] [nogroups] [noresources] [nosystem] [nousers])
+        [ownedsecondary | ([primary] <CalendarSelectProperty>* [noprimary] [nogroups] [noresources] [nosystem] [nousers])]
         [fields <CalendarListFieldList>] [permissions] [oneitemperrow]
         (addcsvdata <FieldName> <String>)*
         [formatjson] [delimiter <Character>] [quotechar <Character>]
@@ -6549,7 +6549,7 @@ gam <UserTypeEntity> show events <UserCalendarEntity> [<EventEntity>] <EventDisp
         [countsonly|formatjson]
 gam <UserTypeEntity> print events <UserCalendarEntity> [<EventEntity>] <EventDisplayProperty>*
         [fields <EventFieldNameList>] [showdayofweek] [attendeeslist]
-        [eventrowfilter]]
+        [eventrowfilter]
         [countsonly|(formatjson [quotechar <Character>])] [todrive <ToDriveAttribute>*]
 
 gam <UserTypeEntity> update calattendees <UserCalendarEntity> <EventEntity> [anyorganizer]
@@ -6652,7 +6652,7 @@ gam <UserTypeEntity> print focustime|outofoffice|workinglocation
         <String> must contain only lowercase letters, numbers, and hyphens up to 56 characters in length.
 
 gam <UserTypeEntity> update chatavailability
-        [(active (expiretime <Time>)|(ttl <Integer>) |
+        [(active (expiretime <Time>)|(ttl <Integer>)) |
          away |
          (dnd (expiretime <Time>)|(ttl <Integer>))]
         [(custom <Text> <EmojiString> (customexpiretime <Time>)|(customttl <Integer>)) |
@@ -6900,16 +6900,16 @@ gam <UserTypeEntity> info chatmessage name <ChatMessage>
         [formatjson]
 gam <UserTypeEntity> show chatmessages
         <ChatSpace>+
-        [showdeleted [<Boolean>]
+        [showdeleted [<Boolean>]]
         [([start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>])|(range <Date>|<Time> <Date>|<Time>)]
         [fields <ChatMessageFieldNameList>]
         [orderby createtime [ascending|descending]]
         [formatjson]
 gam <UserTypeEntity> print chatmessages [todrive <ToDriveAttribute>*]
         <ChatSpace>+
-        [showdeleted [<Boolean>]
+        [showdeleted [<Boolean>]]
         [([start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>])|(range <Date>|<Time> <Date>|<Time>)]
-        [thread <ChatThread>])
+        [thread <ChatThread>]
         [fields <ChatMessageFieldNameList>]
         [orderby createtime [ascending|descending]]
         [formatjson [quotechar <Character>]]
@@ -7069,7 +7069,7 @@ gam <UserTypeEntity> show datastudiopermissions
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 
 <DriveFileAttribute> ::=
         (contentrestrictions (readonly false)|(readonly true [reason <String>]) [ownerrestricted [<Boolean>]])|
@@ -7186,8 +7186,8 @@ gam <UserTypeEntity> copy drivefile <DriveFileEntity>
         [duplicatefolders merge|duplicatename|uniquename|skip]
         [copiedshortcutspointtocopiedfiles [<Boolean>]]
         [copyfilepermissions [<Boolean>]]
-        [copyfileinheritedpermissions [<Boolean>]
-        [copyfilenoninheritedpermissions [<Boolean>]
+        [copyfileinheritedpermissions [<Boolean>]]
+        [copyfilenoninheritedpermissions [<Boolean>]]
         [copyfolderpermissions [<Boolean>]]
         [copymergewithparentfolderpermissions [<Boolean>]]
         [copymergedtopfolderpermissions [<Boolean>]]
@@ -7315,7 +7315,7 @@ gam <UserTypeEntity> check drivefileshortcut <DriveFileEntity>
 <DriveFilePermissionEntity> ::=
         <DriveFilePermissionList> |
         <JSONData>|
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 <DriveFilePermissionIDEntity> ::=
         <DriveFilePermissionIDList> |
         <JSONData>|
@@ -7387,8 +7387,8 @@ gam <UserTypeEntity> process filedrivelabels <DriveFileEntity>
         (addlabel <ClassificationLabelIDList>)*
         (deletelabel <ClassificationLabelIDList>)*
         (addlabelfield <ClassificationLabelID> <ClassificationLabelFieldID>
-            (text <String>)|selection <ClassificationLabelSelectionIDList>)|
-            (integer <Number>)|(date <Date>)|(user <EmailAddressList>))*
+            ((text <String>)|(selection <ClassificationLabelSelectionIDList>)|
+            (integer <Number>)|(date <Date>)|(user <EmailAddressList>)))*
         (deletelabelfield <ClassificationLabelID> <ClassificationLabelFieldID>)*
         [nodetails]
 
@@ -8287,7 +8287,7 @@ gam <UserTypeEntity> forward message|messages [recipient|to] <RecipientEntity>
 gam <UserTypeEntity> forward thread|threads [recipient|to] <RecipientEntity>
         (((query <QueryGmail> [querytime<String> <Date>]*) (matchlabel <LabelName>) [or|and])+
          [labelids <LabelIDList>]
-         quick|notquick] [doit] [max_to_forward all|<Number>])|(ids <ThreadIDEntity>)
+         [quick|notquick] [doit] [max_to_forward all|<Number>])|(ids <ThreadIDEntity>)
         [subject <String>] [addorigfieldstosubject [<Boolean>]] [altcharset <String>]
 
 gam <UserTypeEntity> show messages
@@ -8469,11 +8469,11 @@ gam <UserTypeEntity> delete group|groups
         [(domain <DomainName>)|(customerid <CustomerID>)|
          (emailmatchpattern [not] <REMatchPattern>)|<GroupEntity>]
 gam <UserTypeEntity> update group|groups
-        [(domain <DomainName>)|(customerid <CustomerID>)]) [<GroupRole>] [[delivery] <DeliverySetting>]
+        [(domain <DomainName>)|(customerid <CustomerID>)] [<GroupRole>] [[delivery] <DeliverySetting>]
         ([<GroupRole>] [[delivery] <DeliverySetting>] [<GroupEntity>])*
 gam <UserTypeEntity> sync group|groups
         [(domain <DomainName>)|(customerid <CustomerID>)]
-        [<GroupRole>] [[delivery] <DeliverySetting>] <GroupEntity>)*
+        ([<GroupRole>] [[delivery] <DeliverySetting>] <GroupEntity>)*
 gam <UserTypeEntity> check group|groups
         [roles <GroupRoleList>] [includederivedmembership] [csv] <GroupEntity>
 gam <UserTypeEntity> print groups [todrive <ToDriveAttribute>*]
@@ -8505,7 +8505,7 @@ gam show userinvitations
         [orderby email|updatetime [ascending|descending]]
         [formatjson]
 gam print userinvitations [todrive <ToDriveAttribute>*]
-        [[state notyetsent|invited|accepted|declined]
+        [state notyetsent|invited|accepted|declined]
         [orderby email|updatetime [ascending|descending]]
         [formatjson [quotechar <Character>]]
 gam check isinvitable|userinvitation <EmailAddress>
@@ -8688,7 +8688,7 @@ gam <UserItem> print meettranscripts <MeetConferenceName> [todrive <ToDriveAttri
 gam <UserTypeEntity> create contact
         [<PeopleContactAttribute>+]
         (contactgroup <ContactGroupItem>)*
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 gam <UserTypeEntity> update contacts
         <PeopleResourceNameEntity>|(<PeopleUserContactSelection> endquery)
         [<PeopleContactAttribute>+]
@@ -8730,12 +8730,12 @@ gam <UserTypeEntity> info contacts
 
 gam <UserTypeEntity> show contacts
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)]
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|formatjson]
 gam <UserTypeEntity> print contacts [todrive <ToDriveAttribute>*]
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)]
         [allfields|(fields <PeopleFieldNameList>)] [[showgroups|showgroupnameslist] showmetadata]
         [countsonly|(formatjson [quotechar <Character>])]
 
@@ -8785,7 +8785,7 @@ gam <UserTypeEntity> print othercontacts [todrive <ToDriveAttribute>*]
 <PeopleContactGroupFieldList> ::= "<PeopleContactGroupField>(,<PeopleContactGroupField>)*"
 
 gam <UserTypeEntity> create contactgroup <PeopleContactGroupAttribute>+
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 gam <UserTypeEntity> update contactgroup <PeopleContactGroupItem> <PeopleContactGroupAttribute>+
 gam <UserTypeEntity> delete contactgroups <PeopleContactGroupEntity>
 

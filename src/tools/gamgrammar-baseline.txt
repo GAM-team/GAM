@@ -16,63 +16,10 @@ duplicate <EventSelectProperty> is defined twice with different text
 duplicate <EventType> is defined twice with different text
 duplicate <EventUpdateAttribute> is defined twice with different text
 duplicate <MessageContent> is defined twice with different text
-unbalanced command gam <UserTypeEntity> copy drivefile <DriveFileEntity>
-unbalanced command gam <UserTypeEntity> create contact
-unbalanced command gam <UserTypeEntity> create contactgroup <PeopleContactGroupAttribute>+
-unbalanced command gam <UserTypeEntity> delete calendaracls <UserCalendarEntity> <CalendarACLRole>] <CalendarACLScopeEntity>
-unbalanced command gam <UserTypeEntity> forward thread|threads
-unbalanced command gam <UserTypeEntity> print calendars
-unbalanced command gam <UserTypeEntity> print chatmessages
-unbalanced command gam <UserTypeEntity> print contacts
-unbalanced command gam <UserTypeEntity> print drivefileacls <SharedDriveEntityAdmin>
-unbalanced command gam <UserTypeEntity> print events <UserCalendarEntity> [<EventEntity>] <EventDisplayProperty>*
-unbalanced command gam <UserTypeEntity> print users
-unbalanced command gam <UserTypeEntity> process filedrivelabels <DriveFileEntity>
-unbalanced command gam <UserTypeEntity> show calendars
-unbalanced command gam <UserTypeEntity> show chatmessages <ChatSpace>+
-unbalanced command gam <UserTypeEntity> show contacts <PeoplePrintShowUserContactSelection>
-unbalanced command gam <UserTypeEntity> show drivefileacls <SharedDriveEntityAdmin> adminaccess
-unbalanced command gam <UserTypeEntity> sync group|groups
-unbalanced command gam <UserTypeEntity> update chatavailability
-unbalanced command gam <UserTypeEntity> update group|groups
-unbalanced command gam [<UserTypeEntity>] info classificationlabels <ClassificationLabelNameEntity>
-unbalanced command gam courses <CourseEntity> create announcement <CourseAnnouncementContent>>
-unbalanced command gam create contact <ContactAttribute>+
-unbalanced command gam create course-studentgroups
-unbalanced command gam create inboundssoassignment
-unbalanced command gam print browsers
-unbalanced command gam print browsertokens
-unbalanced command gam print chromepolicies
-unbalanced command gam print chromeschemas
 unbalanced command gam print course-announcements
 unbalanced command gam print course-materials
 unbalanced command gam print course-submissions
 unbalanced command gam print course-topics
-unbalanced command gam print course-works
-unbalanced command gam print cros
-unbalanced command gam print drivefileacls <SharedDriveEntityAdmin>
-unbalanced command gam print inboundssoassignments
-unbalanced command gam print inboundssocredentials
-unbalanced command gam print inboundssoprofiles
-unbalanced command gam print printermodels
-unbalanced command gam print printers
-unbalanced command gam print projects
-unbalanced command gam print userinvitations
-unbalanced command gam print users
-unbalanced command gam show browsers
-unbalanced command gam show browsertokens
-unbalanced command gam show drivefileacls <SharedDriveEntityAdmin>
-unbalanced command gam show printers
-unbalanced command gam update inboundssoassignment <SSOAssignmentName>
-unbalanced definition <BrowserAttribute>
-unbalanced definition <DriveFileEntity>
-unbalanced definition <DriveFilePermissionEntity>
-unbalanced definition <PeopleContactAttribute>
-unbalanced definition <PermissionMatch>
-unbalanced definition <PrivilegeList>
-unbalanced definition <RESubstitution>
-unbalanced definition <Redirect>
-unbalanced definition <UserBasicAttribute>
 undefined <AppID>
 undefined <Bopolean>
 undefined <BuildIngID>
