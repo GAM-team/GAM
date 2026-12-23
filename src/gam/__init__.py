@@ -71700,6 +71700,9 @@ def _getSharedDriveRestrictions(myarg, body):
     else:
       body['restrictions'][SHAREDDRIVE_RESTRICTIONS_MAP[restriction]] = not getBoolean()
 
+  # The restrictions. prefix is optional
+  if myarg.startswith('downloadrestrictions.'):
+    myarg = f'restrictions.{myarg}'
   if myarg.startswith('restrictions.'):
     _, subField = myarg.split('.', 1)
     if subField.startswith('downloadrestrictions.'):

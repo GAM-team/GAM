@@ -64,7 +64,7 @@ and Cloud Identity Premium accounts.
 <CIGroupMemberTypeList> ::= "<CIGroupMemberType>(,<CIGroupMemberType>)*"
 
 <CIGroupMembersFieldName> ::=
-        createtime
+        createtime|
         email|useremail|
         expiretime|
         memberkey|
