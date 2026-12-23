@@ -73756,7 +73756,7 @@ def syncUserWithGroups(users):
                           throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                           retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                           groupKey=groupEmail, memberKey=user, fields='role,delivery_settings')
-        currGroups[groupEmail] = {'role': result.get('role', Ent.MEMBER),
+        currGroups[groupEmail] = {'role': result.get('role', Ent.ROLE_MEMBER),
                                   'delivery_settings': result.get('delivery_settings', DELIVERY_SETTINGS_UNDEFINED)}
       except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
         entityUnknownWarning(Ent.GROUP, groupEmail, i, count)
@@ -73814,7 +73814,7 @@ def checkUserInGroups(users):
     sysRC['sysRC'] = CHECK_USER_GROUPS_ERROR_RC
 
   def _checkMember(result):
-    role = result.get('role', Ent.MEMBER)
+    role = result.get('role', Ent.ROLE_MEMBER)
     if role in rolesSet:
       if not csvPF:
         printEntity([Ent.USER, user, Ent.GROUP, groupEmail, Ent.ROLE, role], j, jcount)
@@ -74043,7 +74043,7 @@ def printShowUserGroups(users):
                           throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                           retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                           groupKey=groupEmail, memberKey=user, fields='role,status,delivery_settings')
-        role = result.get('role', Ent.MEMBER)
+        role = result.get('role', Ent.ROLE_MEMBER)
         status = result.get('status', 'UNKNOWN')
         delivery_settings = result.get('delivery_settings', '')
         if role in rolesSet:
@@ -74156,7 +74156,7 @@ def printShowGroupTree(users):
                             throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                             retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                             groupKey=groupEmail, memberKey=user, fields='role')
-          role = result.get('role', Ent.MEMBER)
+          role = result.get('role', Ent.ROLE_MEMBER)
           if role not in rolesSet:
             continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
