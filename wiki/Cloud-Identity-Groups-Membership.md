@@ -354,7 +354,7 @@ gam print cigroup-members [todrive <ToDriveAttribute>*]
         [types <CIGroupMemberTypeList>]
         <CIGroupMembersFieldName>* [fields <CIGroupMembersFieldNameList>]
         [minimal|basic|full]
-        [(recursive [noduplicates]) | |includederivedmembership] [nogroupeemail]
+        [(recursive [noduplicates]) | |includederivedmembership] [nogroupemail]
         [memberemaildisplaypattern|memberemailskippattern <REMatchPattern>]
         (addcsvdata <FieldName> <String>)*
         [formatjson [quotechar <Character>]]
