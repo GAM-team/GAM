@@ -124,5 +124,5 @@ gam user olduser@domain.com transfer drive newuser@domain.com
 
 Transfer several users files to subfolders named "#username#'s Files" under the existing target parent folder named "Transferred Files".
 ```
-gam users olduser1,olduser2,olduser3 transfer drive newuser@domain.com targetfoldername "Transferred Files" targetuserfoldername "#username#'s Files" targetuserorphansfoldername" "#username#'s Orphaned Files"
+gam users olduser1,olduser2,olduser3 transfer drive newuser@domain.com targetfoldername "Transferred Files" targetuserfoldername "#username#'s Files" targetuserorphansfoldername "#username#'s Orphaned Files"
 ```
