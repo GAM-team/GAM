@@ -25907,7 +25907,7 @@ def infoCrOSDevices(entityList):
   if fieldsList:
     fieldsList.append('deviceId')
     if downloadfile:
-      fieldsList.append('deviceFiles.downloadUrl')
+      fieldsList.extend(['deviceFiles.type', 'deviceFiles.createTime', 'deviceFiles.downloadUrl'])
   fields = getFieldsFromFieldsList(fieldsList)
   i, count, entityList = getEntityArgument(entityList)
   for deviceId in entityList:
