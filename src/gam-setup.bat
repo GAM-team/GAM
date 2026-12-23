@@ -1,5 +1,6 @@
 :neworupgrade
 @echo.
+@set "nu="
 @set /p nu= "If you have installed any version of GAM on any computer for your domain, enter u to upgrade, otherwise enter n? [u or n] "
 @if /I "%nu%"=="u" (
 @  echo GAM installation and setup complete!
@@ -13,6 +14,7 @@
 
 :createproject
 @echo.
+@set "yn="
 @set /p yn= "Are you ready to set up a Google API project for GAM? [y or n] "
 @if /I "%yn%"=="n" (
 @  echo.
@@ -38,6 +40,7 @@
 
 :adminauth
 @echo.
+@set "yn="
 @set /p yn= "Are you ready to authorize GAM to perform Google Workspace management operations as your admin account? [y or n] "
 @if /I "%yn%"=="n" (
 @  echo.
@@ -60,6 +63,7 @@
 
 :saauth
 @echo.
+@set "yn="
 @set /p yn= "Are you ready to authorize GAM to manage Google Workspace user data and settings? [y or n] "
 @if /I "%yn%"=="n" (
 @  echo.
