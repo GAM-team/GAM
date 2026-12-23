@@ -38584,6 +38584,7 @@ def doPrintGroupMembers():
   memberNames = {}
   unknownName = UNKNOWN
   addCSVData = {}
+  includeCSVDataInJSON = False
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'todrive':
@@ -38654,6 +38655,8 @@ def doPrintGroupMembers():
       verifyAllowExternal = getBoolean()
     elif myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
+    elif myarg == 'includecsvdatainjson':
+      includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
   if not typesSet:
@@ -38788,6 +38791,8 @@ def doPrintGroupMembers():
                 fjrow['allowExternalMembers'] = allowExternalMembers
               if addCSVData:
                 fjrow.update(addCSVData)
+              if addCSVData and includeCSVDataInJSON:
+                row.update(addCSVData)
               fjrow['JSON'] = json.dumps(cleanJSON(row, skipObjects=USER_SKIP_OBJECTS, timeObjects=USER_TIME_OBJECTS),
                                          ensure_ascii=False, sort_keys=True)
               csvPF.WriteRowNoFilter(fjrow)
@@ -38848,6 +38853,8 @@ def doPrintGroupMembers():
           fjrow['allowExternalMembers'] = allowExternalMembers
         if addCSVData:
           fjrow.update(addCSVData)
+        if addCSVData and includeCSVDataInJSON:
+          row.update(addCSVData)
         fjrow['JSON'] = json.dumps(cleanJSON(row, skipObjects=USER_SKIP_OBJECTS, timeObjects=USER_TIME_OBJECTS),
                                    ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(fjrow)
@@ -41000,6 +41007,7 @@ def doPrintCIGroupMembers():
   matchPatterns = {}
   listView = 'full'
   addCSVData = {}
+  includeCSVDataInJSON = False
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'todrive':
@@ -41046,6 +41054,8 @@ def doPrintCIGroupMembers():
       verifyAllowExternal = getBoolean()
     elif myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
+    elif myarg == 'includecsvdatainjson':
+      includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
   if listView == 'minimal' and memberOptions[MEMBEROPTION_RECURSIVE]:
@@ -41156,6 +41166,8 @@ def doPrintCIGroupMembers():
             fjrow['allowExternalMembers'] = allowExternalMembers
         if addCSVData:
           fjrow.update(addCSVData)
+        if addCSVData and includeCSVDataInJSON:
+          row.update(addCSVData)
         fjrow['JSON'] = json.dumps(cleanJSON(row, timeObjects=CIGROUPMEMBERS_TIME_OBJECTS),
                                    ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(fjrow)
