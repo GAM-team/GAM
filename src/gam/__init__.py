@@ -68335,7 +68335,8 @@ def transferDrive(users):
           op = 'Update Source ACL'
           callGAPI(sourceDrive.permissions(), 'update',
                    throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.INVALID_OWNERSHIP_TRANSFER,
-                                                                 GAPI.PERMISSION_NOT_FOUND, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
+                                                                 GAPI.PERMISSION_NOT_FOUND, GAPI.SHARING_RATE_LIMIT_EXCEEDED,
+                                                                 GAPI.FILE_OWNER_NOT_MEMBER_OF_WRITER_DOMAIN, GAPI.CROSS_DOMAIN_MOVE_RESTRICTION],
                    fileId=childFileId, permissionId=targetPermissionId,
                    transferOwnership=True, body={'role': 'owner'}, fields='')
           if removeSourceParents:
@@ -68347,7 +68348,8 @@ def transferDrive(users):
           if addTargetParent or removeTargetParents:
             op = 'Add/Remove Target Parents'
             callGAPI(targetDrive.files(), 'update',
-                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.CANNOT_ADD_PARENT, GAPI.INSUFFICIENT_PARENT_PERMISSIONS],
+                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.CANNOT_ADD_PARENT, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                                                                   GAPI.FILE_OWNER_NOT_MEMBER_OF_WRITER_DOMAIN, GAPI.CROSS_DOMAIN_MOVE_RESTRICTION],
                      retryReasons=[GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND], triesLimit=3,
                      fileId=childFileId,
                      addParents=addTargetParent, removeParents=','.join(removeTargetParents), fields='')
