@@ -17,13 +17,13 @@
 
 ## Notes
 
-GAM 7.49.00 and higher use the `Chrome Management API` to manage/display Chrome Browers and Chrome Browser Enrollment Tokens
-rather then the `Chrome Enterprise Core API` and the `Chrome Browser Token Enrollment API`.
+GAM 7.49.00 and higher use the `Chrome Management API` to manage/display Chrome Browsers and Chrome Browser Enrollment Tokens
+rather than the `Chrome Enterprise Core API` and the `Chrome Browser Token Enrollment API`.
 
 To use these commands you should do the following.
 ```
 
-gam oauth update.
+gam oauth update
 
 This scope:
 
