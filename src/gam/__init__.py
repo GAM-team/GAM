@@ -31887,6 +31887,9 @@ def doUpdateChromePolicy():
           for field in jsonData.get('fields', []):
             casedField = field['name']
             lowerField = casedField.lower()
+            if 'value' not in field:
+              Cmd.Backup()
+              invalidArgumentExit(f'JSON with a value for {casedField}')
             # Handle fields with durations, values, counts and timeOfDay as special cases
             tmschema = CHROME_SCHEMA_SPECIAL_CASES.get(schemaName, {}).get(lowerField)
             if tmschema:
@@ -31896,15 +31899,20 @@ def doUpdateChromePolicy():
             vtype = schema['settings'].get(lowerField, {}).get('type')
             value = field['value']
             if vtype in ['TYPE_INT64', 'TYPE_INT32', 'TYPE_UINT64']:
-              value = int(value)
+              try:
+                value = int(value)
+              except (TypeError, ValueError):
+                Cmd.Backup()
+                invalidArgumentExit(f'{integerLimits(None, None)} for {casedField}')
             elif vtype == 'TYPE_BOOL':
               pass
             elif vtype == 'TYPE_ENUM':
               prefix = schema['settings'][lowerField]['enum_prefix']
-              if not value.startswith(prefix):
+              if isinstance(value, str) and not value.startswith(prefix):
                 value = f"{prefix}{value}"
             elif vtype == 'TYPE_LIST':
-              value = value.split(',') if value else []
+              if not isinstance(value, list):
+                value = value.split(',') if value else []
             if myarg == 'chrome.users.chromebrowserupdates' and casedField == 'targetVersionPrefixSetting':
               mg = CHROME_TARGET_VERSION_CHANNEL_MINUS_PATTERN.match(value)
               if mg:
