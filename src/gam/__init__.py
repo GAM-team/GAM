@@ -16330,10 +16330,13 @@ def _processTagReplacements(tagReplacements, message):
       start, end = match.span()
       for skipArea in skipAreas:
         if start >= skipArea[0] and end <= skipArea[1]:
+          pos = end
           break
       else:
-        message = message[:start]+caseFunc(message[start+4:end-5])+message[end:]
-      pos = end
+        newText = caseFunc(message[start+4:end-5])
+        message = message[:start]+newText+message[end:]
+# The message is now shorter, continue the search after the new text
+        pos = start+len(newText)
 
 # Identify areas of message to avoid replacements
   skipAreas = []
