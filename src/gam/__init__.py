@@ -61115,6 +61115,8 @@ def printShowFileRevisions(users):
     else:
       unknownArgumentExit()
   if fieldsList:
+    if revisionsEntity and (revisionsEntity['time'] or revisionsEntity['range']):
+      fieldsList.append('modifiedTime') # needed to select by time
     fields = getItemFieldsFromFieldsList('revisions', fieldsList)
   else:
     fields = '*'
