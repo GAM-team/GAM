@@ -59,6 +59,7 @@ config csv_output_row_filter "'\"accounts:used_quota_in_mb\":count>15000'"
         calendar|calendars|
         chat|
         chrome|
+        chromesync|
         classroom|
         cloudsearch|
         contacts|
@@ -69,6 +70,7 @@ config csv_output_row_filter "'\"accounts:used_quota_in_mb\":count>15000'"
         drive|doc|docs|
         gcp|cloud|
         geminiinworkspaceapps|gemini|geminiforworkspace|
+        gemininotebook|
         gmail|
         gplus|currents|google+|
         graduation|
@@ -88,7 +90,8 @@ config csv_output_row_filter "'\"accounts:used_quota_in_mb\":count>15000'"
         tasks|
         token|tokens|oauthtoken|
         useraccounts|
-        vault
+        vault|
+        workspacestudio
 
 gam report <ActivityApplicationName> [todrive <ToDriveAttribute>*]
         [(user all|<UserItem>)|(orgunit|org|ou <OrgUnitPath> [showorgunit])|(select <UserTypeEntity>)]
