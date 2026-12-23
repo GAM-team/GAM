@@ -60861,7 +60861,7 @@ def deleteFileRevisions(users):
                      fileId=fileId, revisionId=revisionId)
             entityActionPerformed([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest, GAPI.revisionDeletionNotSupported, GAPI.cannotDeleteOnlyRevision, GAPI.revisionsNotSupported) as e:
+                  GAPI.badRequest, GAPI.revisionDeletionNotSupported, GAPI.cannotDeleteOnlyRevision, GAPI.revisionsNotSupported, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
           except GAPI.revisionNotFound:
             entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
@@ -60950,7 +60950,7 @@ def updateFileRevisions(users):
                      fileId=fileId, revisionId=revisionId, body=body)
             entityActionPerformed([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+                  GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
           except GAPI.revisionNotFound:
             entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
@@ -67960,7 +67960,7 @@ def updateGoogleDocument(users):
         Ind.Decrement()
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.permissionDenied,
               GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.badRequest,
-              GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition) as e:
+              GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DOCUMENT, documentId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -70321,7 +70321,8 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
               GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
               GAPI.organizerOnNonTeamDriveItemNotSupported, GAPI.fileOrganizerOnNonTeamDriveNotSupported,
               GAPI.cannotUpdatePermission, GAPI.cannotModifyInheritedTeamDrivePermission, GAPI.cannotModifyInheritedPermission,
-              GAPI.fieldNotWritable) as e:
+              GAPI.fieldNotWritable, GAPI.invalid,
+              GAPI.organizerOnNonTeamDriveNotSupported, GAPI.cannotShareTeamDriveWithNonGoogleAccounts) as e:
         entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
       except (GAPI.notFound, GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
               GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.ownerOnTeamDriveItemNotSupported,
@@ -71514,7 +71515,8 @@ def processFileDriveLabels(users):
                   GAPI.fileNeverWritable, GAPI.applyLabelForbidden,
                   GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalidInput, GAPI.badRequest,
                   GAPI.labelMutationUnknownField, GAPI.labelMutationIllegalSelection, GAPI.labelMutationForbidden,
-                  GAPI.labelMultipleValuesForSingularField) as e:
+                  GAPI.labelMultipleValuesForSingularField,
+                  GAPI.insufficientAdministratorPrivileges) as e:
             entityActionFailedWarning(xkvList, str(e), k, kcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
             userDriveServiceNotEnabledWarning(user, str(e), i, count)
