@@ -10328,6 +10328,9 @@ class FormatJSONQuoteChar():
 
   def SetCsvPF(self, csvPF):
     self.csvPF = csvPF
+# formatjson may have been given before the option that creates the CSV file
+    if csvPF and getattr(self, 'formatJSON', False):
+      csvPF.SetFormatJSON(True)
 
   def SetFormatJSON(self, formatJSON):
     self.formatJSON = formatJSON
