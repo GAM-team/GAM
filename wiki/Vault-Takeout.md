@@ -163,7 +163,7 @@ Suppose you enter the command: `gam show vaultexports matters "Foo Bar"`
 
 The shell strips the `"` leaving a single argument `Foo Bar`; gam splits the argument on space leaving two items and then tries to process `Foo` and `Bar`, not what you want.
 
-You must enter: `gam info show vaultexports matters "'Foo Bar'"`
+You must enter: `gam show vaultexports matters "'Foo Bar'"`
 
 The shell strips the `"` leaving a single argument `'Foo Bar'`; gam splits the argument on space while honoring the `'` leaving one item `Foo Bar` and correctly processes the item.
 
