@@ -4271,6 +4271,11 @@ def SetGlobalVariables():
           value = TRUE if getBoolean(None) else FALSE
         elif varType == GC.TYPE_CHARACTER:
           value = getCharacter()
+# A tab, space or backslash must be escaped/quoted to survive being saved in gam.cfg and read back
+          if value == ' ':
+            value = "' '"
+          elif value == '\\' or value in '\t\r\n\f\v':
+            value = value.encode('unicode-escape').decode(UTF8)
         elif varType == GC.TYPE_CHOICE:
           value = getChoice(itemEntry[GC.VAR_CHOICES])
         elif varType == GC.TYPE_INTEGER:
