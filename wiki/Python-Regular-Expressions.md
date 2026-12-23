@@ -53,7 +53,7 @@ gam <UserTypeEntity> delete labels regex:<REMatchPattern>
 Display Gmail messages based on label names
 ```
 gam <UserTypeEntity> print|show messages|threads
-        [labelmatchpattern <REMatchPattern>
+        [labelmatchpattern <REMatchPattern>]
 ```
 
 Display Gmail messages based on sender email address

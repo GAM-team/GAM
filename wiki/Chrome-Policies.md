@@ -97,7 +97,7 @@ By default, Gam displays the information as an indented list of keys and values.
 gam print chromeschemas [todrive <ToDriveAttribute>*]
         [filter <String>]
         <ChromePolicySchemaFieldName>* [fields <ChromePolicySchemaFieldNameList>]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 
 ```
 By default, all Chrome policy schemas are displayed.
@@ -332,7 +332,7 @@ gam print chromepolicies [todrive <ToDriveAttribute>*]
         [(printerid <PrinterID>)|(appid <AppID>)]
         [filter <StringList>] [namespace <NamespaceList>]
         [show all|direct|inherited] [shownopolicy]
-        [[formatjson [quotechar <Character>]]
+        [formatjson [quotechar <Character>]]
 ```
 By default, all Chrome policies for the OU or group are displayed.
 * `filter <StringList>` - Display policies based on fields like its resource name, description and additionalTargetKeyNames.
