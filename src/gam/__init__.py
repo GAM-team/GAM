@@ -8476,7 +8476,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
     else:
       try:
         rowTime = arrow.get(rowDate)
-      except (arrow.parser.ParserError, OverflowError):
+      except (arrow.parser.ParserError, ValueError, OverflowError):
         return None
     return ISOformatTimeStamp(arrow.Arrow(rowTime.year, rowTime.month, rowTime.day, tzinfo='UTC'))
 
@@ -8541,7 +8541,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
       return None
     try:
       rowTime = arrow.get(rowDate)
-    except (arrow.parser.ParserError, OverflowError):
+    except (arrow.parser.ParserError, ValueError, OverflowError):
       return None
     return f'{rowTime.hour:02d}:{rowTime.minute:02d}'
 
@@ -26120,7 +26120,7 @@ def getDeviceFilesEntity():
         try:
           timestamp = arrow.get(timeItem)
           deviceFilesEntity['list'].append(ISOformatTimeStamp(timestamp.astimezone(GC.Values[GC.TIMEZONE])))
-        except (arrow.parser.ParserError, OverflowError):
+        except (arrow.parser.ParserError, ValueError, OverflowError):
           Cmd.Backup()
           invalidArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
   return deviceFilesEntity
