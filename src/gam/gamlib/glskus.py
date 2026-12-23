@@ -243,7 +243,7 @@ def normalizeProductId(product):
     if ((l_product == sku_values['product'].lower().replace('-', '')) or
         (l_product == a_sku.lower().replace('-', '')) or
         (l_product in sku_values['aliases']) or
-        (l_product == sku_values['displayName'].lower().replace(' ', ''))):
+        (l_product == sku_values['displayName'].lower().replace('-', '').replace(' ', ''))):
       return (True, sku_values['product'])
   return (False, product)
 
