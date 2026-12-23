@@ -3457,13 +3457,14 @@ def openCSVFileReader(filename, fieldnames=None):
   if not checkArgumentPresent('endcsv') and checkArgumentPresent('fields'):
     fieldnames = shlexSplitList(getString(Cmd.OB_FIELD_NAME_LIST))
   try:
-    csvFile = CSVRowReader(f, fieldnames=fieldnames,
+# restval: a row with fewer columns than the header gets '' for the missing ones, not None
+    csvFile = CSVRowReader(f, fieldnames=fieldnames, restval='',
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
     return (f, csvFile, csvFile.fieldnames if csvFile.fieldnames is not None else [])
-  except (csv.Error, UnicodeDecodeError, UnicodeError) as e:
-    systemErrorExit(FILE_ERROR_RC, e)
+  except (csv.Error, TypeError, ValueError) as e:
+    systemErrorExit(FILE_ERROR_RC, str(e))
 
 def incrAPICallsRetryData(errMsg, delta):
   GM.Globals[GM.API_CALLS_RETRY_DATA].setdefault(errMsg, [0, 0.0])
@@ -9696,6 +9697,11 @@ class CSVPrintFile():
         'quoting': csv.QUOTE_MINIMAL,
         'skipinitialspace': False,
         'strict': False}
+      try:
+        csv.writer(io.StringIO(), **writerDialect)
+      except (TypeError, ValueError) as e:
+# for example, the quote character is the same as the column delimiter
+        usageErrorExit(f'{str(e)}: delimiter "{self.columnDelimiter}", quotechar "{self.quoteChar}"')
       return writerDialect
 
     def normalizeSortHeaders():
