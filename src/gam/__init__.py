@@ -18268,7 +18268,7 @@ def doCreateUpdateAdminRoles():
           elif p in childPrivileges:
             body['rolePrivileges'].append({'privilegeName': p, 'serviceId': childPrivileges[p]})
           elif ':' in p:
-            priv, serv = p.split(':')
+            priv, serv = p.split(':', 1)
             body['rolePrivileges'].append({'privilegeName': priv, 'serviceId': serv.lower()})
           elif p == 'SUPPORT':
             pass
@@ -31834,8 +31834,11 @@ def doUpdateChromePolicy():
     if vtype == 'count':
       return value
     #if vtype == timeOfDay:
-    hours, minutes = value.split(':')
-    return {vtype: {'hours': int(hours), 'minutes': int(minutes)}}
+    try:
+      hours, minutes = value.split(':')
+      return {vtype: {'hours': int(hours), 'minutes': int(minutes)}}
+    except (AttributeError, ValueError):
+      invalidArgumentExit(f'HH:MM for {vtype}: {value}')
 
   cp = buildGAPIObject(API.CHROMEPOLICY)
   cd = buildGAPIObject(API.DIRECTORY)
