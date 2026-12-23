@@ -36364,7 +36364,7 @@ def doUpdateGroups():
       body['role'] = role
     else:
       if delivery_settings == DELIVERY_SETTINGS_UNDEFINED:
-        # Backwards compatability; if neither role or delivery is specified, role = MEMBER
+        # Backwards compatibility; if neither role or delivery is specified, role = MEMBER
         role = Ent.ROLE_MEMBER
         body['role'] = role
     if delivery_settings != DELIVERY_SETTINGS_UNDEFINED:
@@ -48252,7 +48252,7 @@ def getUserAttributes(cd, updateCmd, noUid=False):
         getKeywordAttribute(typeKeywords, entry)
         getChoice([UProp.IM_PROTOCOLS[UProp.PTKW_CL_TYPE_KEYWORD]])
         getKeywordAttribute(UProp.IM_PROTOCOLS, entry)
-        # Backwards compatability: notprimary|primary on either side of IM address
+        # Backwards compatibility: notprimary|primary on either side of IM address
         getPrimaryNotPrimaryChoice(entry, False)
         entry['im'] = getString(Cmd.OB_STRING, minLen=0)
         getPrimaryNotPrimaryChoice(entry, entry.get('primary', False))
