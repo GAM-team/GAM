@@ -5398,7 +5398,7 @@ gam show shareddriveacls
         [user|group <EmailAddress> [checkgroups]] (role|roles <SharedDriveACLRoleList>)*
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [formatjson [quotechar <Character>]]
+        [formatjson]
 
 In these commands, you specify an administrator and then indicate that you want domain administrator access with the adminaccess option.
 
@@ -5431,7 +5431,7 @@ gam <UserTypeEntity> show shareddriveacls
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
         [shownopermissionsdrives false|true|only]
-        [formatjson [quotechar <Character>]]
+        [formatjson]
 
 # Tag Replace
 <AddressSubfieldName> ::=
