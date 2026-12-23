@@ -222,7 +222,7 @@ def getProductAndSKU(sku):
   for a_sku, sku_values in list(_SKUS.items()):
     if ((l_sku == a_sku.lower().replace('-', '')) or
         (l_sku in sku_values['aliases']) or
-        (l_sku == sku_values['displayName'].lower().replace(' ', ''))):
+        (l_sku == sku_values['displayName'].lower().replace('-', '').replace(' ', ''))):
       return (sku_values['product'], a_sku)
   return (None, sku)
 
