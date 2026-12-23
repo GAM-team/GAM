@@ -16472,7 +16472,8 @@ def _processTagReplacements(tagReplacements, message):
     elif tag not in RT_MARKERS:
       if tag not in skipTags:
         message = message.replace(match.group(0), tagSubs[tag])
-        pos = start+1
+# After an empty value the next tag may begin right here
+        pos = start+1 if tagSubs[tag] else start
       else:
         pos = end
     else:
