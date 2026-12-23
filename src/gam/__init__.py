@@ -70272,9 +70272,10 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
   if not fieldsList:
     fieldsList = _getDriveFileACLPrintKeys()
   fields = getFieldsFromFieldsList(fieldsList)
-  if csvPF and showTitles:
-    csvPF.AddTitles('name')
-    csvPF.SetSortAllTitles()
+  if csvPF:
+    if showTitles:
+      csvPF.AddTitles('name')
+      csvPF.SetSortAllTitles()
     if FJQC.formatJSON:
       csvPF.SetJSONTitles(csvPF.titlesList+['JSON'])
   i, count, users = getEntityArgument(users)
@@ -82699,6 +82700,8 @@ def printShowTagManagerObjects(users, entityType):
       kwargs['includeGoogleTags'] = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
+  if csvPF and FJQC.formatJSON:
+    csvPF.SetJSONTitles(['User', parameters['name'], 'path', 'JSON'])
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
