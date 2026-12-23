@@ -20565,14 +20565,16 @@ def userFilters(kwargs, query, orgUnitPath):
   if kwargs.get('domain'):
     queryTitle += f'domain={kwargs["domain"]}, '
   if orgUnitPath is not None:
+# An apostrophe in an OU name must be escaped in a search query
+    quotedPath = orgUnitPath.replace("'", "\\'")
     if query is not None and query.find(orgUnitPath) == -1:
-      query += f" orgUnitPath='{orgUnitPath}'"
+      query += f" orgUnitPath='{quotedPath}'"
     else:
       if query is None:
         query = ''
       else:
         query += ' '
-      query += f"orgUnitPath='{orgUnitPath}'"
+      query += f"orgUnitPath='{quotedPath}'"
   if query is not None:
     queryTitle += f'query="{query}", '
   if queryTitle:
