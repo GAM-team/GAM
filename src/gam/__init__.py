@@ -48651,7 +48651,8 @@ def updateUsers(entityList):
     updatePrimaryEmail, notFoundBody, groupOrgUnitMap, \
     parameters, resolveConflictAccount = getUserAttributes(cd, True)
   vfe = 'primaryEmail' in body and body['primaryEmail'][:4].lower() == 'vfe@'
-  if body.get('orgUnitPath', '') and parameters['immutableOUs']:
+# The OU comes from the command line or, with updateoufromgroup, from the user's group
+  if (body.get('orgUnitPath', '') or groupOrgUnitMap) and parameters['immutableOUs']:
     ubody = body.copy()
     checkImmutableOUs = True
   else:
