@@ -7,7 +7,7 @@ gam version
 GAM 7.57.03 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -21,7 +21,7 @@ gam version timeoffset
 GAM 7.57.03 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/admin/GAMConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Your system time differs from www.googleapis.com by less than 1 second
@@ -35,7 +35,7 @@ gam version extended
 GAM 7.57.03 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -95,7 +95,7 @@ gam version update
 GAM 7.52.01 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -115,7 +115,7 @@ gam version install <Path> [<quiet>]
 GAM 7.52.01 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -142,7 +142,7 @@ gam help
 GAM 7.57.03 - https://github.com/GAM-team/GAM
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
