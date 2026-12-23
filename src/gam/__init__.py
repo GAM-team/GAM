@@ -9513,7 +9513,7 @@ class CSVPrintFile():
 
   def SortRows(self, title, reverse):
     if title in self.titlesSet:
-      self.rows.sort(key=lambda k: k[title], reverse=reverse)
+      self.rows.sort(key=lambda k: k.get(title, ''), reverse=reverse)
 
   def SortRowsTwoTitles(self, title1, title2, reverse):
     if title1 in self.titlesSet and title2 in self.titlesSet:
@@ -26656,7 +26656,7 @@ def doPrintCrOSActivity(entityList=None):
     if FJQC.formatJSON:
       if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(cros, listLimit=listLimit, timeObjects=CROS_ACTIVITY_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'deviceId': cros['deviceId'],
-                                'JSON': json.dumps(cleanJSON(cros, timeObjects=CROS_ACTIVITY_TIME_OBJECTS),
+                                'JSON': json.dumps(cleanJSON(cros, listLimit=listLimit, timeObjects=CROS_ACTIVITY_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
       return
     for attrib in cros:
