@@ -35991,7 +35991,8 @@ def doCreateGroup(ciGroupsAPI=False):
 #      entityActionFailedWarning([entityType, groupEmail], Msg.DOES_NOT_EXIST)
     except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.backendError,
             GAPI.invalid, GAPI.invalidArgument, GAPI.invalidAttributeValue, GAPI.invalidInput, GAPI.invalidArgument, GAPI.failedPrecondition,
-            GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+            GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError,
+            GAPI.notFound, GAPI.invalidParameter) as e:
       entityActionFailedWarning([entityType, groupEmail], str(e))
       break
     except GAPI.required:
@@ -36550,7 +36551,7 @@ def doUpdateGroups():
           continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden,
                 GAPI.backendError, GAPI.invalid, GAPI.invalidInput, GAPI.badRequest, GAPI.permissionDenied,
-                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError, GAPI.invalidParameter) as e:
           entityActionFailedWarning([entityType, origGroup], str(e), i, count)
           continue
       if body:
@@ -36559,7 +36560,7 @@ def doUpdateGroups():
                            throwReasons=GAPI.GROUP_UPDATE_THROW_REASONS, retryReasons=GAPI.GROUP_GET_RETRY_REASONS,
                            groupKey=group, body=body, fields='email')['email']
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.backendError, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput,
-                GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.forbidden) as e:
+                GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.forbidden, GAPI.domainCannotUseApis) as e:
           entityActionFailedWarning([entityType, origGroup], str(e), i, count)
           continue
       if gs_body and not GroupIsAbuseOrPostmaster(group):
@@ -39289,7 +39290,8 @@ def doUpdateCIGroups():
                  throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.FAILED_PRECONDITION],
                  name=member['name'])
         _showSuccess(group, memberEmail, role, None, j, jcount)
-      except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.failedPrecondition, GAPI.permissionDenied) as e:
+      except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.failedPrecondition, GAPI.permissionDenied,
+              GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.invalid) as e:
         _showFailure(group, memberEmail, role, str(e), j, jcount)
     Ind.Decrement()
 
@@ -39399,7 +39401,7 @@ def doUpdateCIGroups():
           continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden,
                 GAPI.backendError, GAPI.invalid, GAPI.invalidInput, GAPI.badRequest, GAPI.permissionDenied,
-                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError, GAPI.invalidParameter) as e:
           entityActionFailedWarning([entityType, group], str(e), i, count)
           continue
       if gs_body and not GroupIsAbuseOrPostmaster(group):
