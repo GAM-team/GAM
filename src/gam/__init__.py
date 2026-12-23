@@ -51728,11 +51728,13 @@ def doUpdateSiteVerification():
                              throwReasons=[GAPI.BAD_REQUEST, GAPI.INVALID_PARAMETER],
                              verificationMethod=verificationMethod, body=body)
   except GAPI.badRequest as e:
+    setSysExitRC(ACTION_FAILED_RC)
     printKeyValueList([ERROR, str(e)])
     if showDNS:
       showDNSrecords()
     return
   except GAPI.invalidParameter as e:
+    setSysExitRC(ACTION_FAILED_RC)
     printKeyValueList([ERROR, str(e)])
     return
   printKeyValueList(['Verified!'])
