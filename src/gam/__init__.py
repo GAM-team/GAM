@@ -79336,8 +79336,9 @@ def printShowFilters(users):
     csvPF.writeCSVfile('Filters')
 
 def findFormRequest(field, newRequest, ubody):
+# Requests read from JSON have a string updateMask and are left as supplied; only merge into requests built from options
   for request in ubody['requests']:
-    if field in request:
+    if field in request and isinstance(request[field].get('updateMask'), list):
       return request
   ubody['requests'].append(newRequest)
   return ubody['requests'][-1]
@@ -79360,7 +79361,8 @@ def updateFormRequestUpdateMasks(ubody):
   for request in ubody['requests']:
     for k, v in request.items():
       if k in {'updateFormInfo', 'updateSettings'}:
-        v['updateMask'] = ','.join(v['updateMask'])
+        if isinstance(v.get('updateMask'), list):
+          v['updateMask'] = ','.join(v['updateMask'])
         break
 
 def _initPublishSettings():
