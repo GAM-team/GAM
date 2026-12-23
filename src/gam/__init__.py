@@ -2171,7 +2171,7 @@ def getTimeOrDeltaFromNow(returnDateTime=False):
 
 def getRowFilterDateOrDeltaFromNow(argstr):
   argstr = argstr.strip().upper()
-  if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+  if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
     if argstr == 'NOW':
       argstr = 'TODAY'
     deltaDate = getDelta(argstr, DELTA_DATE_PATTERN)
@@ -2189,12 +2189,12 @@ def getRowFilterDateOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, OverflowError):
+  except (arrow.parser.ParserError, ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDD_FORMAT_REQUIRED)
 
 def getRowFilterTimeOrDeltaFromNow(argstr):
   argstr = argstr.strip().upper()
-  if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+  if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
     deltaTime = getDelta(argstr, DELTA_TIME_PATTERN)
     if deltaTime is None:
       return (False, DELTA_TIME_FORMAT_REQUIRED)
@@ -2210,7 +2210,7 @@ def getRowFilterTimeOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, OverflowError):
+  except (arrow.parser.ParserError, ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
 
 def mapQueryRelativeTimes(query, keywords):
