@@ -12701,7 +12701,7 @@ def _grantRotateRights(iam, projectId, service_account, account_type='serviceAcc
       entityActionFailedWarning(kvList, str(e))
       return False
 
-def _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, create_key=True):
+def _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key=True):
   iam = getAPIService(API.IAM, httpObj)
   try:
     service_account = callGAPI(iam.projects().serviceAccounts(), 'create',
@@ -12723,12 +12723,13 @@ def _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, create_key=True)
   if create_key and not doProcessSvcAcctKeys(mode='retainexisting', iam=iam,
                                              projectId=service_account['projectId'],
                                              clientEmail=service_account['email'],
-                                             clientId=service_account['uniqueId']):
+                                             clientId=service_account['uniqueId'],
+                                             svcAcctKeyParms=svcAcctKeyParms):
     return False
   sa_email = service_account['name'].rsplit('/', 1)[-1]
   return _grantRotateRights(iam, projectInfo['projectId'], sa_email)
 
-def _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key=True):
+def _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key=True):
   def _checkClientAndSecret(csHttpObj, client_id, client_secret):
     post_data = {'client_id': client_id, 'client_secret': client_secret,
                  'code': 'ThisIsAnInvalidCodeOnlyBeingUsedToTestIfClientAndSecretAreValid',
@@ -12785,7 +12786,7 @@ def _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo,
   writeFile(GC.Values[GC.CLIENT_SECRETS_JSON], cs_data, continueOnError=False)
   sys.stdout.write(Msg.TRUST_GAM_CLIENT_ID.format(GAM, client_id))
   readStdin('')
-  if not _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, create_key):
+  if not _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key):
     return
   sys.stdout.write(Msg.YOUR_GAM_PROJECT_IS_CREATED_AND_READY_TO_USE)
 
@@ -12862,6 +12863,29 @@ def _getSvcAcctInfo(myarg, svcAcctInfo):
     return False
   return True
 
+SVCACCT_KEY_PARMS = {'algorithm': '', 'size': '', 'validityHours': '', 'yubikey': False,
+                     'yubikeyPin': '', 'yubikeySlot': '', 'yubikeySerialNumber': ''}
+
+def _getSvcAcctKeyParms(myarg, svcAcctKeyParms):
+  if myarg == 'algorithm':
+    svcAcctKeyParms['algorithm'] = getChoice(["key_alg_rsa_2048"]).upper()
+    svcAcctKeyParms['size'] = 0
+  elif myarg == 'localkeysize':
+    svcAcctKeyParms['size'] = int(getChoice(['2048', '3072', '4096']))
+  elif myarg == 'validityhours':
+    svcAcctKeyParms['validityHours'] = getInteger()
+  elif myarg == 'yubikey':
+    svcAcctKeyParms['yubikey'] = True
+  elif myarg == 'yubikey_pin':
+    svcAcctKeyParms['yubikeyPin'] = readStdin('Enter your YubiKey PIN (or "prompt" to ask at runtime): ')
+  elif myarg == 'yubikey_slot':
+    svcAcctKeyParms['yubikeySlot'] = getString(Cmd.OB_STRING).upper()
+  elif myarg == 'yubikey_serialnumber':
+    svcAcctKeyParms['yubikeySerialNumber'] = getInteger()
+  else:
+    return False
+  return True
+
 def _getAppInfo(myarg, appInfo):
   if myarg == 'appname':
     appInfo['applicationTitle'] = getString(Cmd.OB_STRING)
@@ -12880,6 +12904,7 @@ def _getLoginHintProjectInfo(createCmd):
   appInfo = {'applicationTitle': '', 'supportEmail': ''}
   projectInfo = {'projectId': '', 'parent': '', 'name': ''}
   svcAcctInfo = {'name': '', 'displayName': '', 'description': ''}
+  svcAcctKeyParms = dict(SVCACCT_KEY_PARMS)
   if not Cmd.PeekArgumentPresent(['admin', 'appname', 'supportemail', 'project', 'parent',
                                   'projectname', 'saname', 'sadisplayname', 'sadescription',
                                   'algorithm', 'localkeysize', 'validityhours', 'yubikey', 'nokey']):
@@ -12908,11 +12933,10 @@ def _getLoginHintProjectInfo(createCmd):
         _checkProjectName(projectInfo['name'])
       elif _getSvcAcctInfo(myarg, svcAcctInfo):
         pass
+      elif _getSvcAcctKeyParms(myarg, svcAcctKeyParms):
+        pass
       elif _getAppInfo(myarg, appInfo):
         pass
-      elif myarg in {'algorithm', 'localkeysize', 'validityhours', 'yubikey'}:
-        Cmd.Backup()
-        break
       else:
         unknownArgumentExit()
   if not projectInfo['projectId']:
@@ -12947,7 +12971,7 @@ def _getLoginHintProjectInfo(createCmd):
   else:
     if projects:
       entityActionFailedExit([Ent.USER, login_hint, Ent.PROJECT, projectInfo['projectId']], Msg.DUPLICATE)
-  return (crm, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key)
+  return (crm, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key)
 
 def _getCurrentProjectId():
   jsonData = readFile(GC.Values[GC.OAUTH2SERVICE_JSON], continueOnError=True, displayError=False)
@@ -12966,7 +12990,8 @@ def _getCurrentProjectId():
 
 GAM_PROJECT_FILTER = 'id:gam-project-*'
 PROJECTID_FILTER_REQUIRED = '<ProjectIDEntity>'
-PROJECTS_CREATESVCACCT_OPTIONS = {'saname', 'sadisplayname', 'sadescription'}
+PROJECTS_CREATESVCACCT_OPTIONS = {'saname', 'sadisplayname', 'sadescription', 'algorithm', 'localkeysize', 'validityhours',
+                                  'yubikey', 'yubikey_pin', 'yubikey_slot', 'yubikey_serialnumber'}
 PROJECTS_DELETESVCACCT_OPTIONS = {'saemail', 'saname', 'sauniqueid'}
 PROJECTS_PRINTSHOW_OPTIONS = {'showsakeys', 'showiampolicies', 'onememberperrow', 'states', 'todrive', 'delimiter', 'formatjson', 'quotechar'}
 
@@ -13129,7 +13154,7 @@ def doCreateProject():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON], GC.Values[GC.CLIENT_SECRETS_JSON]])
   sys.stdout.write(Msg.TRUST_GAM_CLIENT_ID.format(GAM_PROJECT_CREATION, GAM_PROJECT_CREATION_CLIENT_ID))
   readStdin('')
-  crm, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key = _getLoginHintProjectInfo(True)
+  crm, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key = _getLoginHintProjectInfo(True)
   login_domain = getEmailAddressDomain(login_hint)
   body = {'projectId': projectInfo['projectId'], 'displayName': projectInfo['name']}
   if projectInfo['parent']:
@@ -13214,7 +13239,7 @@ def doCreateProject():
 #  except (GAPI.badRequest, GAPI.failedPrecondition, GAPI.permissionDenied):
 #    pass
 # Create client_secrets.json and oauth2service.json
-  _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key)
+  _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key)
 
 # gam use project [<EmailAddress>] [<ProjectID>]
 # gam use project [admin <EmailAddress>] [project <ProjectID>]
@@ -13225,8 +13250,8 @@ def doCreateProject():
 #	 (yubikey yubikey_pin [yubikey_slot AUTHENTICATION] [yubikey_serialnumber <String>])]
 def doUseProject():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON], GC.Values[GC.CLIENT_SECRETS_JSON]])
-  _, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key = _getLoginHintProjectInfo(False)
-  _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, create_key)
+  _, httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key = _getLoginHintProjectInfo(False)
+  _createClientSecretsOauth2service(httpObj, login_hint, appInfo, projectInfo, svcAcctInfo, svcAcctKeyParms, create_key)
 
 # gam update project [[admin] <EmailAddress>] [<ProjectIDEntity>]
 def doUpdateProject():
@@ -13433,9 +13458,12 @@ def doCreateSvcAcct():
   _checkForExistingProjectFiles([GC.Values[GC.OAUTH2SERVICE_JSON]])
   _, httpObj, login_hint, projects = _getLoginHintProjects(createSvcAcctCmd=True)
   svcAcctInfo = {'name': '', 'displayName': '', 'description': ''}
+  svcAcctKeyParms = dict(SVCACCT_KEY_PARMS)
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if _getSvcAcctInfo(myarg, svcAcctInfo):
+      pass
+    elif _getSvcAcctKeyParms(myarg, svcAcctKeyParms):
       pass
     else:
       unknownArgumentExit()
@@ -13454,7 +13482,7 @@ def doCreateSvcAcct():
     if not _checkProjectFound(project, i, count):
       continue
     projectInfo = {'projectId': project['projectId']}
-    _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo)
+    _createOauth2serviceJSON(httpObj, projectInfo, svcAcctInfo, svcAcctKeyParms)
   Ind.Decrement()
 
 # gam delete svcacct [[admin] <EmailAddress>] [<ProjectIDEntity>]
@@ -13932,34 +13960,38 @@ def _formatOAuth2ServiceData(service_data):
   GM.Globals[GM.OAUTH2SERVICE_JSON_DATA] = service_data.copy()
   return json.dumps(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA], indent=2, sort_keys=True)
 
-def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, clientId=None):
-  def getSAKeyParms(body, new_data):
-    nonlocal local_key_size, validityHours
+def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, clientId=None, svcAcctKeyParms=None):
+  if mode is None:
+    mode = getChoice(['retainnone', 'retainexisting', 'replacecurrent'])
+
+  if svcAcctKeyParms is None:
+    svcAcctKeyParms = dict(SVCACCT_KEY_PARMS)
     while Cmd.ArgumentsRemaining():
       myarg = getArgument()
-      if myarg == 'algorithm':
-        body['keyAlgorithm'] = getChoice(["key_alg_rsa_2048"]).upper()
-        local_key_size = 0
-      elif myarg == 'localkeysize':
-        local_key_size = int(getChoice(['2048', '3072', '4096']))
-      elif myarg == 'validityhours':
-        validityHours = getInteger()
-      elif myarg == 'yubikey':
-        new_data['key_type'] = 'yubikey'
-      elif myarg == 'yubikeyslot':
-        new_data['yubikey_slot'] = getString(Cmd.OB_STRING).upper()
-      elif myarg == 'yubikeypin':
-        new_data['yubikey_pin'] = readStdin('Enter your YubiKey PIN (or "prompt" to ask at runtime): ')
-      elif myarg == 'yubikeyserialnumber':
-        new_data['yubikey_serial_number'] = getInteger()
-      else:
+      if not _getSvcAcctKeyParms(myarg, svcAcctKeyParms):
         unknownArgumentExit()
+
+  def getSAKeyParms(body, new_data):
+    nonlocal local_key_size, validityHours
+    if svcAcctKeyParms['algorithm']:
+      body['keyAlgorithm'] = svcAcctKeyParms['algorithm']
+      local_key_size = 0
+    if svcAcctKeyParms['size']:
+      local_key_size = svcAcctKeyParms['size']
+    if svcAcctKeyParms['validityHours']:
+      validityHours = svcAcctKeyParms['validityHours']
+    if svcAcctKeyParms['yubikey']:
+      new_data['key_type'] = 'yubikey'
+    if svcAcctKeyParms['yubikeySlot']:
+      new_data['yubikey_slot'] = svcAcctKeyParms['yubikeySlot']
+    if svcAcctKeyParms['yubikeyPin']:
+      new_data['yubikey_pin'] = svcAcctKeyParms['yubikeyPin']
+    if svcAcctKeyParms['yubikeySerialNumber']:
+      new_data['yubikey_serial_number'] = svcAcctKeyParms['yubikeySerialNumber']
 
   local_key_size = 2048
   validityHours = 0
   body = {}
-  if mode is None:
-    mode = getChoice(['retainnone', 'retainexisting', 'replacecurrent'])
   currentPrivateKeyId = ''
   if iam is None or mode == 'upload':
     if iam is None:
@@ -13970,7 +14002,6 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
     new_data = dict(GM.Globals[GM.OAUTH2SERVICE_JSON_DATA])
     # assume default key type unless we are told otherwise
     new_data['key_type'] = 'default'
-    getSAKeyParms(body, new_data)
   else:
     new_data = {
       'client_email': clientEmail,
@@ -13978,7 +14009,7 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
       'client_id': clientId,
       'key_type': 'default'
     }
-    getSAKeyParms(body, new_data)
+  getSAKeyParms(body, new_data)
   name = f'projects/{projectId}/serviceAccounts/{clientId}'
   if mode != 'retainexisting':
     try:
@@ -14083,6 +14114,8 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
   if mode in {'retainexisting', 'upload'}:
     return newPrivateKeyId != ''
   Act.Set(Act.REVOKE)
+  if mode == 'retainnone':
+    _, iam = buildGAPIServiceObject(API.IAM, None)
   count = len(keys) if mode == 'retainnone' else 1
   entityPerformActionNumItems([Ent.PROJECT, projectId, Ent.SVCACCT, clientEmail], count, Ent.SVCACCT_KEY)
   Ind.Increment()
@@ -14095,11 +14128,11 @@ def doProcessSvcAcctKeys(mode=None, iam=None, projectId=None, clientEmail=None, 
       for retry in range(1, maxRetries+1):
         try:
           callGAPI(iam.projects().serviceAccounts().keys(), 'delete',
-                   throwReasons=[GAPI.BAD_REQUEST, GAPI.PERMISSION_DENIED],
+                   throwReasons=[GAPI.AUTH_ERROR, GAPI.BAD_REQUEST, GAPI.PERMISSION_DENIED],
                    name=key['name'])
           entityActionPerformed([Ent.SVCACCT_KEY, keyName], i, count)
           break
-        except GAPI.permissionDenied:
+        except (GAPI.authError, GAPI.permissionDenied):
           if retry == maxRetries:
             entityActionFailedWarning([Ent.SVCACCT_KEY, keyName], Msg.UPDATE_PROJECT_TO_VIEW_MANAGE_SAKEYS)
             break
