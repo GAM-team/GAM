@@ -159,7 +159,7 @@
         allowfilediscovery|
         basicpermissions|
         deleted|
-        displayname|name
+        displayname|name|
         domain|
         emailaddress|
         expirationdate|

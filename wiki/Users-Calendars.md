@@ -49,7 +49,7 @@
         (timezone <TimeZone>)
 
 <CalendarSettingsField> ::=
-        autoacceptinvitations|3
+        autoacceptinvitations|
         conferenceproperties|
         dataowner|
         description|
