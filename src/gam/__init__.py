@@ -82691,6 +82691,7 @@ def printShowTagManagerObjects(users, entityType):
   parameters = TAGMANAGER_PARAMETERS[entityType]
   if csvPF:
     csvPF.AddTitles([parameters['name'], 'path'])
+    csvPF.AddJSONTitles(['User', parameters['name'], 'path'])
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
