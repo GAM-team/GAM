@@ -16208,6 +16208,10 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
                            userKey=user, projection='custom', customFieldMask=tagReplacements['customFieldMask'], fields=tagReplacements['fields'])
       except (GAPI.userNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.badRequest, GAPI.backendError, GAPI.systemError):
         entityUnknownWarning(Ent.USER, user, i, count)
+# Do not use the values of the previous user
+        for tag in tagReplacements['tags'].values():
+          if tag.get('field') or tag.get('schema') or tag.get('template'):
+            tag['value'] = ''
         return
     else:
       results = {'primaryEmail': user}
