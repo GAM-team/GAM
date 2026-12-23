@@ -543,7 +543,7 @@ for /f "delims=" %a in ('gam print courses states active showitemcountonly') do 
 ```
 gam print course-announcements [todrive <ToDriveAttribute>*]
         (course|class <CourseEntity>)*|([teacher <UserItem>] [student <UserItem>] states <CourseStateList>])
-        (announcementids <CourseAnnouncementIDEntity>)|(announcementstates <CourseAnnouncementStateList>)*
+        (courseannouncementids <CourseAnnouncementIDEntity>)|(announcementstates <CourseAnnouncementStateList>)*
         (orderby <CourseAnnouncementOrderByFieldName> [ascending|descending])*)
         [showcreatoremails|creatoremail] [showcreatornames|creatorname]
         [fields <CourseAnnouncementFieldNameList>]
@@ -564,7 +564,7 @@ By default, all course states are selected.
 * `states <CourseStateList>` - Display courses with any of the specified states.
 
 By default, all published course announcements for a course are displayed; use the following options to select specific course announcements.
-* `announcementids <CourseAnnouncementIDEntity>` - Display course announcements with the IDs specified in `<CourseAnnouncementIDEntity>`.
+* `courseannouncementids <CourseAnnouncementIDEntity>` - Display course announcements with the IDs specified in `<CourseAnnouncementIDEntity>`.
 * `announcementstates <CourseAnnouncementStateList>` - Display course announcements with any of the specified states.
 
 To get information about course announcements created/updated/scheduled within a particular time frame, use the following options.
