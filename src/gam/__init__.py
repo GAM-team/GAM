@@ -28160,6 +28160,7 @@ def doPrintShowChromeBrowserTokens():
   fieldsList = []
   orgUnitPath = None
   queries = [None]
+  queryTimes = {}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
@@ -28168,6 +28169,8 @@ def doPrintShowChromeBrowserTokens():
       orgUnitPath = getOrgUnitItem(pathOnly=True, absolutePath=True, cd=cd)
     elif myarg in {'query', 'queries', 'filter', 'filters'}:
       queries = getDeviceQueries(myarg, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
+    elif myarg.startswith('querytime'):
+      queryTimes[myarg] = getTimeOrDeltaFromNow()[0:19]
     elif getFieldsList(myarg, BROWSER_TOKEN_FIELDS_CHOICE_MAP, fieldsList, initialField='token'):
       pass
     else:
@@ -28180,6 +28183,7 @@ def doPrintShowChromeBrowserTokens():
           queries[i] = query+f' AND org_unit_path:{orgUnitPath}'
       else:
         queries[i] = f'org_unit_path:{orgUnitPath}'
+  substituteQueryTimes(queries, queryTimes)
   fields = getItemFieldsFromFieldsList('enrollmentTokens', fieldsList)
   for cbfilter in queries:
     printGettingAllAccountEntities(Ent.CHROME_BROWSER_ENROLLMENT_TOKEN, cbfilter)
