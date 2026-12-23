@@ -39872,22 +39872,29 @@ def doDeleteCIGroups():
 
 CIGROUP_MEMBER_TYPES_MAP = {
   'cbcmbrowser': Ent.TYPE_CBCM_BROWSER,
-  'chromeosdevice': Ent.TYPE_OTHER,
+  'chromeosdevice': Ent.TYPE_CHROME_OS_DEVICE,
+  'coworkeragent': Ent.TYPE_COWORKER_AGENT,
   'customer': Ent.TYPE_CUSTOMER,
   'group': Ent.TYPE_GROUP,
   'other': Ent.TYPE_OTHER,
+  'personalagent': Ent.TYPE_PERSONAL_AGENT,
   'serviceaccount': Ent.TYPE_SERVICE_ACCOUNT,
+  'shareddrive': Ent.TYPE_SHARED_DRIVE,
   'user': Ent.TYPE_USER,
   }
 ALL_CIGROUP_MEMBER_TYPES = {
   Ent.TYPE_CBCM_BROWSER, Ent.TYPE_CUSTOMER, Ent.TYPE_GROUP,
-  Ent.TYPE_OTHER, Ent.TYPE_SERVICE_ACCOUNT, Ent.TYPE_USER}
+  Ent.TYPE_OTHER, Ent.TYPE_SERVICE_ACCOUNT, Ent.TYPE_USER,
+  Ent.TYPE_CHROME_OS_DEVICE, Ent.TYPE_COWORKER_AGENT, Ent.TYPE_PERSONAL_AGENT, Ent.TYPE_SHARED_DRIVE}
 
 def getCIGroupMemberTypes(myarg, typesSet):
   if myarg in {'type', 'types'}:
     for gtype in getString(Cmd.OB_GROUP_TYPE_LIST).lower().replace('_', '').replace(',', ' ').split():
       if gtype in CIGROUP_MEMBER_TYPES_MAP:
         typesSet.add(CIGROUP_MEMBER_TYPES_MAP[gtype])
+        if gtype == 'chromeosdevice':
+          # ChromeOS devices were formerly reported as OTHER
+          typesSet.add(Ent.TYPE_OTHER)
       else:
         invalidChoiceExit(gtype, CIGROUP_MEMBER_TYPES_MAP, True)
   else:
