@@ -70355,13 +70355,21 @@ def createDriveFilePermissions(users, useDomainAdminAccess=False):
           permItem += ':'+permission['domain']
       else:
         permItem = permission['type']+':'+permission['emailAddress']
-      permissions.append(permItem+';'+permission['role'].lower())
+      permItem += ';'+permission['role'].lower()
+# Keep the restrictions of the permission, without them the new permission is permanent and full view
+      for field in ['view', 'expirationTime']:
+        if permission.get(field):
+          permItem += f';{field}={permission[field]}'
+      permissions.append(permItem)
     return permissions
 
   def _makePermissionBody(permission):
     body = {}
     try:
       scope, role = permission.split(';', 1)
+      if jsonData:
+        role, *restrictions = role.split(';')
+        body.update(dict(restriction.split('=', 1) for restriction in restrictions))
       scope = scope.lower()
       role = role.lower()
       if scope in {'anyone', 'anyonewithlink'}:
