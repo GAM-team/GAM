@@ -35456,9 +35456,17 @@ def doPrintMobileDevices():
 
   def _printMobile(mobile):
     if FJQC.formatJSON:
-      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(mobile, listLimit=listLimit, timeObjects=MOBILE_TIME_OBJECTS)):
+# listlimit applies to these fields and appslimit to applications, as in the CSV columns; other lists are complete
+      for attrib, limit in [('name', listLimit), ('email', listLimit), ('otherAccountsInfo', listLimit),
+                            ('applications', appsLimit)]:
+        if attrib in mobile:
+          if limit > 0:
+            mobile[attrib] = mobile[attrib][0:limit]
+          elif limit < 0:
+            del mobile[attrib]
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(mobile, timeObjects=MOBILE_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'resourceId': mobile['resourceId'],
-                                'JSON': json.dumps(cleanJSON(mobile, listLimit=listLimit, timeObjects=MOBILE_TIME_OBJECTS),
+                                'JSON': json.dumps(cleanJSON(mobile, timeObjects=MOBILE_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
       return
     row = {}
