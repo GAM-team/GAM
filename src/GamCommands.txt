@@ -2954,14 +2954,14 @@ gam print chromesnvalidity [todrive <ToDriveAttribute>*]
 # Classification Labels
 
 gam [<UserTypeEntity>] info classificationlabels <ClassificationLabelNameEntity>
-        [basic|full] [languagecode <LanguageCode>]
+        [basic|full] [languagecode <BCP47LanguageCode>]
         [formatjson] [adminaccess|asadmin]
 gam [<UserTypeEntity>] print classificationlabels [todrive <ToDriveAttribute>*]
-        [basic|full] [languagecode <LanguageCode>]
+        [basic|full] [languagecode <BCP47LanguageCode>]
         [publishedonly [<Boolean>]] [minimumrole applier|editor|organizer|reader]
         [formatjson [quotechar <Character>]] [adminaccess|asadmin]
 gam [<UserTypeEntity>] show classificationlabels
-        [basic|full] [languagecode <LanguageCode>]
+        [basic|full] [languagecode <BCP47LanguageCode>]
         [publishedonly [<Boolean>]] [minimumrole applier|editor|organizer|reader]
         [formatjson] [adminaccess|asadmin]
 `

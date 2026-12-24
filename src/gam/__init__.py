@@ -71068,7 +71068,7 @@ DRIVELABELS_TIME_OBJECTS = {'createTime', 'publishTime', 'disableTime', 'revisio
 def _getDisplayDriveLabelsParameters(myarg, parameters):
   if myarg in DRIVELABELS_PROJECTION_CHOICE_MAP:
     parameters['view'] = DRIVELABELS_PROJECTION_CHOICE_MAP[myarg]
-  elif myarg == 'language':
+  elif myarg in {'languagecode', 'language'}:
     parameters['languageCode'] = getLanguageCode(BCP47_LANGUAGE_CODES_MAP)
   elif myarg in ADMIN_ACCESS_OPTIONS:
     parameters['useAdminAccess'] = True
