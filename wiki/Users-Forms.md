@@ -48,7 +48,7 @@ gam user user@domain.com update serviceaccount
 ## Create a Form
 ```
 gam <UserTypeEntity> create form
-        title <String> [description <String>] [isquiz [Boolean>]] [<JSONData>]
+        title <String> [description <String>] [isquiz [<Boolean>]] [<JSONData>]
         [ispublished [<Boolean>] isacceptingresponses [<Boolean>]]
         [drivefilename <DriveFileName>] [<DriveFileParentAttribute>]
         [(csv [todrive <ToDriveAttribute>*]) | returnidonly]
@@ -87,7 +87,7 @@ Select forms with `<DriveFileEntity>`:
 * `my_forms` - Update all forms owned by the user
 ```
 gam <UserTypeEntity> update form <DriveFileEntity>
-        [title <String>] [description <String>] [isquiz [Boolean>]] [<JSONData>]
+        [title <String>] [description <String>] [isquiz [<Boolean>]] [<JSONData>]
         [ispublished [<Boolean>] isacceptingresponses [<Boolean>]]
 ```
 

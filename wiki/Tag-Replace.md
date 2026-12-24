@@ -206,7 +206,7 @@ gam <UserTypeEntity> signature
         (replace <Tag> <UserReplacement>)*
         (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*
 
-gam <UserTypeEntity> vacation <TrueValues
+gam <UserTypeEntity> vacation <TrueValues>
         [<VacationMessageContent>
             (replace <Tag> <UserReplacement>)*
             (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*]
