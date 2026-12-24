@@ -20,7 +20,7 @@ gam user user@domain.com update serviceaccount
 ...
 [*] 22)  Data Studio API (supports readonly)
 ```
-For backwards compatability, in all commands the following synonyms apply:
+For backwards compatibility, in all commands the following synonyms apply:
 * `lookerstudioassets` is synonym for `datastudioassets`
 * `lookerstudiopermissions` is a synonym for `datastudiopermissions`
 

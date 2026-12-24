@@ -703,7 +703,7 @@ testgroup@domain.com,9,7,0,5,2,2,0,2,0
 
 ## Examples
 ### Some simple use cases.
-#### Output can be either redirected to a file on the command line using ">file.ouput", or the csv redirect gam option
+#### Output can be either redirected to a file on the command line using ">file.output", or the csv redirect gam option
 #### Print a list of all your groups
 ```
 gam print groups
