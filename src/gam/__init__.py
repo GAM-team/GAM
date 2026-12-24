@@ -30224,6 +30224,9 @@ def printShowChatMembers(users):
       getAddCSVData(addCSVData)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
+  if csvPF and FJQC.formatJSON and addCSVData:
+    csvPF.AddJSONTitles(sorted(addCSVData.keys()))
+    csvPF.MoveJSONTitlesToEnd(['JSON'])
   if useAdminAccess:
     if not argParentList:
       kwargsCS['orderBy'] = OBY.orderBy
@@ -44433,6 +44436,8 @@ def _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesLi
                               ensure_ascii=False, sort_keys=False)}
     if user:
       row['primaryEmail'] = user
+    if addCSVData:
+      row.update(addCSVData)
     csvPF.WriteRowNoFilter(row)
 
 def _printShowCalendarEvents(origUser, user, origCal, calIds, count, calendarEventEntity,
@@ -44755,6 +44760,9 @@ def _getCalendarPrintShowEventOptions(calendarEventEntity, entityType):
     else:
       if addCSVData:
         csvPF.InsertTitles(addCSVDataLoc, sorted(addCSVData.keys()))
+        if FJQC.formatJSON:
+          csvPF.AddJSONTitles(sorted(addCSVData.keys()))
+          csvPF.MoveJSONTitlesToEnd(['JSON'])
       if not FJQC.formatJSON and not fieldsList:
         csvPF.AddTitles(EVENT_PRINT_ORDER)
       csvPF.SetSortAllTitles()
@@ -50151,6 +50159,9 @@ def doPrintUsers(entityList=None):
       archivedSuspendedUsers.add(userEntity['primaryEmail'])
       userEntity['disabled'] = isSuspended or isArchived
     if not showUser:
+      return
+    if printOptions['countOnly']:
+      _updateDomainCounts(userEntity['primaryEmail'])
       return
     if getDisabledTime:
       userEntity['disabledTime'] =  _getDisabledTimeStr(userEntity)
@@ -71018,6 +71029,7 @@ def printShowDriveFileACLs(users, useDomainAdminAccess=False):
         showTitles = False
       if csvPF:
         csvPF.AddTitles('name')
+        csvPF.AddJSONTitles('name')
         csvPF.SetSortAllTitles()
     elif getDriveFilePermissionsFields(myarg, fieldsList):
       pass
@@ -72540,7 +72552,7 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
         if FJQC.formatJSON:
           row = {'User': user, 'id': shareddrive['id'], 'name': shareddrive['name']}
           if not useDomainAdminAccess:
-            row['role'] = shareddrive['role'] if not guiRoles else SHAREDDRIVE_API_GUI_ROLES_MAP[shareddrive['role']]
+            row['role'] = shareddrive['role'] # already mapped to its GUI name if guiroles
           if showWebViewLink:
             row['webViewLink'] = shareddrive['webViewLink']
           row['JSON'] = json.dumps(cleanJSON(shareddrive, timeObjects=SHAREDDRIVE_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)
@@ -79837,6 +79849,7 @@ def printShowFormResponses(users):
       frfilter = frfilter.replace(f'#{filterTimeName}#', filterTimeValue)
   if csvPF:
     if countsOnly:
+      FJQC.SetFormatJSON(False)
       csvPF.SetTitles(['User', 'formId', 'responses'])
     if addCSVData:
       csvPF.AddTitles(sorted(addCSVData.keys()))
