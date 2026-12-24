@@ -60726,7 +60726,7 @@ def _selectRevisionIds(drive, fileId, origUser, user, i, count, j, jcount, revis
                             fileId=fileId, fields='nextPageToken,revisions(id,modifiedTime)',
                             pageSize=GC.Values[GC.DRIVE_MAX_RESULTS])
   except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-          GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+          GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
     entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_OR_FOLDER_ID, fileId], str(e), j, jcount)
     return []
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -61142,7 +61142,7 @@ def printShowFileRevisions(users):
                                 throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.REVISIONS_NOT_SUPPORTED],
                                 fileId=fileId, fields=fields, pageSize=GC.Values[GC.DRIVE_MAX_RESULTS])
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+              GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_OR_FOLDER_ID, fileId], str(e), j, jcount)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -62783,7 +62783,7 @@ def printShowFileComments(users):
                                  throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST],
                                  fileId=fileId, fields=fields, **kwargs)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest) as e:
+              GAPI.badRequest, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_ID, fileId], str(e), j, jcount)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -70793,7 +70793,7 @@ def infoDriveFileACLs(users, useDomainAdminAccess=False):
         else:
           _showDriveFilePermissionJSON(user, fileId, fileName, None, permission)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest, GAPI.insufficientAdministratorPrivileges) as e:
+              GAPI.badRequest, GAPI.insufficientAdministratorPrivileges, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
       except GAPI.permissionNotFound:
         entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.PERMISSION_ID, permissionId], j, jcount)
