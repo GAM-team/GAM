@@ -77963,6 +77963,22 @@ def insertMessage(users):
 
 def printShowMessagesThreads(users, entityType):
 
+# Body data is in the character set of the message part, which is not always UTF-8
+  def _decodeBodyData(part):
+    data = base64.urlsafe_b64decode(str(part['body']['data']))
+    try:
+      return data.decode(UTF8)
+    except UnicodeDecodeError:
+      for header in part.get('headers', []):
+        if header['name'].lower() == 'content-type':
+          mg = CHARSET_NAME_PATTERN.match(header['value'])
+          if mg:
+            try:
+              return data.decode(mg.group(1))
+            except (LookupError, UnicodeError):
+              break
+      return data.decode(UTF8, errors='replace')
+
   def _getBodyData(payload, getOrigMsg):
     data = headers = ''
     for part in payload.get('parts', []):
@@ -77984,13 +78000,13 @@ def printShowMessagesThreads(users, entityType):
           data = Ind.INDENT_SPACES_PER_LEVEL
       if part['mimeType'] == 'text/plain':
         if 'data' in part['body']:
-          data += base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n'
+          data += _decodeBodyData(part)+'\n'
       elif show_html and part['mimeType'] == 'text/html':
         if 'data' in part['body']:
-          data += base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n'
+          data += _decodeBodyData(part)+'\n'
       elif part['mimeType'] == 'text/rfc822-headers':
         if 'data' in part['body']:
-          data += _decodeHeader(base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n')
+          data += _decodeHeader(_decodeBodyData(part)+'\n')
       else:
         data += _getBodyData(part, part['mimeType'] == 'message/rfc822')
     if getOrigMsg:
@@ -77999,7 +78015,7 @@ def printShowMessagesThreads(users, entityType):
 
   def _getMessageBody(payload):
     if 'attachmentId' not in payload.get('body', {}) and 'data' in payload.get('body', {}):
-      return base64.urlsafe_b64decode(str(payload['body']['data'])).decode(UTF8)
+      return _decodeBodyData(payload)
     data = _getBodyData(payload, False)
     if data:
       return data
