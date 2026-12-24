@@ -79538,6 +79538,22 @@ def _getPublishSettings(myarg, pbody):
   pbody['updateMask'] = 'publishState'
   return True
 
+def _setFormPublishSettings(gform, formId, pbody):
+# The whole publishState is replaced, an omitted value is taken as False; keep the current value of an omitted setting
+  publishState = pbody['publishSettings']['publishState']
+  if 'isPublished' not in publishState or 'isAcceptingResponses' not in publishState:
+    form = callGAPI(gform.forms(), 'get',
+                    throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
+                    formId=formId, fields='publishSettings')
+    current = form.get('publishSettings', {}).get('publishState', {})
+    publishState = {'isPublished': current.get('isPublished', False),
+                    'isAcceptingResponses': current.get('isAcceptingResponses', False),
+                    **publishState}
+    pbody = {'publishSettings': {'publishState': publishState}, 'updateMask': pbody['updateMask']}
+  callGAPI(gform.forms(), 'setPublishSettings',
+           throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
+           formId=formId, body=pbody)
+
 # gam <UserTypeEntity> create form
 #	title <String> [description <String>] [isquiz [<Boolean>]] [<JSONData>]
 #	[ispublished [<Boolean>] isacceptingresponses [<Boolean>]]
@@ -79606,9 +79622,7 @@ def createForm(users):
                       throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                       formId=formId, body=ubody)
       if pbody['updateMask']:
-        callGAPI(gform.forms(), 'setPublishSettings',
-                 throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
-                 formId=formId, body=pbody)
+        _setFormPublishSettings(gform, formId, pbody)
       if returnIdOnly:
         writeStdout(f'{formId}\n')
       elif not csvPF:
@@ -79675,9 +79689,7 @@ def updateForm(users):
                    throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                    formId=formId, body=ubody)
         if pbody['updateMask']:
-          callGAPI(gform.forms(), 'setPublishSettings',
-                   throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
-                   formId=formId, body=pbody)
+          _setFormPublishSettings(gform, formId, pbody)
         entityActionPerformed([Ent.USER, user, Ent.FORM, formId], j, jcount)
       except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
