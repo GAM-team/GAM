@@ -3720,7 +3720,8 @@ def SetGlobalVariables():
       return rowFilters
     if value.startswith('{'):
       try:
-        filterDict = json.loads(value.encode('unicode-escape').decode(UTF8))
+# Double the backslashes of the ASCII text; other characters are valid JSON as they are
+        filterDict = json.loads(re.sub(r'[\x00-\x7f]+', lambda mg: mg.group().encode('unicode-escape').decode(UTF8), value))
       except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
         _printValueError(sectionName, itemName, f'"{value}"', f'{Msg.FAILED_TO_PARSE_AS_JSON}: {str(e)}')
         return rowFilters
