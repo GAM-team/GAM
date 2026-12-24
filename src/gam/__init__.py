@@ -81632,10 +81632,9 @@ def createNote(users):
           note = callGAPI(keep.notes(), 'get',
                           throwReasons=GAPI.KEEP_THROW_REASONS,
                           name=name)
-        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound):
-          pass
-        except GAPI.serviceNotAvailable:
-          pass
+        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound, GAPI.serviceNotAvailable) as e:
+# The note exists but none of the requested ACLs were added
+          entityActionFailedWarning([Ent.USER, user, Ent.NOTE, name, Ent.NOTE_ACL, None], str(e), i, count)
       if showDetails:
         _showNote(note, FJQC=FJQC, compact=compact)
       else:
