@@ -39423,7 +39423,11 @@ def doUpdateCIGroups():
         if not name or not groupEmail:
           continue
         twoUpdates = False
-        if 'labels' in ci_body or lockGroup is not None:
+# Each group's current labels are merged into the request, so work on a copy
+        group_body = ci_body.copy()
+        if 'labels' in group_body:
+          group_body['labels'] = group_body['labels'].copy()
+        if 'labels' in group_body or lockGroup is not None:
           try:
             cigInfo = callGAPI(ci.groups(), 'get',
                                throwReasons=GAPI.CIGROUP_GET_THROW_REASONS,
@@ -39436,33 +39440,33 @@ def doUpdateCIGroups():
             continue
           # If a group currently isn't a security group or locked, and we want to add security and locked,
           # we have to do two commands to meet a beta requirement
-          ci_body.setdefault('labels', {})
+          group_body.setdefault('labels', {})
           if ((CIGROUP_SECURITY_LABEL not in cigInfo['labels']) and
               (CIGROUP_LOCKED_LABEL not in cigInfo['labels']) and
-              ((CIGROUP_SECURITY_LABEL in ci_body['labels']) and
-               ((CIGROUP_LOCKED_LABEL in ci_body['labels']) or lockGroup))):
+              ((CIGROUP_SECURITY_LABEL in group_body['labels']) and
+               ((CIGROUP_LOCKED_LABEL in group_body['labels']) or lockGroup))):
             twoUpdates = True
-          ci_body['labels'].update(cigInfo['labels'])
+          group_body['labels'].update(cigInfo['labels'])
           if lockGroup is not None:
             if lockGroup:
-              if CIGROUP_LOCKED_LABEL not in ci_body['labels']:
-                ci_body['labels'][CIGROUP_LOCKED_LABEL] = ''
+              if CIGROUP_LOCKED_LABEL not in group_body['labels']:
+                group_body['labels'][CIGROUP_LOCKED_LABEL] = ''
             else:
-              if CIGROUP_LOCKED_LABEL in ci_body['labels']:
-                ci_body['labels'].pop(CIGROUP_LOCKED_LABEL)
-        if ci_body:
+              if CIGROUP_LOCKED_LABEL in group_body['labels']:
+                group_body['labels'].pop(CIGROUP_LOCKED_LABEL)
+        if group_body:
           try:
             if twoUpdates:
-              ci_body['labels'].pop(CIGROUP_LOCKED_LABEL)
+              group_body['labels'].pop(CIGROUP_LOCKED_LABEL)
               callGAPI(cib.groups(), 'patch',
                        throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS,
                        retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                       name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
-              ci_body['labels'][CIGROUP_LOCKED_LABEL] = ''
+                       name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
+              group_body['labels'][CIGROUP_LOCKED_LABEL] = ''
             callGAPI(cib.groups(), 'patch',
                      throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS,
                      retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                     name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
+                     name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
           except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
                   GAPI.forbidden, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput, GAPI.invalidArgument,
                   GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.serviceNotAvailable) as e:
