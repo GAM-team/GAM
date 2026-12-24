@@ -45759,7 +45759,7 @@ VAULT_CORPUS_QUERY_MAP = {
 VAULT_QUERY_ARGS = [
   'corpus', 'scope', 'terms', 'start', 'starttime', 'end', 'endtime', 'timezone',
 # calendar
-  'locationquery', 'peoplequery', 'minuswords', 'responsestatuses', 'caldendarversiondate',
+  'locationquery', 'peoplequery', 'minuswords', 'responsestatuses', 'calendarversiondate',
 # drive
   'driveclientsideencryption', 'driveversiondate', 'includeshareddrives', 'includeteamdrives', 'shareddrivesoption',
 # hangoutsChat
