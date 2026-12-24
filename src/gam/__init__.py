@@ -7481,6 +7481,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     qualifier = Msg.DIRECTLY_IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT)) if directlyInOU else Msg.IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT))
     fields = 'nextPageToken,users(primaryEmail,orgUnitPath)' if directlyInOU else 'nextPageToken,users(primaryEmail)'
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       if ou == 'root':
         ou = '/'
       ou = makeOrgUnitPathAbsolute(ou)
@@ -7676,6 +7678,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     else:
       queries = [None]
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       if ou == 'root':
         ou = '/'
       ou = makeOrgUnitPathAbsolute(ou)
@@ -7724,6 +7728,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     allQualifier = Msg.DIRECTLY_IN_THE.format(Ent.Choose(Ent.ORGANIZATIONAL_UNIT, numOus))
     oneQualifier = Msg.DIRECTLY_IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT))
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       ou = makeOrgUnitPathAbsolute(ou)
       printGettingAllEntityItemsForWhom(Ent.CHROME_BROWSER, ou, qualifier=oneQualifier, entityType=Ent.ORGANIZATIONAL_UNIT)
       try:
