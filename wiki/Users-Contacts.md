@@ -172,7 +172,6 @@ The People API has very little support for managing contacts in the contact grou
         billinginfo|
         birthday|
         calendar|
-        contactgroup|
         directoryserver|
         email|
         event|
