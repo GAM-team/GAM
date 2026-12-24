@@ -2375,16 +2375,19 @@ def getJSON(deleteFields, allowList=False):
 #    argstr = Cmd.Current().replace(r'\\"', r'\"')
     Cmd.Advance()
     try:
-      if encoding == UTF8:
-        jsonData = json.loads(argstr)
-      else:
-        jsonData = json.loads(argstr.encode(encoding).decode(UTF8))
-    except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
+      if encoding != UTF8:
+        try:
+          argstr = argstr.encode(encoding).decode(UTF8)
+        except UnicodeError:
+# The argument was already decoded correctly, for example it has accented characters; use it as is
+          pass
+      jsonData = json.loads(argstr)
+    except (LookupError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
-      usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{str(e)}: {argstr}')
     if not _validJSONType(jsonData):
       Cmd.Backup()
-      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr}')
   else:
     fileLocation = Cmd.Location()
     filename = getString(Cmd.OB_FILE_NAME)
@@ -48182,6 +48185,8 @@ def getUserAttributes(cd, updateCmd, noUid=False):
     if (itemName in body) and (body[itemName] is None):
       del body[itemName]
     body.setdefault(itemName, [])
+    if checkBlankField is not None and checkBlankField not in itemValue:
+      missingArgumentExit(checkBlankField)
     if checkBlankField is None or itemValue[checkBlankField]:
 # Throw an error if multiple items are marked primary
       if itemValue.get('primary', False):
