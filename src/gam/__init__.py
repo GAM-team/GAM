@@ -47813,6 +47813,9 @@ def _getGroupOrgUnitMap():
   f, csvFile, fieldnames = openCSVFileReader(filename)
   keyField = getKeyFieldInfo('keyfield', 'Group')
   dataField = getKeyFieldInfo('datafield', 'OrgUnit')
+  for fieldName in [keyField, dataField]:
+    if fieldName not in fieldnames:
+      csvFieldErrorExit(fieldName, fieldnames)
   groupOrgUnitMap = {}
   for row in csvFile:
     group = row[keyField].strip().lower()
@@ -59702,7 +59705,10 @@ def printDriveActivity(users):
     elif myarg in {'consolidationstrategy', 'groupingstrategy'}:
       strategy = getChoice(CONSOLIDATION_GROUPING_STRATEGY_CHOICE_MAP, mapChoice=True)
     elif myarg == 'idmapfile':
-      f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      f, csvFile, fieldnames = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      for fieldName in ['id', 'primaryEmail']:
+        if fieldName not in fieldnames:
+          csvFieldErrorExit(fieldName, fieldnames)
       for row in csvFile:
         userInfo[row['id']] = (row['primaryEmail'], row.get('name.fullName', UNKNOWN))
       closeFile(f)
