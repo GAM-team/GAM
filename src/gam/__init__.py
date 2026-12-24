@@ -10341,6 +10341,7 @@ def showJSON(showName, showValue, skipObjects=None, timeObjects=None,
 class FormatJSONQuoteChar():
 
   def __init__(self, csvPF=None, formatJSONOnly=False):
+    self.addJSONTitle = False
     self.SetCsvPF(csvPF)
     self.SetFormatJSON(False)
     self.SetQuoteChar(GM.Globals.get(GM.CSV_OUTPUT_QUOTE_CHAR, GC.Values.get(GC.CSV_OUTPUT_QUOTE_CHAR, '"')))
@@ -10355,6 +10356,11 @@ class FormatJSONQuoteChar():
 
   def SetCsvPF(self, csvPF):
     self.csvPF = csvPF
+# formatjson may have been given before the option that creates the CSV file
+    if csvPF and getattr(self, 'formatJSON', False):
+      csvPF.SetFormatJSON(True)
+      if self.addJSONTitle:
+        csvPF.AddJSONTitles('JSON')
 
   def SetFormatJSON(self, formatJSON):
     self.formatJSON = formatJSON
@@ -10381,6 +10387,7 @@ class FormatJSONQuoteChar():
   def GetFormatJSONQuoteChar(self, myarg, addTitle=False, noExit=False):
     if myarg == 'formatjson':
       self.SetFormatJSON(True)
+      self.addJSONTitle = addTitle
       if self.csvPF and addTitle:
         self.csvPF.AddJSONTitles('JSON')
       return True
