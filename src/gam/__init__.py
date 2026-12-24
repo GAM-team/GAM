@@ -32983,7 +32983,9 @@ def doSyncCIDevices():
     elif myarg.startswith('querytime'):
       queryTimes[myarg] = getTimeOrDeltaFromNow()[0:19]
     elif myarg in {'csv', 'csvfile'}:
+      # Open here so that gsheet|gdoc|gcsdoc and charset arguments that follow are consumed
       filename = getString(Cmd.OB_STRING)
+      f, csvFile, fieldnames = openCSVFileReader(filename)
     elif myarg == 'serialnumbercolumn':
       serialNumberColumn = getString(Cmd.OB_STRING)
     elif myarg == 'devicetypecolumn':
@@ -33003,7 +33005,6 @@ def doSyncCIDevices():
       unknownArgumentExit()
   if not filename:
     missingArgumentExit('csvfile')
-  f, csvFile, fieldnames = openCSVFileReader(filename)
   if serialNumberColumn not in fieldnames:
     csvFieldErrorExit(serialNumberColumn, fieldnames)
   if not staticDeviceType and deviceTypeColumn not in fieldnames:

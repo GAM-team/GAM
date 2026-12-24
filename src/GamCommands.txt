@@ -4381,7 +4381,7 @@ gam cancelwipe device <DeviceEntity> [doit]
 gam wipe device <DeviceEntity> [removeresetlock] [doit]
 
 gam sync devices
-        <CSVFileSelector>
+        csvfile ((<FileName>|-)|(gsheet <UserGoogleSheet>)|(gdoc <UserGoogleDoc>)|(gcsdoc|gcscsv <StorageBucketObjectName>)) [charset <Charset>]
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
         (devicetype_column <String>)|(static_devicetype <DeviceType>)
         (serialnumber_column <String>)
