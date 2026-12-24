@@ -30793,10 +30793,10 @@ def printShowChatSearchMessages(users):
     elif myarg == 'usermentions':
       userMentionConjunction = getChoice(AND_OR_CONJUNCTION_MAP, mapChoice=True, defaultChoice='OR')
       userMentionList.extend(getNormalizedEmailAddressEntity(noUid=False))
-    elif myarg in {'start', 'starttime', 'end', 'endtime`', 'range'}:
+    elif myarg in {'start', 'starttime', 'end', 'endtime', 'range'}:
       startEndTime.Get(myarg)
     elif myarg == 'hasattachment':
-      hasAttachment = True
+      hasAttachment = getBoolean()
     elif myarg == 'orderby':
       orderBy = getChoice(CHAT_SEARCHMESSAGES_ORDERBY_CHOICE_MAP, mapChoice=True)
     elif myarg in CHAT_SEARCHMESSAGES_VIEW_CHOICE_MAP:
@@ -30818,7 +30818,7 @@ def printShowChatSearchMessages(users):
   if displayNameList:
     body['filter'] += ' AND ('
     for displayName in displayNameList:
-      body['filter'] += f'space.display_name:{displayName}" {displayNameConjunction} '
+      body['filter'] += f'space.display_name:"{displayName}" {displayNameConjunction} '
     body['filter'] = body['filter'][:-(len(displayNameConjunction)+2)] + ')'
   if senderList:
     body['filter'] += ' AND ('
