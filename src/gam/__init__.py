@@ -14677,6 +14677,7 @@ def getUserOrgUnits(cd, orgUnit, orgUnitId):
   except (GAPI.badRequest, GAPI.invalidInput, GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError,
           GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
     checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, orgUnit)
+    return {}
 
 # Convert report mb item to gb
 def convertReportMBtoGB(name, item):
@@ -36587,6 +36588,8 @@ def doUpdateGroups():
     if gs_body:
       gs = buildGAPIObject(API.GROUPSSETTINGS)
       gs_body = getSettingsFromGroup(cd, ','.join(entityList), gs, gs_body)
+      if gs_body is None: # copyfrom failed, it has been reported
+        return
       if ci_body:
         for k, v in GROUP_CIGROUP_FIELDS_MAP.items():
           if k in gs_body:
@@ -39453,6 +39456,8 @@ def doUpdateCIGroups():
     if gs_body:
       gs = buildGAPIObject(API.GROUPSSETTINGS)
       gs_body = getSettingsFromGroup(cd, ','.join(entityList), gs, gs_body)
+      if gs_body is None: # copyfrom failed, it has been reported
+        return
       for k, v in GROUP_CIGROUP_FIELDS_MAP.items():
         if k in gs_body:
           ci_body[v] = gs_body.pop(k)
@@ -52482,13 +52487,13 @@ class CourseAttributes():
       addParticipants = [teacher['profile']['emailAddress'] for teacher in self.teachers if teacher['profile']['id'] != ownerId and 'emailAddress' in teacher['profile']]
       _batchAddItemsToCourse(self.croom, newCourseId, i, count, addParticipants, Ent.TEACHER)
     if self.copyTopics:
+      newTopicsByName = {}
       try:
         newCourseTopics = callGAPIpages(self.tcroom.courses().topics(), 'list', 'topic',
                                         throwReasons=GAPI.COURSE_ACCESS_THROW_REASONS+[GAPI.FAILED_PRECONDITION, GAPI.SERVICE_NOT_AVAILABLE],
                                         retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                                         courseId=newCourseId, fields='nextPageToken,topic(topicId,name)',
                                         pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
-        newTopicsByName = {}
         for topic in newCourseTopics:
           newTopicsByName[topic['name']] = topic['topicId']
       except GAPI.notFound as e:
@@ -71911,6 +71916,12 @@ def _moveSharedDriveToOU(orgUnit, orgUnitId, driveId, user, i, count, ci, return
   Act.Set(action)
   return ci
 
+def _getSharedDriveThemeErrorEntity(user, driveId, themeBody):
+  entityList = [Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId]
+  if 'backgroundImageFile' in themeBody:
+    entityList.extend([Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']])
+  return entityList
+
 # gam <UserTypeEntity> create shareddrive <Name> [asadmin]
 #	[(theme|themeid <String>) | ([customtheme <DriveFileID> <Float> <Float> <Float>] [color <ColorValue>])]
 #	(<SharedDriveRestrictionsFieldName> <Boolean>)*
@@ -72065,7 +72076,7 @@ def createSharedDrive(users, useDomainAdminAccess=False):
           if not returnIdOnly and not csvPF:
             entityActionPerformedMessage([Ent.USER, user, Ent.SHAREDDRIVE_NAME, driveName, Ent.SHAREDDRIVE_ID, driveId], 'customtheme', i, count)
         except (GAPI.fileNotFound, GAPI.insufficientFilePermissions) as e:
-          entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId,  Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']],
+          entityActionFailedWarning(_getSharedDriveThemeErrorEntity(user, driveId, themeBody),
                                     str(e), i, count)
       if hide:
         Act.Set(Act.HIDE)
@@ -72151,7 +72162,7 @@ def updateSharedDrive(users, useDomainAdminAccess=False):
                             driveId=driveId, body=themeBody, fields='name')
           entityActionPerformedMessage([Ent.USER, user, Ent.SHAREDDRIVE_NAME, result['name'], Ent.SHAREDDRIVE_ID, driveId], 'customtheme', i, count)
         except (GAPI.fileNotFound, GAPI.insufficientFilePermissions) as e:
-          entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId, Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']],
+          entityActionFailedWarning(_getSharedDriveThemeErrorEntity(user, driveId, themeBody),
                                     str(e), i, count)
       if hide is not None:
         if hide:
