@@ -12,10 +12,48 @@ duplicate <DriveFilePermissionEntity> is defined twice with different text
 duplicate <DriveFilePermissionIDEntity> is defined twice with different text
 duplicate <DrivePermissionsFieldName> is defined twice with different text
 duplicate <EventMatchProperty> is defined twice with different text
-duplicate <EventSelectProperty> is defined twice with different text
 duplicate <EventType> is defined twice with different text
 duplicate <EventUpdateAttribute> is defined twice with different text
 duplicate <MessageContent> is defined twice with different text
+unbalanced command gam <UserTypeEntity> copy drivefile <DriveFileEntity>
+unbalanced command gam <UserTypeEntity> create contact
+unbalanced command gam <UserTypeEntity> create contactgroup <PeopleContactGroupAttribute>+
+unbalanced command gam <UserTypeEntity> forward thread|threads
+unbalanced command gam <UserTypeEntity> print calendars
+unbalanced command gam <UserTypeEntity> print chatmessages
+unbalanced command gam <UserTypeEntity> print contacts
+unbalanced command gam <UserTypeEntity> print drivefileacls <SharedDriveEntityAdmin>
+unbalanced command gam <UserTypeEntity> print events <UserCalendarEntity> [<EventEntity>] <EventDisplayProperty>*
+unbalanced command gam <UserTypeEntity> print users
+unbalanced command gam <UserTypeEntity> process filedrivelabels <DriveFileEntity>
+unbalanced command gam <UserTypeEntity> show calendars
+unbalanced command gam <UserTypeEntity> show chatmessages <ChatSpace>+
+unbalanced command gam <UserTypeEntity> show contacts <PeoplePrintShowUserContactSelection>
+unbalanced command gam <UserTypeEntity> show drivefileacls <SharedDriveEntityAdmin> adminaccess
+unbalanced command gam <UserTypeEntity> sync group|groups
+unbalanced command gam <UserTypeEntity> update chatavailability
+unbalanced command gam <UserTypeEntity> update group|groups
+unbalanced command gam create contact <ContactAttribute>+
+unbalanced command gam print browsers
+unbalanced command gam print browsertokens
+unbalanced command gam print cros
+unbalanced command gam print drivefileacls <SharedDriveEntityAdmin>
+unbalanced command gam print printers
+unbalanced command gam print userinvitations
+unbalanced command gam print users
+unbalanced command gam show browsers
+unbalanced command gam show browsertokens
+unbalanced command gam show drivefileacls <SharedDriveEntityAdmin>
+unbalanced command gam show printers
+unbalanced definition <BrowserAttribute>
+unbalanced definition <DriveFileEntity>
+unbalanced definition <DriveFilePermissionEntity>
+unbalanced definition <PermissionMatch>
+unbalanced definition <PrivilegeList>
+unbalanced definition <RESubstitution>
+unbalanced definition <Redirect>
+unbalanced definition <UserBasicAttribute>
+undefined <AppID>
 unbalanced command gam print course-announcements
 unbalanced command gam print course-materials
 unbalanced command gam print course-submissions
@@ -23,33 +61,21 @@ unbalanced command gam print course-topics
 undefined <Bopolean>
 undefined <BuildIngID>
 undefined <CAABasicAttribute>
-undefined <CIGroupAlias>
-undefined <CSVkmdSet>
 undefined <ChannelCustomerEntitlementsFieldList>
 undefined <ChannelOfferField>
 undefined <ChatEvent>
 undefined <ChatSpaceAdminOrderByFieldName>
-undefined <ChomeProfileName>
-undefined <ChromeChannelType>
-undefined <ChromePlatformType>
-undefined <ChromeReleasessOrderByFieldName>
 undefined <CourseTopicEntity>
 undefined <CrOSCommand>
-undefined <CrOSTelemetryLIstFieldName>
 undefined <CustomerDomain>
 undefined <DestEmailAddress>
 undefined <DeveloperMetadata>
+undefined <DeviceId>
 undefined <DeviceOrderByFieldName>
 undefined <DeviceUserEntity>
 undefined <DomainList>
-undefined <DomainNameListList>
-undefined <EmailAaddress>
-undefined <EmailAdress>
-undefined <Emailddress>
 undefined <EmojiString>
 undefined <EntityList>
-undefined <EventId>
-undefined <EventIdList>
 undefined <FalseValues>
 undefined <Field>
 undefined <FilePath>
@@ -66,12 +92,10 @@ undefined <NetworkID>
 undefined <NewDomainName>
 undefined <NewSKUID>
 undefined <NoteContent>
-undefined <NoteNameEntity>
 undefined <OldDomainName>
 undefined <OldSKUID>
 undefined <OrgUnit>
 undefined <OrganizerTypeList>
-undefined <OtherContactsResourceNameNameList>
 undefined <Path>
 undefined <PeopleContactGroupEntity>
 undefined <PeopleContactGroupItem>
@@ -80,15 +104,16 @@ undefined <QueryBrowserPermanentList>
 undefined <QueryBrowserTokenList>
 undefined <QuerySharedDrive>
 undefined <Request>
-undefined <ResoldCustomerAttribues>
-undefined <RoleAssignmentId>
 undefined <SKUIDList>
 undefined <SchemaFieldName>
-undefined <ServiceAccountDescription>
 undefined <SharedDriveRestrictionsFieldName>
 undefined <Sheet>
 undefined <SpreadsheetProperties>
 undefined <StudentGroupIDEntity>
+undefined <TaskListTitleList>
+undefined <TasklistTitle>
+undefined <Text>
+undefined <ToDriveAttributes>
 undefined <Syting>
 undefined <TasklistID>
 undefined <Text>
