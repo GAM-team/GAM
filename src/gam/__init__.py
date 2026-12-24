@@ -30580,7 +30580,8 @@ def infoChatMessage(users):
       message = callGAPI(chat.spaces().messages(), 'get',
                          throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
                          name=name, fields=fields)
-      _getChatSenderEmail(cd, message['sender'], chatSenders)
+      if 'sender' in message:
+        _getChatSenderEmail(cd, message['sender'], chatSenders)
       if not FJQC.formatJSON:
         entityPerformAction(kvList, i, count)
       Ind.Increment()
