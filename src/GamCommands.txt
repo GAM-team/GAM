@@ -4252,7 +4252,7 @@ gam print cigroups [todrive <ToDriveAttribute>*]
         [showitemcountonly]
 
 <CIGroupMembersFieldName> ::=
-        createtime
+        createtime|
         email|useremail|
         expiretime|
         memberkey|
