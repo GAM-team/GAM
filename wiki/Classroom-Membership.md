@@ -97,7 +97,7 @@ You can also do `add` and `delete` in this manner.
 
 These commands are for backward compatibility; only one course can be processed and `add` and `delete` can only process a single student/teacher.
 ```
-gam course <CourseID> add [makefirstteacherowner] teachers <UserItem>
+gam course <CourseID> add teachers [makefirstteacherowner] <UserItem>
 gam course <CourseID> add students <UserItem>
 gam course <CourseID> delete|remove teachers|students <UserItem>
 gam course <CourseID> clear teachers|students
