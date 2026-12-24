@@ -23321,6 +23321,9 @@ def getPeopleContactGroupsInfo(people, entityType, entityName, i, count):
   except GAPI.forbidden:
     userPeopleServiceNotEnabledWarning(entityName, i, count)
     return (contactGroupIDs, False)
+  except GAPI.failedPrecondition as e:
+    entityActionFailedWarning([entityType, entityName], str(e), i, count)
+    return (contactGroupIDs, False)
   except GAPI.serviceNotAvailable:
     entityUnknownWarning(entityType, entityName, i, count)
     return (contactGroupIDs, False)
@@ -24841,6 +24844,8 @@ def createUserPeopleContactGroup(users):
       userPeopleServiceNotEnabledWarning(user, i, count)
     except GAPI.serviceNotAvailable:
       entityUnknownWarning(entityType, user, i, count)
+    except GAPI.failedPrecondition as e:
+      entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), i, count)
   if csvPF:
     csvPF.writeCSVfile('People Contact Groups')
 
@@ -24897,6 +24902,8 @@ def updateUserPeopleContactGroup(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 # gam <UserTypeEntity> delete contactgroups <ContactGroupEntity>
@@ -24942,6 +24949,8 @@ def deleteUserPeopleContactGroups(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 PEOPLE_GROUP_TIME_OBJECTS = {'updateTime'}
@@ -25043,6 +25052,8 @@ def infoUserPeopleContactGroups(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 # gam <UserTypeEntity> print contactgroups [todrive <ToDriveAttribute>*]
@@ -25088,6 +25099,9 @@ def printShowUserPeopleContactGroups(users):
                                  groupFields=fields, fields='nextPageToken,contactGroups')
     except (GAPI.serviceNotAvailable, GAPI.forbidden, GAPI.permissionDenied) as e:
       ClientAPIAccessDeniedExit(str(e))
+    except GAPI.failedPrecondition as e:
+      entityActionFailedWarning([entityType, user], str(e), i, count)
+      continue
     _printPersonEntityList(Ent.PEOPLE_CONTACT_GROUP, entityList, entityType, user, i, count, csvPF, FJQC, parameters, None)
   if csvPF:
     csvPF.writeCSVfile('People Contact Groups')
