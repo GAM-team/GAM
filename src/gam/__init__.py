@@ -9314,11 +9314,15 @@ class CSVPrintFile():
           invalidTodriveParentExit(Ent.DRIVE_FOLDER_ID, Msg.NOT_WRITABLE)
         self.todrive['parentId'] = result['id']
       else:
+        name = self.todrive['parent']
+# tdparent is escaped when it is read; todrive_parent from gam.cfg is not, unless the user did it
+        if not localParent and "\\'" not in name:
+          name = escapeDriveFileName(name)
         try:
           results = callGAPIpages(drive.files(), 'list', 'files',
                                   throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.INVALID_QUERY],
                                   retryReasons=[GAPI.UNKNOWN_ERROR],
-                                  q=f"name = '{self.todrive['parent']}'",
+                                  q=f"name = '{name}'",
                                   fields='nextPageToken,files(id,mimeType,capabilities(canEdit))',
                                   pageSize=1, supportsAllDrives=True)
         except GAPI.invalidQuery:
