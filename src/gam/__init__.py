@@ -4416,8 +4416,11 @@ def SetGlobalVariables():
     if GC.Values[GC.EXTRA_ARGS]:
       ea_config = configparser.ConfigParser()
       ea_config.optionxform = str
-      ea_config.read(GC.Values[GC.EXTRA_ARGS])
-      GM.Globals[GM.EXTRA_ARGS_LIST].extend(ea_config.items('extra-args'))
+      try:
+        ea_config.read(GC.Values[GC.EXTRA_ARGS])
+        GM.Globals[GM.EXTRA_ARGS_LIST].extend(ea_config.items('extra-args'))
+      except (configparser.Error, UnicodeDecodeError) as e:
+        systemErrorExit(CONFIG_ERROR_RC, fileErrorMessage('read', GC.Values[GC.EXTRA_ARGS], e))
   if prevOauth2serviceJson != GC.Values[GC.OAUTH2SERVICE_JSON]:
     GM.Globals[GM.OAUTH2SERVICE_JSON_DATA] = {}
     GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = None
