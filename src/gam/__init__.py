@@ -82649,21 +82649,29 @@ def importTasklist(users):
       continue
     if not verifyTasksServiceEnabled(svc, user, i, count):
       continue
+    parentIdMap = {}
     for tasklist in cleanData['items']:
       body = {'title': tasklist['title']}
-      result = callGAPI(svc.tasklists(), 'insert',
-                        throwReasons=GAPI.TASK_THROW_REASONS,
-                        body=body)
+      try:
+        result = callGAPI(svc.tasklists(), 'insert',
+                          throwReasons=GAPI.TASK_THROW_REASONS,
+                          body=body)
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound, GAPI.accessNotConfigured) as e:
+        entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist['title']], str(e), i, count)
+        continue
       tasklistId = result['id']
       for task in tasklist['items']:
-        taskId = task.pop('id')
-        if 'parent' in task:
-          parent = parentIdMap[task.pop('parent')]
-        else:
-          parent = None
-        result = callGAPI(svc.tasks(), 'insert',
-                          throwReasons=GAPI.TASK_THROW_REASONS,
-                          tasklist=tasklistId, parent=parent, body=task)
+# Copy the task, the same data is imported for every user
+        body = task.copy()
+        taskId = body.pop('id')
+        parent = parentIdMap.get(body.pop('parent', None))
+        try:
+          result = callGAPI(svc.tasks(), 'insert',
+                            throwReasons=GAPI.TASK_THROW_REASONS,
+                            tasklist=tasklistId, parent=parent, body=body)
+        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound, GAPI.accessNotConfigured) as e:
+          entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist['title'], Ent.TASK, taskId], str(e), i, count)
+          continue
         parentIdMap[taskId] = result['id']
 
 TAGMANAGER_PARAMETERS = {
