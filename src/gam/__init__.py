@@ -58758,6 +58758,10 @@ def getDriveFileEntity(queryShortcutsOK=True, DLP=None):
   def _getTDKeywordColonValue(kwColonValue):
     kw, value = kwColonValue.split(':', 1)
     kw = kw.lower().replace('_', '').replace('-', '')
+# An empty Shared Drive would widen the selection to every Shared Drive
+    if not value and kw in {'teamdriveid', 'shareddriveid', 'teamdrive', 'shareddrive'}:
+      Cmd.Backup()
+      emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
     if kw in {'teamdriveid', 'shareddriveid'}:
       fileIdEntity['shareddrive']['driveId'] = value
     elif kw in {'teamdrive', 'shareddrive'}:
@@ -58849,6 +58853,10 @@ def getDriveFileEntitySharedDriveOnly():
   def _getTDKeywordColonValue(kwColonValue):
     kw, value = kwColonValue.split(':', 1)
     kw = kw.lower().replace('_', '').replace('-', '')
+# An empty Shared Drive would widen the selection to every Shared Drive
+    if not value and kw in {'teamdriveid', 'shareddriveid', 'teamdrive', 'shareddrive'}:
+      Cmd.Backup()
+      emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
     if kw in {'teamdriveid', 'shareddriveid'}:
       fileIdEntity['shareddrive']['driveId'] = value
     elif kw in {'teamdrive', 'shareddrive'}:
@@ -58908,6 +58916,10 @@ def getSharedDriveEntity():
     pass
   else:
     fileIdEntity['shareddrive']['driveId'] = myarg
+# An empty value (shareddrive:) would be treated as no Shared Drive, so the command would act on My Drive
+  if not fileIdEntity['shareddrive']['driveId'] and not fileIdEntity.get('shareddrivename'):
+    Cmd.Backup()
+    emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
   return fileIdEntity
 
 def _convertSharedDriveNameToId(drive, user, i, count, fileIdEntity, useDomainAdminAccess=False):
