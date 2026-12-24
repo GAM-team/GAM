@@ -50151,7 +50151,8 @@ def doPrintUsers(entityList=None):
         entityActionFailedWarning([Ent.USER, ri[RI_ITEM]], invalidUserSchema(schemaParms['customFieldMask']), int(ri[RI_J]), int(ri[RI_JCOUNT]))
       elif reason not in GAPI.DEFAULT_RETRY_REASONS:
         errMsg = getHTTPError(_PRINT_USER_REASON_TO_MESSAGE_MAP, http_status, reason, message)
-        printKeyValueList([ERROR, errMsg])
+# stdout may be the CSV output; name the user, write to stderr and set a failing exit code
+        entityActionFailedWarning([Ent.USER, ri[RI_ITEM]], errMsg, int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         waitOnFailure(1, 10, reason, message)
         try:
