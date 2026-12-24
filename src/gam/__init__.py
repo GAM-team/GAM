@@ -60339,6 +60339,7 @@ DRIVE_SHARINGUSER_SUBFIELDS_CHOICE_MAP = {
 DRIVE_SHORTCUTDETAILS_SUBFIELDS_CHOICE_MAP = {
   'targetid': 'targetId',
   'targetmimetype': 'targetMimeType',
+  'resourcekey': 'targetResourceKey',
   'targetresourcekey': 'targetResourceKey',
   }
 
