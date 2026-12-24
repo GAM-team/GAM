@@ -15582,7 +15582,7 @@ def doReport():
       if exitUserLoop:
         break
       if user != 'all' and lastDate is None and GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
-        csvPF.WriteRowNoFilter({'date': prevTryDate, 'email': user})
+        csvPF.WriteRowNoFilter({'date': prevTryDate, 'email': user, **addCSVData})
     if aggregateByDate:
       for usageDate, events in eventCounts.items():
         row = {'date': usageDate}
@@ -43022,7 +43022,7 @@ def _printShowCalendarACLs(cal, user, entityType, calId, i, count, csvPF, FJQC, 
               row.update(addCSVData)
             csvPF.WriteRowNoFilter(row)
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT] and user:
-        csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user})
+        csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, **addCSVData})
     else: # Ent.RESOURCE_CALENDAR
       for rule in acls:
         if noSelfOwner and rule['role'] == 'owner' and rule['scope']['value'] == calId:
@@ -44354,7 +44354,7 @@ def _printShowCalendarEvents(origUser, user, origCal, calIds, count, calendarEve
               _getEventDaysOfWeek(event)
             _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesList)
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT] and user:
-          csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, 'id': ''})
+          csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, 'id': '', **addCSVData})
       else:
         if calendarEventEntity['eventRowFilter']:
           jcount = 0
@@ -57113,7 +57113,7 @@ def printShowCalendars(users):
               row['JSON'] = json.dumps(cleanJSON(calendar), ensure_ascii=False, sort_keys=True)
               csvPF.WriteRowNoFilter(row)
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
-      csvPF.WriteRowNoFilter({'primaryEmail': user})
+      csvPF.WriteRowNoFilter({'primaryEmail': user, **addCSVData})
   if csvPF:
     csvPF.writeCSVfile('Calendars')
 
