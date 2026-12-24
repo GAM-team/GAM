@@ -65354,10 +65354,11 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
         copyMoveOptions['moveSubFiles'] = getBoolean()
       elif myarg == 'movesubfilesownedby':
         copyMoveOptions['moveSubFilesOwnedBy'] = getChoice(COPY_MOVE_OWNED_BY_CHOICE_MAP, mapChoice=True)
-        if copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'users', 'notusers'}:
-          copyMoveOptions['moveSubFilesOwnedBy']['value'] = set(getString(Cmd.OB_EMAIL_ADDRESS_LIST).replace(',', ' ').lower().split())
-        elif copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'regex', 'notregex'}:
-          copyMoveOptions['moveSubFilesOwnedBy']['value'] = getREPattern(re.IGNORECASE)
+        if copyMoveOptions['moveSubFilesOwnedBy']: # "any" is an empty filter
+          if copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'users', 'notusers'}:
+            copyMoveOptions['moveSubFilesOwnedBy']['value'] = set(getString(Cmd.OB_EMAIL_ADDRESS_LIST).replace(',', ' ').lower().split())
+          elif copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'regex', 'notregex'}:
+            copyMoveOptions['moveSubFilesOwnedBy']['value'] = getREPattern(re.IGNORECASE)
       else:
         return False
 # Copy arguments
