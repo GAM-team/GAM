@@ -214,15 +214,15 @@ The People API has very little support for managing contacts in the contact grou
 ## Special quoting for contact groups
 As contact group names can contain spaces, some care must be used when entering `<ContactGroupList>` and `<ContactEntity>`.
 
-Suppose you enter the command `gam info contactgroup "Sales Contacts"`
+Suppose you enter the command `gam user user@domain.com info contactgroups "Sales Contacts"`
 
 The shell strips the `"` leaving a single argument `Sales Contacts`; as gam is expecting a list, it splits the argument on space leaving two items and then tries to process `Sales` and `Contacts`, not what you want.
 
-You must enter: `gam info contactgroups "'Sales Contacts'"`
+You must enter: `gam user user@domain.com info contactgroups "'Sales Contacts'"`
 
 The shell strips the `"` leaving a single argument `'Sales Contacts'`; as gam is expecting a list, it splits the argument on space while honoring the `'` leaving one item `Sales Contacts` and correctly processes the item.
 
-For multiple names you must enter: `gam info contactgroup "'Sales Contacts','Tech Contacts'"`
+For multiple names you must enter: `gam user user@domain.com info contactgroups "'Sales Contacts','Tech Contacts'"`
 
 ## Create user contacts
 ```

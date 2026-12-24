@@ -335,7 +335,7 @@ gam sendemail bob@gmail.com newuser bob@domain.com firstname Bob lastname Smith 
 Send an email to a user's personal address notifying them of their new Google Workspace account;
 use custom subject and message.
 ```
-gam sendemail bob@gmail.com subject "Your new #domain# account` message 'Bob, your new domain email address is bob@domain.com with password xxxxxx'
+gam sendemail bob@gmail.com subject "Your new #domain# account" message 'Bob, your new domain email address is bob@domain.com with password xxxxxx'
 ```
 
 You can use a CSV file to do multiple new users.
@@ -346,7 +346,7 @@ bob@gmail.com,bob@domain.com,Bob,xxxxxx
 mary@gmail.com,mary@domain.com,Mary,xxxxxx
 ...
 
-gam csv Users.csv gam sendemail "~personal" subject "Your new #domain# account` message '~~firstname~~, your new domain email address is ~~primaryemail~~ with password ~~password~~'
+gam csv Users.csv gam sendemail "~personal" subject "Your new #domain# account" message '~~firstname~~, your new domain email address is ~~primaryemail~~ with password ~~password~~'
 ```
 
 ## Send an email from users
