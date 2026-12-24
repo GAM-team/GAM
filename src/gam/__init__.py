@@ -26022,7 +26022,7 @@ def infoCrOSDevices(entityList):
     if 'orgUnitId' in cros:
       cros['orgUnitId'] = f"id:{cros['orgUnitId']}"
     if FJQC.formatJSON:
-      printLine(json.dumps(cleanJSON(cros, timeObjects=CROS_TIME_OBJECTS), ensure_ascii=False, sort_keys=True))
+      printLine(json.dumps(cleanJSON(cros, listLimit=listLimit, timeObjects=CROS_TIME_OBJECTS), ensure_ascii=False, sort_keys=True))
       continue
     printEntity([Ent.CROS_DEVICE, deviceId], i, count)
     Ind.Increment()
