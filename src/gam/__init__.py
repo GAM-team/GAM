@@ -18541,9 +18541,7 @@ def doCreateAdmin():
     if 'expirationDetails' in result:
       msg += f", expirationDetails.expireTime {formatLocalTime(result['expirationDetails'].get('expireTime', NEVER_TIME))}"
     entityActionPerformedMessage([Ent.ADMIN_ROLE_ASSIGNMENT, result['roleAssignmentId']], msg)
-  except GAPI.internalError:
-    pass
-  except (GAPI.customerExceededRoleAssignmentsLimit, GAPI.serviceNotAvailable, GAPI.conditionNotMet, GAPI.unknownError) as e:
+  except (GAPI.internalError, GAPI.customerExceededRoleAssignmentsLimit, GAPI.serviceNotAvailable, GAPI.conditionNotMet, GAPI.unknownError) as e:
     entityActionFailedWarning([Ent.ADMINISTRATOR, user, Ent.ADMIN_ROLE, role], str(e))
   except GAPI.invalidOrgunit:
     entityActionFailedWarning([Ent.ADMINISTRATOR, user], Msg.INVALID_ORGUNIT)
@@ -77970,8 +77968,8 @@ def printShowMessagesThreads(users, entityType):
                       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
                         userDriveServiceNotEnabledWarning(user, str(e), i, count)
                       Act.Set(action)
-                except (GAPI.serviceNotAvailable, GAPI.notFound):
-                  pass
+                except (GAPI.serviceNotAvailable, GAPI.notFound) as e:
+                  entityActionFailedWarning([Ent.ATTACHMENT, attachmentName], str(e))
               elif show_attachments:
                 printKeyValueList(['Attachment', attachmentName])
                 Ind.Increment()
