@@ -74905,7 +74905,15 @@ def createSheet(users):
           parentMsg = f'{ERROR_PREFIX}{addParents}: {str(e)}'
       if returnIdOnly:
         writeStdout(f'{spreadsheetId}\n')
+# Only the ID is written to stdout; report a failed move to the requested parent on stderr
+        if parentMsg != Act.SUCCESS:
+          action = Act.Get()
+          Act.Set(Act.MOVE)
+          entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], parentMsg, i, count)
+          Act.Set(action)
         continue
+      if parentMsg != Act.SUCCESS:
+        setSysExitRC(ACTION_FAILED_RC)
       if FJQC.formatJSON:
         printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'parentId': parentId, 'parentAssignment': parentMsg, 'JSON': result},
                              ensure_ascii=False, sort_keys=False))
