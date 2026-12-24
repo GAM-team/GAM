@@ -43867,7 +43867,12 @@ def _getCalendarCreateImportUpdateEventOptions(function, entityType):
 def _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
   if ('recurrence' in body) and (('start' in body) or ('end' in body)):
     timeZone = parameters.get('timeZone')
+    keys = [key for key in ['start', 'end'] if key in body]
     if not timeZone:
+# A time zone already in the event (JSON input) is kept, the calendar's time zone is for those without one
+      keys = [key for key in keys if not body[key].get('timeZone')]
+      if not keys:
+        return True
       try:
         timeZone = callGAPI(cal.calendars(), 'get',
                             throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.FORBIDDEN, GAPI.INVALID],
@@ -43878,10 +43883,8 @@ def _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
       except GAPI.notACalendarUser:
         userCalServiceNotEnabledWarning(calId, i, count)
         return False
-    if 'start' in body:
-      body['start']['timeZone'] = timeZone
-    if 'end' in body:
-      body['end']['timeZone'] = timeZone
+    for key in keys:
+      body[key]['timeZone'] = timeZone
   return True
 
 def _getEventDaysOfWeek(event):
