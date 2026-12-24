@@ -43807,7 +43807,7 @@ def _getEventDaysOfWeek(event):
 
 def _createCalendarEvents(user, origCal, function, calIds, count, body, parameters):
   if parameters['attendees']:
-    body['attendees'] = parameters.pop('attendees')
+    body['attendees'] = parameters['attendees'][:]
   fields = 'id' if parameters['csvPF'] is None else '*'
   i = 0
   for calId in calIds:
@@ -43883,7 +43883,7 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
   updateFields = ','.join(updateFieldList)
   if 'attendees' not in updateFieldList:
     if parameters['attendees']:
-      body['attendees'] = parameters.pop('attendees')
+      body['attendees'] = parameters['attendees'][:]
     elif parameters['clearAttendees']:
       body['attendees'] = []
   pfields = '' if parameters['csvPF'] is None else '*'
