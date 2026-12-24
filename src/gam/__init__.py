@@ -26276,7 +26276,6 @@ CROS_ORDERBY_CHOICE_MAP = {
   'notes': 'notes',
   'serialnumber': 'serialNumber',
   'status': 'status',
-  'supportenddate': 'supportEndDate',
   'user': 'annotatedUser',
   }
 
@@ -56527,7 +56526,10 @@ def printShowBackupCodes(users):
 
 def _getCalendarSelectProperty(myarg, kwargs):
   if myarg == 'minaccessrole':
-    kwargs['minAccessRole'] = getChoice(CALENDAR_ACL_ROLES_MAP, mapChoice=True)
+    role = getChoice(CALENDAR_ACL_ROLES_MAP, mapChoice=True)
+# The API has no 'none' value; no restriction is the default
+    if role != 'none':
+      kwargs['minAccessRole'] = role
   elif myarg == 'showdeleted':
     kwargs['showDeleted'] = True
   elif myarg == 'showhidden':
