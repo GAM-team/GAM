@@ -42594,7 +42594,8 @@ def _showResource(cd, resource, i, count, FJQC, acls=None, noSelfOwner=False):
     resource['buildingId'] = f'id:{resource["buildingId"]}'
   if FJQC.formatJSON:
     if acls:
-      resource['acls'] = [{'id': rule['id'], 'role': rule['role']} for rule in acls]
+      resource['acls'] = [{'id': rule['id'], 'role': rule['role']} for rule in acls
+                          if not (noSelfOwner and rule['role'] == 'owner' and rule['scope']['value'] == resource['resourceEmail'])]
     printLine(json.dumps(cleanJSON(resource), ensure_ascii=False, sort_keys=True))
     return
   printEntity([Ent.RESOURCE_ID, resource['resourceId']], i, count)
