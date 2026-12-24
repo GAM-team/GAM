@@ -6117,7 +6117,7 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
     if GC.Values[GC.DEBUG_LEVEL] > 0:
       writeStdout(f'{ERROR_PREFIX} JSON: {str(error)}\n')
   except (IndexError, KeyError, SyntaxError, TypeError, ValueError):
-    eContent = e.content.decode(UTF8) if isinstance(e.content, bytes) else e.content
+    eContent = e.content.decode(UTF8, 'replace') if isinstance(e.content, bytes) else e.content
     lContent = eContent.lower()
     if GC.Values[GC.DEBUG_LEVEL] > 0:
       writeStdout(f'{ERROR_PREFIX} HTTP: {str(eContent)}\n')
@@ -6619,7 +6619,7 @@ def buildGAPIServiceObject(api, user, i=0, count=0, displayError=True):
         if isinstance(e, str):
           eContent = e
         else:
-          eContent = e.content.decode(UTF8) if isinstance(e.content, bytes) else e.content
+          eContent = e.content.decode(UTF8, 'replace') if isinstance(e.content, bytes) else e.content
         if eContent[0:15] == '<!DOCTYPE html>':
           if GC.Values[GC.DEBUG_LEVEL] > 0:
             writeStdout(f'{ERROR_PREFIX} HTTP: {str(eContent)}\n')
