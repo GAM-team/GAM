@@ -218,12 +218,12 @@
         voicepremier | gvpremier | googlevoicepremier | 1010330002 | Google Voice Premier 
         voicestandard | gvstandard | googlevoicestandard | 1010330004 | Google Voice Standard |
         voicestarter | gvstarter | googlevoicestarter | 1010330003 | Google Voice Starter |
-        wsas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
-        wsas100gb | plusstorage10gb | 1010430002 | Google Workspace Additional Storage 100GB |
-        wsas1tb | plusstorage1tb | 1010430003 | Google Workspace Additional Storage 1TB |
+        gwas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
+        gwas100gb | plusstorage100gb | 1010430002 | Google Workspace Additional Storage 100GB |
+        gwas1tb | plusstorage1tb | 1010430003 | Google Workspace Additional Storage 1TB |
         wsbizplus | workspacebusinessplus | 1010020025 | Google Workspace Business Plus |
         wsbizplusarchived | workspacebusinessplusarchived | 1010340003 | Google Workspace Business Plus - Archived User |
-        wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard }
+        wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard |
         wsbizstanarchived | workspacebusinessstanarchived | 1010340006 | Google Workspace Business Standard - Archived User |
         wsbizstarter | workspacebusinessstarter | wsbizstart | 1010020027 | Google Workspace Business Starter |
         wsbizstarterarchived | workspacebusinessstarterarchived | 1010340005 | Google Workspace Business Starter - Archived User |

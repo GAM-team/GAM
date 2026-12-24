@@ -175,7 +175,7 @@ If neither `any` or `all` is explicitly specified, `any` is the default.
 
 These are the row value filter types:
 * `boolean:<Boolean>` - Used on fields with Boolean values; a blank field is considered False
-* `count<Operator><Number>` - Used on fields with numbers; a blank field will not match
+* `count<Operator><Number>` - Used on fields with numbers; a blank field is considered 0
 * `countrange=<Number>/<Number>` - Used on fields with numbers; a blank field will not match
   * The field value must be `>=` the left `<Number>` and `<=` the right `<Number>`
 * `countrange!=<Number>/<Number>` - Used on fields with numbers; a blank field will not match

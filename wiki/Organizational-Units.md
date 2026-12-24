@@ -89,7 +89,7 @@ gam create org|ou <OrgUnitPath> [description <String>]
 You can create an org unit in two ways: specify the full path to the org unit or specify the org unit name and parent path.
 These are equivalent:
     gam create org /aaa/bbb/ccc/ddd
-    gam create ddd parent /aaa/bbb/ccc
+    gam create org ddd parent /aaa/bbb/ccc
 The API requires a separate org unit name and parent path, gam makes this separation for you regardless of how you entered the data.
 It is an error if the parent path does not exist. In this case, specifying the buildpath argument causes gam to build the parent path.
 Suppose /aaa exists and you enter the command: gam create org /aaa/bbb/ccc/ddd buildpath. The initial API will fail because /aaa/bbb/ccc
@@ -223,7 +223,7 @@ By default, all users of the org units are displayed:
 This command displays information in CSV format.
 ```
 gam print orgs|ous [todrive <ToDriveAttribute>*]
-        [fromparent <OrgUnitItem>] [showparent [Boolean>]] [toplevelonly]
+        [fromparent <OrgUnitItem>] [showparent [<Boolean>]] [toplevelonly]
         [parentselector <OrgUnitSelector> childselector <OrgUnitSelector>]
         [allfields|<OrgUnitFieldName>*|(fields <OrgUnitFieldNameList>)]
         [convertcrnl] [batchsuborgs [<Boolean>]]
@@ -268,7 +268,7 @@ gam redirect csv ./FileCounts.csv multiprocess csv ./TopLevelOUs.csv gam "~orgUn
 Display the number of organizational units.
 ```
 gam print orgs|ous
-        [fromparent <OrgUnitItem>] [showparent [Boolean>]] [toplevelonly]
+        [fromparent <OrgUnitItem>] [showparent [<Boolean>]] [toplevelonly]
         showitemcountonly
 ```
 Example

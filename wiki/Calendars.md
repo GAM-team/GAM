@@ -34,7 +34,7 @@ Client access works when accessing Resource calendars.
         (timezone <TimeZone>)
 
 <CalendarSettingsField> ::=
-        autoacceptinvitations|3
+        autoacceptinvitations|
         conferenceproperties|
         dataowner|
         description|

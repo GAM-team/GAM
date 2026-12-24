@@ -110,7 +110,7 @@ Three forms of the commands are available:
 
 ```
 gam [<UserTypeEntity>] info classificationlabels <ClassificationLabelNameEntity>
-        [[basic|full] [languagecode <BCP47LanguageCode>]
+        [basic|full] [languagecode <BCP47LanguageCode>]
         [formatjson] [adminaccess|asadmin]
 ```
 * `basic` - Display fields: name,id,revisionId,labelType,properties.*; this is the default
@@ -212,8 +212,8 @@ gam <UserTypeEntity> process filedrivelabels <DriveFileEntity>
         (addlabel <ClassificationLabelIDList>)*
         (deletelabel <ClassificationLabelIDList>)*
         (addlabelfield <ClassificationLabelID> <ClassificationLabelFieldID>
-            (text <String>)|selection <ClassificationLabelSelectionIDList>)|
-            (integer <Number>)|(date <Date>)|(user <EmailAddressList>))*
+            ((text <String>)|(selection <ClassificationLabelSelectionIDList>)|
+            (integer <Number>)|(date <Date>)|(user <EmailAddressList>)))*
         (deletelabelfield <ClassificationLabelID> <ClassificationLabelFieldID>)*
         [nodetails]
 ```

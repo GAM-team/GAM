@@ -187,7 +187,7 @@ gam create|update user <EmailAddress> <UserAttribute>*
             [from <EmailAddress>]
             [mailbox <EmailAddress>]
             [replyto <EmailAddress>]
-            [<NotifyMessageContent>]
+            [<NotifyMessageContent>]]
             (replace <Tag> <UserReplacement>)*
             (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*
 
@@ -206,7 +206,7 @@ gam <UserTypeEntity> signature
         (replace <Tag> <UserReplacement>)*
         (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*
 
-gam <UserTypeEntity> vacation <TrueValues
+gam <UserTypeEntity> vacation <TrueValues>
         [<VacationMessageContent>
             (replace <Tag> <UserReplacement>)*
             (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*]

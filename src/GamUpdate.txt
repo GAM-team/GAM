@@ -389,7 +389,7 @@ Added option `extensionupdatecheck` to `gam create chromeprofilecommand`.
 
 Updated Looker Studio references to Data Studio references; all functionality remains the same.
 
-For backwards compatability, in all commands the following synonyms apply:
+For backwards compatibility, in all commands the following synonyms apply:
 * `lookerstudioassets` is a synonym for `datastudioassets`
 * `lookerstudiopermissions` is a synonym for `datastudiopermissions`
 
@@ -995,7 +995,7 @@ Added options `filtermultiattrtype` and filtermultiattrcustom` to `gam info user
         im|ims|
         keyword|keywords|
         location|locations|
-        orgainzation|organizations|
+        organization|organizations|
         otheremail|otheremails|
         phone|phones|
         relation|relations|
@@ -1274,7 +1274,7 @@ Upgraded to OpenSSL 3.6.1.
 
 7.32.03
 
-Added option `template` as an additional formating option for `gam <UserTypeEntity> show signature`
+Added option `template` as an additional formatting option for `gam <UserTypeEntity> show signature`
 that displays just the HTML data; this simplifies capturing the data for use as input to GAM.
 ```
 $ gam redirect stdout ./SigTemplate.html user user@domain.com show signature template
@@ -1516,7 +1516,7 @@ gam [<UserTypeEntity>] sync shareddriveacls <SharedDriveEntity> with <SharedDriv
 gam <UserTypeEntity> copy drivefile <DriveFileEntity>
 gam <UserTypeEntity> move drivefile <DriveFileEntity>
 ```
-When `mappermissionsemail <EmailAddress> <EmailAddress>` is specifed, an ACL that references the first `<EmailAddress>`
+When `mappermissionsemail <EmailAddress> <EmailAddress>` is specified, an ACL that references the first `<EmailAddress>`
 in the source will be modified to reference the second `<EmailAddress>` in the destination.
 
 Bulk permission email address mapping can be specified with `mappermissionsemailfile <CSVFileInput> endcsv`.
@@ -1824,7 +1824,7 @@ gam create vaulthold matter <MatterItem> [name <String>]
 
 7.22.03
 
-Fix backwards compatability bug introduced in 7.22.00 for `gam print users` that changed `suspended`
+Fix backwards compatibility bug introduced in 7.22.00 for `gam print users` that changed `suspended`
 from a field name to a query option; it is now correctly interpreted as a field name.
 
 7.22.02
@@ -2066,7 +2066,7 @@ Updated `gam <UserTypeEntity> copy drivefile` to handle unexpected data returned
 Updated  `gam print shareddriveorganizers` to make `shownoorganizerdrives` default to `True`
 as documented; it was defaulting to `False`.
 
-Cleaned up code for processing Python dictionary structures; this should have no noticable effect.
+Cleaned up code for processing Python dictionary structures; this should have no noticeable effect.
 
 7.14.04
 
@@ -2585,7 +2585,7 @@ Fixed problem where Yubikeys caused a trap.
 Updated private key rotation progress messages in `gam create|use|update project`
 and `gam upload sakey`.
 
-Updated `gam use project` to display the following error message when the specifed project
+Updated `gam use project` to display the following error message when the specified project
 already has a service account.
 ```
 Re-run the command specify a new service account name with: saname <ServiceAccountName>'
@@ -4635,7 +4635,7 @@ New: User: testsimple@domain.com, User Alias: tsalias@domain.com, Remove Failed:
 6.67.20
 
 Added option `onelicenseperrow|onelicenceperrow` to `gam print users ... licenses` that causes GAM to print
-a seperate user information row for each license a user is assigned. This makes processing
+a separate user information row for each license a user is assigned. This makes processing
 the licenses in a script possible and allows better sorting in a CSV File.
 
 By default, all licenses for a user are displayed in a list on one row:
@@ -7633,7 +7633,7 @@ checking if a user is a member of a group or one of its sub-groups.
 6.26.01
 
 Added option `nodetails` to gam <UserTypeEntity> print|show groups` that simply lists
-the user's groups without making the addtional API call per group to get role, status and delivery settings.
+the user's groups without making the additional API call per group to get role, status and delivery settings.
 
 Added command that allows checking if a user is a member of specific groups and optionally has a specific role.
 
@@ -8355,7 +8355,7 @@ Following Jay's lead, added option `ou|org|orgunit <OrgUnitItem>` to `gam [<User
 move the Team Drive to the specified OU. This option is only available when the command is run as an administrator.
 As Jay says: THIS FEATURE IS CURRENTLY ALPHA.
 
-Follwing Jay's lead, added commands to manage/display Context-Aware Access Levels.
+Following Jay's lead, added commands to manage/display Context-Aware Access Levels.
 * See: https://github.com/GAM-team/GAM/wiki/Context-Aware-Access-Levels
 
 6.18.04
@@ -10900,7 +10900,7 @@ one user to another.
 
 5.31.05
 
-Improved error message generated when trying to move a calendar event to a calender without write access.
+Improved error message generated when trying to move a calendar event to a calendar without write access.
 
 Updated all commands/options that reference License Products and SKUs to validate the values entered.
 
@@ -11005,7 +11005,7 @@ This has been extended to allow specifying that the filter will match only if al
 In the case of `notregex|notregexcs`, the filter matches if some (not all) of the columns have a match.
 
 * See: https://github.com/GAM-team/GAM/wiki/CSV-Input-Filtering
-* See: https://github.com/GAM-team/GAM/wiki/CSV-Ouput-Filtering
+* See: https://github.com/GAM-team/GAM/wiki/CSV-Output-Filtering
 
 5.25.16
 
@@ -11503,7 +11503,7 @@ In the following places a Google Admin email address is required; by default the
 * Uploading files with `todrive` when neither `todrive_user` or `tduser` is specified.
 * All `gam printer` commands when `<UserTypeEntity>` is omitted.
 
-Added `admin_email` to `gam.cfg` which will supercede the value from `oauth2.txt`.
+Added `admin_email` to `gam.cfg` which will supersede the value from `oauth2.txt`.
 
 Added `enable_dasa` to `gam.cfg`. When True, GAM will use a Delegated Admin Service Account
 for all API access. This is the initial step in getting GAM to use Service Account access for all API calls.
@@ -12224,7 +12224,7 @@ Fixed `gam download vaultexport|export` to properly handle the `targetname <File
 Previously, all of the top level files downloaded were given the same `<FileName>` and overwrote each other.
 Now, the extensions of the top level files will be appended to `<FileName>` so that
 distinct files are downloaded and written. Additionally, `<FileName>` can contain the strings `#objectname#`, `#filename#`
-and `#extension#` which will be replaced by the values from the orignal object names to construct a complete top level name.
+and `#extension#` which will be replaced by the values from the original object names to construct a complete top level name.
 
 5.03.39
 
@@ -13228,7 +13228,7 @@ a specific sheet within a Google spreadsheet can be updated with a `gam print to
 * https://github.com/GAM-team/GAM/wiki/Todrive#command-line-options
 
 Added options `gsheet|csvsheet <SheetEntity>`, `charset <CharSet>` and `delimiter <Character>` options
-to `gam update drivefile`. This allows updating a specifc sheet within Google spreadsheet.
+to `gam update drivefile`. This allows updating a specific sheet within Google spreadsheet.
 * https://github.com/GAM-team/GAM/wiki/Users-Drive-Files#update-files
 
 Added options `json [charset <Charset>] <JSONData>` and `json file <FileName> [charset <Charset>]` to
@@ -15171,7 +15171,7 @@ Handle trap caused by invalid date returned by Google Drive API.
 Fixed an error on Windows that occurred when redirect csv filename.csv multiprocess was specified but filename.csv was locked by another process.
 
 Added the ability to select invdividual file label fields in gam show fileinfo/gam print filelist.
-The fields can be specifed with the full name or the just the portion to the right of "labels.".
+The fields can be specified with the full name or the just the portion to the right of "labels.".
 This is for backwards compatibility with GAMADV-X; the actual field names are shown.
 <DriveLabelsSubfieldName> ::=
         labels.modified|        # modifiedByMe
@@ -17226,7 +17226,7 @@ If you use groups.google.com, there are no character limitations, and both d-nam
 When you update a group name or description, GAM will use both APIs to set the values. When updating the value with the Directory API,
 each disallowed character is replaced by a space.
 
-When you print groups, the name and description columns contain the gs-name and gs-description values. When you get info for a single grooup,
+When you print groups, the name and description columns contain the gs-name and gs-description values. When you get info for a single group,
 the name and description lines contain the gs-name and gs-description values. If the d-name value differs from the gs-name value, it will
 shown on a separate line as groupName. If the d-description value differs from the gs-description  value, it will shown on a separate line as groupDescription.
 
@@ -20001,7 +20001,7 @@ Apply Jay's fix to correct gam create project problem.
 
 4.39.21
 
-When specifiying multivalued schema field values, empty values can be suppressed by using the multinonempty option.
+When specifying multivalued schema field values, empty values can be suppressed by using the multinonempty option.
 This is most useful when updating users from a CSV file where users have different numbers of values for a multivalued schema field.
     <SchemaName>.<FieldName> [multivalued|multivalue|value|multinonempty [type work|home|other|(custom <String>)]] <String>)
 
@@ -21313,7 +21313,7 @@ targetfolder <FilePath> specifies a user-chosen path.
 4.18.02
 
 Set exit/return code when no items are found to process in a command.
-For example, if you want to test for the existance of a Google drive folder:
+For example, if you want to test for the existence of a Google drive folder:
 gam <UserTypeEntity> show fileinfo drivefilename 'Top Folder' and mimeType ='application/vnd.google-apps.folder'" id
 The exit/return code is 0 if the folder exists, 60 if it doesn't.
 
@@ -21525,7 +21525,7 @@ Added command to show revisions of a file.
 Submitted by Seth Stein
 
 Warning messages are now written to stderr.
-To capture all stdout and stderr ouput from a command in a single file, do: gam command > file 2>&1
+To capture all stdout and stderr output from a command in a single file, do: gam command > file 2>&1
 
 Update gam <UserTypeEntity> delete groups to allow specification of a list of groups from which the users are to be deleted.
     gam <UserTypeEntity> delete|del group|groups [<GroupEntity>]

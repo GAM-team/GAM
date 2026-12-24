@@ -157,7 +157,7 @@ gam oauth create
 <CrOSListFieldNameList> ::= "<CrOSListFieldName>(,<CrOSListFieldName>)*"
 
 <CrOSOrderByFieldName> ::=
-        lastsync|location|notes|serialnumber|status|supportenddate|user
+        lastsync|location|notes|serialnumber|status|user
 ```
 ```
 <CrOSAction> ::=

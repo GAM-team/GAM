@@ -17,13 +17,13 @@
 
 ## Notes
 
-GAM 7.49.00 and higher use the `Chrome Management API` to manage/display Chrome Browers and Chrome Browser Enrollment Tokens
-rather then the `Chrome Enterprise Core API` and the `Chrome Browser Token Enrollment API`.
+GAM 7.49.00 and higher use the `Chrome Management API` to manage/display Chrome Browsers and Chrome Browser Enrollment Tokens
+rather than the `Chrome Enterprise Core API` and the `Chrome Browser Token Enrollment API`.
 
 To use these commands you should do the following.
 ```
 
-gam oauth update.
+gam oauth update
 
 This scope:
 
@@ -64,7 +64,7 @@ has been replaced by these scopes:
         (annotatedassetid|asset|assetid <String>)|
         (annotatedlocation|location <String>)|
         (annotatednotes|notes <String>)|(updatenotes <String>)|
-        (annotateduser|user <String>
+        (annotateduser|user <String>)
 
 <BrowserFieldName> ::=
         annotatedassetid | asset |assetid |
@@ -311,7 +311,7 @@ By default, Gam displays the information as an indented list of keys and values:
 
 ```
 gam show browsers
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
+        (([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>)])|(select <BrowserEntity>))
         [querytime<String> <Time>]
         [orderby <BrowserOrderByFieldName> [ascending|descending]]
         (basic|allfields|full|annotated | 
@@ -342,7 +342,7 @@ The characters following `querytime` can be any combination of lowercase letters
 
 ```
 gam print browsers [todrive <ToDriveAttribute>*]
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
+        (([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser>)|(queries <QueryBrowserList>)])|(select <BrowserEntity>))
         [querytime<String> <Time>]
         [orderby <BrowserOrderByFieldName> [ascending|descending]]
         (basic|full|allfields|annotated | 
@@ -533,7 +533,7 @@ By default, Gam displays the information as an indented list of keys and values:
 
 ```
 gam print browsertokens [todrive <ToDriveAttribute>*]
-        ([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken)|(queries <QueryBrowserTokenList>)))
+        [ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowserToken>)|(queries <QueryBrowserTokenList>)]
         [querytime<String> <Time>]
         <BrowserTokenFieldName>* [fields <BrowserTokenFieldNameList>]
         [formatjson [quotechar <Character>]]

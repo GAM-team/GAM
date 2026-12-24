@@ -262,7 +262,7 @@ then filters the list to only those in `<PeopleContactGroupItem>`; quota limits 
 gam <UserTypeEntity> create contact
         [<PeopleContactAttribute>+]
         (contactgroup <PeopleContactGroupItem>)*
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 ```
 You may specify zero or more contact groups with `(contactgroup <PeopleContactGroupItem>)*`;
 these contact groups define the complete contact group list for the contact.
@@ -390,7 +390,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> show contacts
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)]
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|formatjson]
 ```
@@ -408,7 +408,7 @@ By default, Gam displays the information as an indented list of keys and values.
 ```
 gam <UserTypeEntity> print contacts [todrive <ToDriveAttribute>*]
         <PeoplePrintShowUserContactSelection>
-        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)
+        [orderby firstname|lastname|(lastmodified ascending)|(lastmodified descending)]
         [allfields|(fields <PeopleFieldNameList>)] [showgroups] [showmetadata]
         [countsonly|(formatjson [quotechar <Character>])]
 ```
@@ -585,7 +585,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ## Manage User Contact Groups
 ```
 gam <UserTypeEntity> create contactgroup <PeopleContactGroupAttribute>+
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 ```
 By default, the user name and contactgroup ID are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write user name and contactgroup ID values to a CSV file.
@@ -642,7 +642,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ### Display as an indented list of keys and values.
 ```
 gam <UserTypeEntity> show peopleprofile
-        [allfields|(fields <PeopleFieldNameList>]) [showmetadata]
+        [allfields|(fields <PeopleFieldNameList>)] [showmetadata]
         [formatjson]
 ```
 By default, Gam displays the fields `names,emailaddresses,phonenumbers`.

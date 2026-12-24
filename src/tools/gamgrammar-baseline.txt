@@ -54,10 +54,15 @@ unbalanced definition <RESubstitution>
 unbalanced definition <Redirect>
 unbalanced definition <UserBasicAttribute>
 undefined <AppID>
+unbalanced command gam print course-announcements
+unbalanced command gam print course-materials
+unbalanced command gam print course-submissions
+unbalanced command gam print course-topics
+undefined <Bopolean>
+undefined <BuildIngID>
 undefined <CAABasicAttribute>
 undefined <ChannelCustomerEntitlementsFieldList>
 undefined <ChannelOfferField>
-undefined <CharSet>
 undefined <ChatEvent>
 undefined <ChatSpaceAdminOrderByFieldName>
 undefined <CourseTopicEntity>
@@ -66,6 +71,7 @@ undefined <CustomerDomain>
 undefined <DestEmailAddress>
 undefined <DeveloperMetadata>
 undefined <DeviceId>
+undefined <DeviceOrderByFieldName>
 undefined <DeviceUserEntity>
 undefined <DomainList>
 undefined <EmojiString>
@@ -94,7 +100,6 @@ undefined <Path>
 undefined <PeopleContactGroupEntity>
 undefined <PeopleContactGroupItem>
 undefined <PermissionIDList>
-undefined <PubsubTopicName>
 undefined <QueryBrowserPermanentList>
 undefined <QueryBrowserTokenList>
 undefined <QuerySharedDrive>
@@ -109,7 +114,10 @@ undefined <TaskListTitleList>
 undefined <TasklistTitle>
 undefined <Text>
 undefined <ToDriveAttributes>
+undefined <Syting>
+undefined <TasklistID>
+undefined <Text>
+undefined <UserTypeEnfity>
 undefined <Value>
 undefined <VariableName>
-undefined <string>
 undefined <user>

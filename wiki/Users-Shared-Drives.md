@@ -188,7 +188,7 @@
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVkmdSelector> | <CSVSubkeySelector>) | <CSVDataSelector>)
+        <FileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 
 <SharedDriveRestrictionsSubfieldName> ::=
         adminmanagedrestrictions|
@@ -354,15 +354,15 @@ gam <UserTypeEntity> unhide shareddrive <SharedDriveEntity>
 gam <UserTypeEntity> show shareddriveinfo <SharedDriveEntity>
 gam <UserTypeEntity> info shareddrive <SharedDriveEntity>
         [fields <SharedDriveFieldNameList>]
-        [guiroles [<Boolean>] [formatjson]
+        [guiroles [<Boolean>]] [formatjson]
 gam <UserTypeEntity> show shareddriveinfo <SharedDriveEntity>
         [fields <SharedDriveFieldNameList>]
-        [guiroles [<Boolean>] [formatjson]
+        [guiroles [<Boolean>]] [formatjson]
 gam <UserTypeEntity> show shareddrives
         [matchname <REMatchPattern>] (role|roles <SharedDriveACLRoleList>)*
         [fields <SharedDriveFieldNameList>]
         [showwebviewlink text|hyperlink]
-        [guiroles [<Boolean>] [formatjson]
+        [guiroles [<Boolean>]] [formatjson]
 ```
 By default, Gam displays all Shared Drives accessible by the user.
 * `matchname <REMatchPattern>` - Display Shared Drives with names that match a pattern.
@@ -500,8 +500,8 @@ gam <UserTypeEntity> add drivefileacl <SharedDriveFileEntity>
         (role <DriveFileACLRole>) [withlink|(allowfilediscovery|discoverable [<Boolean>])]
         [expires|expiration <Time>] [sendemail] [emailmessage <String>] [showtitles]
 gam <UserTypeEntity> update drivefileacl <SharedDriveFileEntity> <DriveFilePermissionIDorEmail>
-        (role <DriveFileACLRole>) [withlink|(allowfilediscovery|discoverable [<Boolean>])]
-        [expires|expiration <Time>] [removeexpiration [<Boolean>]] [showtitles]
+        (role <DriveFileACLRole>) [expires|expiration <Time>] [removeexpiration [<Boolean>]]
+        [showtitles]
 gam <UserTypeEntity> delete drivefileacl <SharedDriveFileEntity> <DriveFilePermissionIDorEmail>
         [showtitles]
 ```
@@ -603,7 +603,7 @@ gam <UserTypeEntity> show shareddriveacls
         [user|group <EmailAddress> [checkgroups]] (role|roles <SharedDriveACLRoleList>)*
         <PermissionMatch>* [<PermissionMatchAction>] [pmselect]
         [oneitemperrow] [<DrivePermissionsFieldName>*|(fields <DrivePermissionsFieldNameList>)]
-        [formatjson [quotechar <Character>]]
+        [formatjson]
 gam <UserTypeEntity> print shareddriveacls [todrive <ToDriveAttribute>*]
         adminaccess [shareddriveadminquery|query <QuerySharedDrive>]
         [matchname <REMatchPattern>] [orgunit|org|ou <OrgUnitPath>]

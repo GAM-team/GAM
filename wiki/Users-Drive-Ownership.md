@@ -33,7 +33,7 @@
         (shareddriveparentid <DriveFolderID>)|
         (shareddriveparent <SharedDriveName>)|
         (shareddriveparentid <SharedDriveID> shareddriveparentname <DriveFolderName>)|
-        (shareddriveparent <SharedDriveName> shareddriveparentname <DriveFolderName>))|
+        (shareddriveparent <SharedDriveName> shareddriveparentname <DriveFolderName>)|
         (shareddriveparentid <DriveFolderID>)|(shareddriveparent <SharedDriveName>)|
         (shareddriveparentid <SharedDriveID> shareddriveparentname <DriveFolderName>)|
         (shareddriveparent <SharedDriveName> shareddriveparentname <DriveFolderName>)
