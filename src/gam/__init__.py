@@ -18276,22 +18276,27 @@ def doCreateUpdateAdminRoles():
   allPrivileges = {}
   ouPrivileges = {}
   childPrivileges = {}
+# The same privilegeName (APP_ADMIN) exists for many services, so all|all_ou need (privilegeName, serviceId) pairs
+  allPrivilegePairs = []
+  ouPrivilegePairs = []
   csvPF = None
   FJQC = FormatJSONQuoteChar(None)
   addCSVData = {}
   for privilege in _listPrivileges(cd):
     allPrivileges[privilege['privilegeName']] = privilege['serviceId']
+    allPrivilegePairs.append((privilege['privilegeName'], privilege['serviceId']))
     if privilege['isOuScopable']:
       ouPrivileges[privilege['privilegeName']] = privilege['serviceId']
+      ouPrivilegePairs.append((privilege['privilegeName'], privilege['serviceId']))
     expandChildPrivileges(privilege)
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'privileges':
       privs = getString(Cmd.OB_PRIVILEGE_LIST).upper()
       if privs == 'ALL':
-        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in allPrivileges.items()]
+        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in allPrivilegePairs]
       elif privs == 'ALL_OU':
-        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in ouPrivileges.items()]
+        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in ouPrivilegePairs]
       elif privs == 'JSON':
         body['rolePrivileges'] = getJSON(['roleId', 'roleName', 'isAdminRole', 'isSystemRole']).get('rolePrivileges', [])
       else:
