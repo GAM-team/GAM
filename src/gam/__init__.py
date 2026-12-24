@@ -20234,23 +20234,21 @@ def doCreateUpdateAliases():
       return None
 
   def deleteAliasOnUpdate():
+# The alias being moved may be a user alias or a group alias, whatever the new target is
 # User alias
-    if targetType != 'group':
-      try:
-        callGAPI(cd.users().aliases(), 'delete',
-                 throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
-                               GAPI.CONDITION_NOT_MET],
-                 userKey=aliasEmail, alias=aliasEmail)
-        printEntityKVList([Ent.USER_ALIAS, aliasEmail], [Act.PerformedName(Act.DELETE)], i, count)
-        time.sleep(waitAfterDelete)
-        return True
-      except GAPI.conditionNotMet as e:
-        entityActionFailedWarning([Ent.USER_ALIAS, aliasEmail], str(e), i, count)
-        return False
-      except (GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.invalidResource):
-        if targetType == 'user':
-          entityUnknownWarning(Ent.USER_ALIAS, aliasEmail, i, count)
-          return False
+    try:
+      callGAPI(cd.users().aliases(), 'delete',
+               throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
+                             GAPI.CONDITION_NOT_MET],
+               userKey=aliasEmail, alias=aliasEmail)
+      printEntityKVList([Ent.USER_ALIAS, aliasEmail], [Act.PerformedName(Act.DELETE)], i, count)
+      time.sleep(waitAfterDelete)
+      return True
+    except GAPI.conditionNotMet as e:
+      entityActionFailedWarning([Ent.USER_ALIAS, aliasEmail], str(e), i, count)
+      return False
+    except (GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.invalidResource):
+      pass
 # Group alias
     try:
       callGAPI(cd.groups().aliases(), 'delete',
@@ -20273,7 +20271,7 @@ def doCreateUpdateAliases():
   ci = None
   updateCmd = Act.Get() == Act.UPDATE
   aliasList = getEntityList(Cmd.OB_EMAIL_ADDRESS_ENTITY)
-  targetType = getChoice(ALIAS_TARGET_TYPES)
+  requestedType = getChoice(ALIAS_TARGET_TYPES)
   targetEmails = getEntityList(Cmd.OB_GROUP_ENTITY)
   entityLists = targetEmails if isinstance(targetEmails, dict) else None
   verifyNotInvitable = False
@@ -20289,10 +20287,14 @@ def doCreateUpdateAliases():
       waitAfterDelete = getInteger(minVal=2, maxVal=10)
     else:
       unknownArgumentExit()
+# Google can report Duplicate for a while after an alias is deleted; wait it out rather than lose the alias
+  insertRetryReasons = [GAPI.DUPLICATE] if updateCmd else []
+  insertTriesLimit = 7 if updateCmd else 0
   i = 0
   count = len(aliasList)
   for aliasEmail in aliasList:
     i += 1
+    targetType = requestedType
     if entityLists:
       targetEmails = entityLists[aliasEmail]
     aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True, noLower=True)
@@ -20320,6 +20322,7 @@ def doCreateUpdateAliases():
                    throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST,
                                  GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.FORBIDDEN, GAPI.DUPLICATE,
                                  GAPI.CONDITION_NOT_MET, GAPI.LIMIT_EXCEEDED],
+                   retryReasons=insertRetryReasons, triesLimit=insertTriesLimit,
                    userKey=targetEmail, body=body, fields='')
           entityActionPerformed([Ent.USER_ALIAS, aliasEmail, Ent.USER, targetEmail], i, count)
           continue
@@ -20342,6 +20345,7 @@ def doCreateUpdateAliases():
                  throwReasons=[GAPI.GROUP_NOT_FOUND, GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST,
                                GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.FORBIDDEN, GAPI.DUPLICATE,
                                GAPI.CONDITION_NOT_MET, GAPI.LIMIT_EXCEEDED],
+                 retryReasons=insertRetryReasons, triesLimit=insertTriesLimit,
                  groupKey=targetEmail, body=body, fields='')
         entityActionPerformed([Ent.GROUP_ALIAS, aliasEmail, Ent.GROUP, targetEmail], i, count)
       except (GAPI.conditionNotMet, GAPI.limitExceeded) as e:
