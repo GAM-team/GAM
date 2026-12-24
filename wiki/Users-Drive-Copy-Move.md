@@ -101,7 +101,7 @@ gam <UserTypeEntity> copy drivefile <DriveFileEntity>
         [summary [<Boolean>]] [showpermissionmessages [<Boolean>]]
         [<DriveFileParentAttribute>]
         [mergewithparent [<Boolean>]] [recursive [depth <Number>]]
-        <DriveFileCopyAttribute>*
+        <DriveFileCopyAttribute>* [copycomments [<Boolean>]]
         [skipids <DriveFileEntity>]
         [[copysubfiles [<Boolean>]]
             [filenamematchpattern <REMatchPattern>]
@@ -366,6 +366,9 @@ GAM will not attempt to copy ACLs unless they are appropriate.
 
 When `showpermissionmessages` is specified GAM will display messages about ACLs not copied, ACLs that were copied
 and any remaining copy errors.
+
+### Comments
+By default, comments are not copied. Use `copycomments` to copy the open (unresolved) comments of each file that is copied.
 
 ### Google Sheet protected ranges
 When the Drive API copies a Google Sheet, the protected ranges within the sheet are not copied. If any of the following

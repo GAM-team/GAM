@@ -65102,6 +65102,7 @@ def initCopyMoveOptions(copyCmd):
     'copySubFiles': True,
     'copySubFolders': True,
     'copySubShortcuts': True,
+    'copyComments': False,
     'fileNameMatchPattern': None,
     'folderNameMatchPattern': None,
     'shortcutNameMatchPattern': None,
@@ -65274,6 +65275,8 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
         copyMoveOptions['copySubFolders'] = getBoolean()
       elif myarg == 'copysubshortcuts':
         copyMoveOptions['copySubShortcuts'] = getBoolean()
+      elif myarg == 'copycomments':
+        copyMoveOptions['copyComments'] = getBoolean()
       elif myarg == 'foldernamematchpattern':
         copyMoveOptions['folderNameMatchPattern'] = getREPattern(re.IGNORECASE)
       elif myarg == 'shortcutnamematchpattern':
@@ -66213,7 +66216,8 @@ def copyDriveFile(users):
                               bailOnInternalError=True,
                               throwReasons=GAPI.DRIVE_COPY_THROW_REASONS+[GAPI.INTERNAL_ERROR, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                           GAPI.TEAMDRIVES_SHORTCUT_FILE_NOT_SUPPORTED, GAPI.SHARE_OUT_WARNING],
-                              fileId=childId, body=child, fields='id,name', supportsAllDrives=True)
+                              fileId=childId, body=child, fields='id,name', supportsAllDrives=True,
+                              **({'copyComments': True} if copyMoveOptions['copyComments'] else {}))
             if not csvPF:
               entityModifierItemValueListActionPerformed(kvList, Act.MODIFIER_TO,
                                                          [Ent.DRIVE_FOLDER, newFolderNameId, Ent.DRIVE_FILE, f"{result['name']}({result['id']})"],
@@ -66490,7 +66494,8 @@ def copyDriveFile(users):
                             fileId=fileId,
                             ignoreDefaultVisibility=copyParameters[DFA_IGNORE_DEFAULT_VISIBILITY],
                             keepRevisionForever=copyParameters[DFA_KEEP_REVISION_FOREVER],
-                            body=source, fields='id,name,webViewLink', supportsAllDrives=True)
+                            body=source, fields='id,name,webViewLink', supportsAllDrives=True,
+                            **({'copyComments': True} if copyMoveOptions['copyComments'] else {}))
           if returnIdLink:
             writeStdout(f'{result[returnIdLink]}\n')
           elif not csvPF:
