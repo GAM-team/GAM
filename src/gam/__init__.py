@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.57.03'
+__version__ = '7.57.04'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -66842,6 +66842,61 @@ def _updateMoveFilePermissions(drive, user, i, count,
         (copyMoveOptions['mapPermissionsDomains'] or copyMoveOptions['mapPermissionsEmails'])):
       mapPermissionsDomains(kvList, permission)
   action = Act.Get()
+# Add the mapped permissions before removing the originals, so a failed add doesn't lose the access.
+# keepPerms: originals whose replacement failed, and permissions that were just added
+  keepPerms = set()
+  kcount = len(addSourcePerms)
+  if kcount > 0:
+    Act.Set(Act.CREATE)
+    k = 0
+    for permissionId, permission in addSourcePerms.items():
+      k += 1
+      kvList = permissionKVList(user, entityType, fileTitle, permission)
+      permission.pop('id')
+      if copyMoveOptions['destDriveId']:
+        permission.pop('pendingOwner', None)
+      sendNotificationEmail = False
+      while True:
+        try:
+          result = callGAPI(drive.permissions(), 'create',
+                            throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS,
+#                            retryReasons=[GAPI.INVALID_SHARING_REQUEST],
+                            fileId=fileId, sendNotificationEmail=sendNotificationEmail, emailMessage=None,
+                            body=permission, fields='id', useDomainAdminAccess=copyMoveOptions['useDomainAdminAccess'], supportsAllDrives=True)
+          keepPerms.add((result or {}).get('id'))
+          if copyMoveOptions['showPermissionMessages']:
+            entityActionPerformed(kvList, k, kcount)
+          break
+        except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
+                GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.ownershipChangeAcrossDomainNotPermitted,
+                GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
+                GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded,
+                GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
+                GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.cannotShareTeamDriveWithNonGoogleAccounts,
+                GAPI.ownerOnTeamDriveItemNotSupported,
+                GAPI.organizerOnNonTeamDriveNotSupported, GAPI.organizerOnNonTeamDriveItemNotSupported,
+                GAPI.fileOrganizerNotYetEnabledForThisTeamDrive,
+                GAPI.fileOrganizerOnFoldersInSharedDriveOnly,
+                GAPI.fileOrganizerOnNonTeamDriveNotSupported,
+                GAPI.cannotModifyInheritedPermission,
+                GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction,
+                GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers,
+                GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
+          entityActionFailedWarning(kvList, str(e), k, kcount)
+          keepPerms.add(permissionId)          
+          break
+        except GAPI.invalidSharingRequest as e:
+          if not copyMoveOptions['sendEmailIfRequired'] or sendNotificationEmail or 'You are trying to invite' not in str(e):
+            entityActionFailedWarning(kvList, str(e), k, kcount)
+            keepPerms.add(permissionId)
+            break
+          sendNotificationEmail = True
+        except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
+          userDriveServiceNotEnabledWarning(user, str(e), i, count)
+          _incrStatistic(statistics, stat)
+          Act.Set(action)
+          return
+  deleteSourcePerms = {permissionId: permission for permissionId, permission in deleteSourcePerms.items() if permissionId not in keepPerms}
   kcount = len(deleteSourcePerms)
   if kcount > 0:
     Act.Set(Act.DELETE)
@@ -66867,52 +66922,6 @@ def _updateMoveFilePermissions(drive, user, i, count,
         _incrStatistic(statistics, stat)
         Act.Set(action)
         return
-  kcount = len(addSourcePerms)
-  if kcount > 0:
-    Act.Set(Act.CREATE)
-    k = 0
-    for permissionId, permission in addSourcePerms.items():
-      k += 1
-      kvList = permissionKVList(user, entityType, fileTitle, permission)
-      permission.pop('id')
-      if copyMoveOptions['destDriveId']:
-        permission.pop('pendingOwner', None)
-      sendNotificationEmail = False
-      while True:
-        try:
-          callGAPI(drive.permissions(), 'create',
-                   throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS,
-#                   retryReasons=[GAPI.INVALID_SHARING_REQUEST],
-                   fileId=fileId, sendNotificationEmail=sendNotificationEmail, emailMessage=None,
-                   body=permission, fields='', useDomainAdminAccess=copyMoveOptions['useDomainAdminAccess'], supportsAllDrives=True)
-          if copyMoveOptions['showPermissionMessages']:
-            entityActionPerformed(kvList, k, kcount)
-          break
-        except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
-                GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.ownershipChangeAcrossDomainNotPermitted,
-                GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
-                GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded,
-                GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
-                GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.cannotShareTeamDriveWithNonGoogleAccounts,
-                GAPI.ownerOnTeamDriveItemNotSupported,
-                GAPI.organizerOnNonTeamDriveNotSupported, GAPI.organizerOnNonTeamDriveItemNotSupported,
-                GAPI.fileOrganizerNotYetEnabledForThisTeamDrive,
-                GAPI.fileOrganizerOnFoldersInSharedDriveOnly,
-                GAPI.fileOrganizerOnNonTeamDriveNotSupported,
-                GAPI.cannotModifyInheritedPermission,
-                GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction, GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers, GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
-          entityActionFailedWarning(kvList, str(e), k, kcount)
-          break
-        except GAPI.invalidSharingRequest as e:
-          if not copyMoveOptions['sendEmailIfRequired'] or sendNotificationEmail or 'You are trying to invite' not in str(e):
-            entityActionFailedWarning(kvList, str(e), k, kcount)
-            break
-          sendNotificationEmail = True
-        except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
-          userDriveServiceNotEnabledWarning(user, str(e), i, count)
-          _incrStatistic(statistics, stat)
-          Act.Set(action)
-          return
   Act.Set(action)
 
 def _recursiveUpdateMovePermissions(drive, user, i, count,

@@ -1,3 +1,7 @@
+7.57.04
+
+Innumerable bug/documentation fixes thanks to @gurugabe.
+
 7.57.03
 
 Added the following License SKUs:
