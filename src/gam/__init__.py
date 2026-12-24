@@ -10021,7 +10021,10 @@ class CSVPrintFile():
             webbrowser.open(file_url)
         except (GAPI.forbidden, GAPI.insufficientPermissions):
           printWarningMessage(INSUFFICIENT_PERMISSIONS_RC, Msg.INSUFFICIENT_PERMISSIONS_TO_PERFORM_TASK)
-        except (GAPI.fileNotFound, GAPI.unknownError, GAPI.internalError, GAPI.storageQuotaExceeded) as e:
+        except (GAPI.fileNotFound, GAPI.unknownError, GAPI.internalError, GAPI.storageQuotaExceeded,
+                GAPI.notFound, GAPI.permissionDenied, GAPI.badRequest, GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition,
+                GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
+                GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep) as e:
           if not self.todrive['fileId']:
             entityActionFailedWarning([Ent.DRIVE_FOLDER, self.todrive['parentId']], str(e))
           else:
