@@ -14918,6 +14918,7 @@ REPORT_CHOICE_MAP = {
   'calendar': 'calendar',
   'chat': 'chat',
   'chrome': 'chrome',
+  'chromesync': 'chrome_sync',
   'classroom': 'classroom',
   'cloudsearch': 'cloud_search',
   'contacts': 'contacts',
@@ -14929,6 +14930,7 @@ REPORT_CHOICE_MAP = {
   'drive': 'drive',
   'gcp': 'gcp',
   'geminiinworkspaceapps': 'gemini_in_workspace_apps',
+  'gemininotebook': 'gemini_notebook',
   'gmail': 'gmail',
   'gplus': 'gplus',
   'graduation':'graduation',
@@ -14952,6 +14954,7 @@ REPORT_CHOICE_MAP = {
   'user': 'user',
   'useraccounts': 'user_accounts',
   'vault': 'vault',
+  'workspacestudio': 'workspace_studio',
   }
 
 REPORT_ACTIVITIES_UPPERCASE_EVENTS = {
