@@ -73941,13 +73941,18 @@ def syncUserWithGroups(users):
       else:
         roleList = userGroupLists[origUser]
       syncGroups = {}
+      invalidRole = False
       for role in roleList:
         if subkeyRoleField:
           role, groupKeys = _validateSubkeyRoleGetGroups(user, role, origUser, userGroupLists, i, count)
           if role is None:
+            invalidRole = True
             continue
         for group in groupKeys:
           syncGroups[normalizeEmailAddressOrUID(group)] = {'role': role, 'delivery_settings': DELIVERY_SETTINGS_UNDEFINED}
+# The groups listed under an invalid role are unknown, so syncing would remove the user from them
+      if invalidRole:
+        continue
     currGroups = {}
     _setUserGroupArgs(user, kwargs)
     try:
