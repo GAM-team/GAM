@@ -43,7 +43,7 @@
         (teamdriveparentid <DriveFolderID>)|
         (teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
-        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>))|
+        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)|
         (teamdriveparentid <DriveFolderID>)|(teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
         (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)

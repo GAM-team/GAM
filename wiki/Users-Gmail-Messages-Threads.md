@@ -206,7 +206,7 @@ This table and other suggestions came from:
         (file|textfile|htmlfile <FileName> [charset <Charset>])|
         (gdoc|ghtml <UserGoogleDoc>)|
         (gcsdoc|gcshtml <StorageBucketObjectName>)|
-        (emlfile <FileName> [charset <Charset>]))
+        (emlfile <FileName> [charset <Charset>])
 
 <DriveFolderID> ::= <String>
 <DriveFolderName> ::= <String>

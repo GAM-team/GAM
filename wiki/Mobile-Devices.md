@@ -31,7 +31,7 @@
         approve|
         block|
         cancel_remote_wipe_then_activate|
-        cancel_remote_wipe_then_block)
+        cancel_remote_wipe_then_block
 
 <MobileFieldName> ::=
         adbstatus|

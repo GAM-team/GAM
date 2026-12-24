@@ -187,7 +187,7 @@ gam create|update user <EmailAddress> <UserAttribute>*
             [from <EmailAddress>]
             [mailbox <EmailAddress>]
             [replyto <EmailAddress>]
-            [<NotifyMessageContent>]
+            [<NotifyMessageContent>]]
             (replace <Tag> <UserReplacement>)*
             (replaceregex <REMatchPattern> <RESubstitution> <Tag> <UserReplacement>)*
 

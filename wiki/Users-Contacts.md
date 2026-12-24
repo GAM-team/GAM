@@ -54,7 +54,7 @@ The People API has very little support for managing contacts in the contact grou
         ((<String>)|
          (file <FileName> [charset <Charset>])|
          (gdoc <UserGoogleDoc>)|
-         (gcsdoc <StorageBucketObjectName>)
+         (gcsdoc <StorageBucketObjectName>))
 ```
 ```
 <Date> ::=
