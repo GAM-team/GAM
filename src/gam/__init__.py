@@ -29002,7 +29002,8 @@ def printShowChatSectionItems(users):
                                   parent=sectionItem['space'], fields='memberships(member)')
           for member in members:
             _getChatMemberEmail(cd, member)
-          sectionItem['spaceDetails']['members'] = ' '.join([member['member']['email'] for member in members])
+# Only human members have an email address, a direct message with an app has a BOT member
+          sectionItem['spaceDetails']['members'] = ' '.join([member['member'].get('email', member['member']['name']) for member in members])
         elif 'displayName' in space:
           sectionItem['spaceDetails']['displayName'] = space['displayName']
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.internalError, GAPI.permissionDenied) as e:
