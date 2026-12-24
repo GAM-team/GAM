@@ -5711,7 +5711,7 @@ def getService(api, httpObj):
           waitOnFailure(n, triesLimit, INVALID_JSON_RC, str(e))
           continue
         systemErrorExit(INVALID_JSON_RC, str(e))
-      except (http.client.ResponseNotReady, OSError, googleapiclient.errors.HttpError) as e:
+      except (http.client.HTTPException, OSError, googleapiclient.errors.HttpError) as e:
         if _isTLSHandshakeConfigError(e):
           handleServerError(e)
         errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -6044,7 +6044,7 @@ def callGData(service, function,
         e = e.args[0]
       handleOAuthTokenError(e, GDATA.SERVICE_NOT_APPLICABLE in throwErrors)
       raise GDATA.ERROR_CODE_EXCEPTION_MAP[GDATA.SERVICE_NOT_APPLICABLE](str(e))
-    except (http.client.ResponseNotReady, OSError) as e:
+    except (http.client.HTTPException, OSError) as e:
       if _isTLSHandshakeConfigError(e):
         handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -6361,7 +6361,7 @@ def callGAPI(service, function,
         e = e.args[0]
       handleOAuthTokenError(e, GAPI.SERVICE_NOT_AVAILABLE in throwReasons)
       raise GAPI.REASON_EXCEPTION_MAP[GAPI.SERVICE_NOT_AVAILABLE](str(e))
-    except (http.client.ResponseNotReady, OSError) as e:
+    except (http.client.HTTPException, OSError) as e:
       if _isTLSHandshakeConfigError(e):
         handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -85205,7 +85205,7 @@ def ProcessGAMCommand(args, processGamCfg=True, inLoop=False, closeSTD=True):
     setSysExitRC(KEYBOARD_INTERRUPT_RC)
     showAPICallsRetryData()
     adjustRedirectedSTDFilesIfNotMultiprocessing()
-  except OSError as e:
+  except (OSError, http.client.HTTPException, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
     printErrorMessage(SOCKET_ERROR_RC, str(e))
     showAPICallsRetryData()
     adjustRedirectedSTDFilesIfNotMultiprocessing()
