@@ -8381,6 +8381,8 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
                                            attachments, embeddedImages, charset)
   message['Subject'] = msgSubject
   message['From'], msgFromAddr = cleanAddr(msgFrom)
+  if msgReplyTo is None and msgHeaders:
+    msgReplyTo = msgHeaders.get('Reply-To')
   if msgReplyTo is not None:
     message['Reply-To'], _ = cleanAddr(msgReplyTo)
   if ccRecipients:
