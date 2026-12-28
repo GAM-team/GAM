@@ -28305,7 +28305,9 @@ def doPrintShowChromeBrowserTokens():
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
   if orgUnitPath:
-    fieldsList.append('orgUnitId')
+# Only add to a list of requested fields, with no list all fields are returned
+    if fieldsList:
+      fieldsList.append('orgUnitId')
     for i, query in enumerate(queries):
       if query is not None:
         if not 'org' in query:
