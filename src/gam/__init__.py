@@ -36777,10 +36777,23 @@ def doUpdateGroups():
         _, name, groupEmail = convertGroupEmailToCloudID(ci, group, i, count)
         if not name or not groupEmail:
           continue
+# Each group's current labels are merged into the request, so work on a copy
+        group_body = ci_body.copy()
+        if 'labels' in group_body:
+          try:
+            cigInfo = callGAPI(ci.groups(), 'get',
+                               throwReasons=GAPI.CIGROUP_GET_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
+                               name=name, fields='labels')
+          except (GAPI.notFound, GAPI.groupNotFound, GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.backendError,
+                  GAPI.invalid, GAPI.invalidArgument, GAPI.invalidMember, GAPI.invalidParameter, GAPI.invalidInput, GAPI.forbidden,
+                  GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable) as e:
+            entityActionFailedWarning([Ent.CLOUD_IDENTITY_GROUP, groupEmail], str(e), i, count)
+            continue
+          group_body['labels'] = {**group_body['labels'], **cigInfo.get('labels', {})}
         try:
           callGAPI(ci.groups(), 'patch',
                    throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                   name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
+                   name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
         except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
                 GAPI.forbidden, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput, GAPI.invalidArgument,
                 GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.serviceNotAvailable) as e:
