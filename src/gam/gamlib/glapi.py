@@ -840,7 +840,7 @@ def getSvcAcctScopeAPI(uscope, userServiceAccountAccessOnly=False, svcAcctSpecia
         return scope['api']
     elif (uscope == scope_val or
           uscope == scope.get('roscope') or
-          (uscope.endswith('.readonly') and 'readonly' in scope.get('subscopes', []))):
+          (uscope == f'{scope_val}.readonly' and 'readonly' in scope.get('subscopes', []))):
       return scope['api']
   return None
 
