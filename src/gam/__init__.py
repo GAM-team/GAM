@@ -42545,7 +42545,7 @@ def _doUpdateResourceCalendars(entityList):
               featureSet.add(featureName)
           if not body['featureInstances']:
             body['featureInstances'] = [{}]
-      if body:
+      if body or autoAcceptInvitations is None:
         callGAPI(cd.resources().calendars(), 'patch',
                  throwReasons=[GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.SERVICE_NOT_AVAILABLE, GAPI.REQUIRED,
                                GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
