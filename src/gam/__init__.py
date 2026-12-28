@@ -66293,9 +66293,9 @@ def copyDriveFile(users):
         childModifiedTime = child.get('modifiedTime', None)
         if not childModifiedTime:
           return False
-        childModifiedTime = formatLocalTime(childModifiedTime)
-        if ((copyMoveOptions['startEndTime'].startTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startTime) or
-            (copyMoveOptions['startEndTime'].endTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endTime)):
+        childModifiedTime = arrow.get(childModifiedTime)
+        if ((copyMoveOptions['startEndTime'].startDateTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startDateTime) or
+            (copyMoveOptions['startEndTime'].endDateTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endDateTime)):
           return False
       nameMatchPattern = copyMoveOptions['fileNameMatchPattern']
     return not nameMatchPattern or nameMatchPattern.match(childName)
@@ -67278,9 +67278,9 @@ def moveDriveFile(users):
       childModifiedTime = child.get('modifiedTime', None)
       if not childModifiedTime:
         return False
-      childModifiedTime = formatLocalTime(childModifiedTime)
-      if ((copyMoveOptions['startEndTime'].startTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startTime) or
-          (copyMoveOptions['startEndTime'].endTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endTime)):
+      childModifiedTime = arrow.get(childModifiedTime)
+      if ((copyMoveOptions['startEndTime'].startDateTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startDateTime) or
+          (copyMoveOptions['startEndTime'].endDateTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endDateTime)):
         return False
     return not copyMoveOptions['fileNameMatchPattern'] or copyMoveOptions['fileNameMatchPattern'].match(childName)
 
