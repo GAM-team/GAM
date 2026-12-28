@@ -70049,9 +70049,12 @@ def printEmptyDriveFolders(users):
   if not fileIdEntity:
     fileIdEntity = initDriveFileEntity()
     cleanFileIDsList(fileIdEntity, [ROOT])
+# Changed below when the selected folder is on a Shared Drive, each user starts from the command's selection
+  selectedSharedDrive = fileIdEntity.get('shareddrive', {})
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    fileIdEntity['shareddrive'] = dict(selectedSharedDrive)
     user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity)
     if not drive:
       continue
@@ -70140,9 +70143,12 @@ def deleteEmptyDriveFolders(users):
     fileIdEntity = initDriveFileEntity()
     cleanFileIDsList(fileIdEntity, [ROOT])
   checkForExtraneousArguments()
+# Changed below when the selected folder is on a Shared Drive, each user starts from the command's selection
+  selectedSharedDrive = fileIdEntity.get('shareddrive', {})
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    fileIdEntity['shareddrive'] = dict(selectedSharedDrive)
     user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity)
     if not drive:
       continue
