@@ -3990,10 +3990,11 @@ def SetGlobalVariables():
 
   def _readGamCfgFile(config, fileName):
     try:
-      with open(fileName, DEFAULT_FILE_READ_MODE, encoding=GM.Globals[GM.SYS_ENCODING]) as f:
+# setEncoding accepts a UTF-8 BOM, as for the other text files that GAM reads
+      with open(fileName, DEFAULT_FILE_READ_MODE, **setEncoding(DEFAULT_FILE_READ_MODE, None)) as f:
         config.read_file(f)
     except (configparser.DuplicateOptionError, configparser.DuplicateSectionError,
-            configparser.MissingSectionHeaderError, configparser.ParsingError) as e:
+            configparser.MissingSectionHeaderError, configparser.ParsingError, UnicodeDecodeError) as e:
       systemErrorExit(CONFIG_ERROR_RC, formatKeyValueList('',
                                                           [Ent.Singular(Ent.CONFIG_FILE), fileName,
                                                            Msg.INVALID, str(e)],
