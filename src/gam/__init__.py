@@ -66541,6 +66541,8 @@ def copyDriveFile(users):
     csvPF.SetTitles(['User', 'name', 'id', 'newName', 'newId', 'mimeType'])
     if addCSVData:
       csvPF.AddTitles(sorted(addCSVData.keys()))
+# Set for the target's Shared Drive, each user and source item starts over
+  searchArgs = parentParms[DFA_SEARCHARGS]
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
@@ -66549,8 +66551,10 @@ def copyDriveFile(users):
                                                   entityType=Ent.DRIVE_FILE_OR_FOLDER if returnIdLink is None and not csvPF else None)
     if jcount == 0:
       continue
+    parentParms[DFA_SEARCHARGS] = searchArgs
     if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
       continue
+    userSearchArgs = parentParms[DFA_SEARCHARGS]
     if (copyMoveOptions['copySheetProtectedRangesInheritedPermissions'] or
         copyMoveOptions['copySheetProtectedRangesNonInheritedPermissions'] != COPY_NONINHERITED_PERMISSIONS_NEVER):
       _, sheet = buildGAPIServiceObject(API.SHEETS, user, i, count)
@@ -66566,6 +66570,8 @@ def copyDriveFile(users):
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      parentParms[DFA_SEARCHARGS] = userSearchArgs
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -67466,19 +67472,28 @@ def moveDriveFile(users):
                            copyMoveOptions['mapPermissionsDomains'] or copyMoveOptions['mapPermissionsEmails'])
   if anyFileOperations():
     copyMoveOptions['retainSourceFolders'] = True
+# These are set while moving an item, each source item starts over
+  retainSourceFolders = copyMoveOptions['retainSourceFolders']
+# Set for the target's Shared Drive, each user and source item starts over
+  searchArgs = parentParms[DFA_SEARCHARGS]
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
     user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity, entityType=Ent.DRIVE_FILE_OR_FOLDER)
     if jcount == 0:
       continue
+    parentParms[DFA_SEARCHARGS] = searchArgs
     if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
       continue
+    userSearchArgs = parentParms[DFA_SEARCHARGS]
     statistics = _initStatistics()
     Ind.Increment()
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      parentParms[DFA_SEARCHARGS] = userSearchArgs
+      copyMoveOptions['retainSourceFolders'] = retainSourceFolders
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
