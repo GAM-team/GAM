@@ -31121,7 +31121,8 @@ def _getMeetSpaceParameters(myarg, body):
     body['config'].setdefault('moderationRestrictions', {})
     body['config']['moderationRestrictions'][option] = getChoice(MEET_SPACE_RESTRICTIONS_CHOICES_MAP, mapChoice=True)
   elif option == 'defaultJoinAsViewerType':
-    body['config'][option] = 'ON' if getBoolean() else 'OFF'
+    body['config'].setdefault('moderationRestrictions', {})
+    body['config']['moderationRestrictions'][option] = 'ON' if getBoolean() else 'OFF'
 #  elif option == 'firstJoinerType':
 #    body['config'][option] = getChoice(MEET_SPACE_FIRSTJOINERTYPE_CHOICES_MAP, mapChoice=True)
   elif option in {'recordingConfig', 'transcriptionConfig', 'smartNotesConfig'}:
