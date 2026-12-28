@@ -54502,8 +54502,9 @@ def doPrintCourseCounts():
   else:
     csvPF.SetJSONTitles(['JSON'])
     for key, count in sorted(courseCounts.items()):
-      if count >= minCount:
-        csvPF.WriteRow({'JSON': {keyTitle: key, 'CourseCount': count}})
+      row = {keyTitle: key, 'CourseCount': count}
+      if count >= minCount and ((not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row)):
+        csvPF.WriteRowNoFilter({'JSON': json.dumps(row, ensure_ascii=False, sort_keys=True)})
   csvPF.writeCSVfile(f'{keyTitle} Course Counts')
 
 def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
@@ -55524,8 +55525,12 @@ def _printShowGuardians(entityList=None):
                 invitation['studentEmail'] = studentId
               csvPF.WriteRowTitles(flattenJSON(invitation, timeObjects=GUARDIAN_TIME_OBJECTS))
           else:
-            csvPF.WriteRow({'studentId': studentId, 'studentEmail': _getClassroomEmail(croom, classroomEmails, studentId, studentId),
-                            'JSON': json.dumps(cleanJSON(invitations, timeObjects=GUARDIAN_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)})
+            studentEmail = _getClassroomEmail(croom, classroomEmails, studentId, studentId)
+            invitations = [invitation for invitation in invitations
+                           if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'studentId': studentId, 'studentEmail': studentEmail}, timeObjects=GUARDIAN_TIME_OBJECTS))]
+            if invitations:
+              csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': studentEmail,
+                                      'JSON': json.dumps(cleanJSON(invitations, timeObjects=GUARDIAN_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)})
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
           csvPF.WriteRowNoFilter({'studentEmail': studentId})
       if guardianClass != GUARDIAN_CLASS_INVITATIONS:
@@ -55569,8 +55574,12 @@ def _printShowGuardians(entityList=None):
                 guardian['studentEmail'] = studentId
               csvPF.WriteRowTitles(flattenJSON(guardian))
           else:
-            csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': _getClassroomEmail(croom, classroomEmails, studentId, studentId),
-                                    'JSON': json.dumps(cleanJSON(guardians), ensure_ascii=False, sort_keys=True)})
+            studentEmail = _getClassroomEmail(croom, classroomEmails, studentId, studentId)
+            guardians = [guardian for guardian in guardians
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(guardian, flattened={'studentId': studentId, 'studentEmail': studentEmail}))]
+            if guardians:
+              csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': studentEmail,
+                                      'JSON': json.dumps(cleanJSON(guardians), ensure_ascii=False, sort_keys=True)})
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
           csvPF.WriteRowNoFilter({'studentEmail': studentId})
     except GAPI.notFound:
@@ -72808,7 +72817,8 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
           if showWebViewLink:
             row['webViewLink'] = shareddrive['webViewLink']
           row['JSON'] = json.dumps(cleanJSON(shareddrive, timeObjects=SHAREDDRIVE_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)
-          csvPF.WriteRow(row)
+          if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(shareddrive, flattened={'User': user}, timeObjects=SHAREDDRIVE_TIME_OBJECTS)):
+            csvPF.WriteRowNoFilter(row)
         else:
           csvPF.WriteRowTitles(flattenJSON(shareddrive, flattened={'User': user}, timeObjects=SHAREDDRIVE_TIME_OBJECTS))
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
@@ -72900,7 +72910,8 @@ def doPrintShowOrgunitSharedDrives():
       if FJQC.formatJSON:
         row = {'name': shareddrive['name']}
         row['JSON'] = json.dumps(cleanJSON(shareddrive), ensure_ascii=False, sort_keys=True)
-        csvPF.WriteRow(row)
+        if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(shareddrive)):
+          csvPF.WriteRowNoFilter(row)
       else:
         csvPF.WriteRowTitles(flattenJSON(shareddrive))
   if csvPF:
