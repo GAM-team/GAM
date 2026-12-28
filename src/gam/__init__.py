@@ -7582,7 +7582,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
       elif (productId, sku) not in skusList:
         skusList.append((productId, sku))
     if skusList:
-      entityList = doPrintLicenses(returnFields=['userId'], skus=skusList)
+      entityList = list(dict.fromkeys(doPrintLicenses(returnFields=['userId'], skus=skusList))) # A user with two of the SKUs is listed once
   elif entityType in {Cmd.ENTITY_COURSEPARTICIPANTS, Cmd.ENTITY_TEACHERS, Cmd.ENTITY_STUDENTS}:
     croom = buildGAPIObject(API.CLASSROOM)
     if not noListConversion:
