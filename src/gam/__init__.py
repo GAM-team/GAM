@@ -37679,9 +37679,11 @@ def getGroupFilters(myarg, kwargsDict, showOwnedBy):
   if getUserGroupDomainQueryFilters(myarg, kwargsDict):
     pass
   elif myarg in {'member', 'showownedby'}:
-    emailAddressOrUID = getEmailAddress()
+    emailAddressOrUID = getEmailAddress().replace("\\'", "'")
     if emailAddressOrUID != GC.Values[GC.CUSTOMER_ID].lower():
-      kwargsDict['queries'] = [f'memberKey={emailAddressOrUID}']
+# An apostrophe is valid in an email address, it must be escaped in the query
+      quotedEmailAddressOrUID = emailAddressOrUID.replace("'", "\\'")
+      kwargsDict['queries'] = [f'memberKey={quotedEmailAddressOrUID}']
       key = 'email' if emailAddressOrUID.find('@') != -1 else 'id'
     else:
       kwargsDict['queries'] = [f'memberKey={GC.Values[GC.CUSTOMER_ID]}']
