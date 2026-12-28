@@ -54424,11 +54424,9 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
   def _callbackAddItemsToCourse(request_id, response, exception):
     ri = request_id.splitlines()
     if addType == Ent.COURSE_ANNOUNCEMENT:
-      mg = re.match(r"^{'text': '(.+)'}$", ri[RI_ITEM])
-      if mg:
-        riText = mg.group(1)
-      else:
-        riText = ''
+      # The item in the request ID is the text form of the body; get the body itself
+      announcement = addItems[int(ri[RI_J])-1]
+      riText = announcement.get('text', '').replace('\n', ' ')
       if len(riText) > 100:
         riItem = riText[0:100]+'...'
       else:
@@ -54453,7 +54451,7 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
       elif addType == Ent.COURSE_ALIAS:
         rbody = {attribute: addCourseAliasScope(riItem)}
       else: # addType == Ent.COURSE_ANNOUNCEMENT:
-        rbody = ri[RI_ITEM]
+        rbody = announcement
       try:
         result = callGAPI(service, 'create',
                           throwReasons=[GAPI.NOT_FOUND, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR,
