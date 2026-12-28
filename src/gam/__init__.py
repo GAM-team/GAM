@@ -70670,13 +70670,19 @@ def createDriveFilePermissions(users, useDomainAdminAccess=False):
           Ind.Decrement()
         return
       waitOnFailure(1, 10, reason, message)
+      body = _makePermissionBody(ri[RI_ITEM])
+      # An ownership change needs the same parameters on the retry as in the batch
+      if body['role'] == 'owner':
+        ownerArgs = {'moveToNewOwnersRoot': moveToNewOwnersRoot, 'transferOwnership': True, 'sendNotificationEmail': True}
+      else:
+        ownerArgs = {'sendNotificationEmail': sendNotificationEmail}
       try:
         callGAPI(drive.permissions(), 'create',
                  bailOnInternalError=True,
                  throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS, retryReasons=[GAPI.SERVICE_LIMIT],
                  useDomainAdminAccess=useDomainAdminAccess,
-                 fileId=ri[RI_ENTITY], sendNotificationEmail=sendNotificationEmail, emailMessage=emailMessage,
-                 body=_makePermissionBody(ri[RI_ITEM]), fields='', supportsAllDrives=True)
+                 fileId=ri[RI_ENTITY], emailMessage=emailMessage,
+                 body=body, fields='', supportsAllDrives=True, **ownerArgs)
         entityActionPerformed([Ent.DRIVE_FILE_OR_FOLDER_ID, ri[RI_ENTITY], Ent.PERMITTEE, ri[RI_ITEM]], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
               GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain,
