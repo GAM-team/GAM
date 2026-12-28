@@ -2197,7 +2197,7 @@ def getRowFilterDateOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
+  except (ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDD_FORMAT_REQUIRED)
 
 def getRowFilterTimeOrDeltaFromNow(argstr):
@@ -2218,7 +2218,7 @@ def getRowFilterTimeOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
+  except (ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
 
 def mapQueryRelativeTimes(query, keywords):
@@ -2518,7 +2518,7 @@ def formatLocalTime(dateTimeStr):
     if GM.Globals[GM.CONVERT_TO_LOCAL_TIME]:
       return timestamp.astimezone(GC.Values[GC.TIMEZONE]).strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
     return timestamp.strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
-  except (arrow.parser.ParserError, OverflowError):
+  except (ValueError, OverflowError):
     return dateTimeStr
 
 def formatLocalSecondsTimestamp(timestamp):
@@ -3964,7 +3964,7 @@ def SetGlobalVariables():
       return arrow.now(value).tzinfo
     try:
       return arrow.now(value).tzinfo
-    except (arrow.parser.ParserError, OverflowError, ValueError):
+    except (ValueError, OverflowError):
       _printValueError(sectionName, itemName, value, f'{Msg.EXPECTED}: {TIMEZONE_FORMAT_REQUIRED}')
       GM.Globals[GM.CONVERT_TO_LOCAL_TIME] = False
       return arrow.now('utc').tzinfo
@@ -8515,7 +8515,7 @@ def _rowFilterTimeValues(values):
   if all(ZONED_TIME_PATTERN.match(value) for value in values):
     try:
       return [arrow.get(value) for value in values]
-    except (arrow.parser.ParserError, ValueError, OverflowError):
+    except (ValueError, OverflowError):
       pass
   return values
 
@@ -8552,7 +8552,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
     else:
       try:
         rowTime = arrow.get(rowDate)
-      except (arrow.parser.ParserError, ValueError, OverflowError):
+      except (ValueError, OverflowError):
         return None
     return ISOformatTimeStamp(arrow.Arrow(rowTime.year, rowTime.month, rowTime.day, tzinfo='UTC'))
 
@@ -8619,7 +8619,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
       return None
     try:
       rowTime = arrow.get(rowDate)
-    except (arrow.parser.ParserError, ValueError, OverflowError):
+    except (ValueError, OverflowError):
       return None
     return f'{rowTime.hour:02d}:{rowTime.minute:02d}'
 
@@ -15869,7 +15869,7 @@ def doReport():
                 if eventTime != UNKNOWN:
                   try:
                     eventTime = arrow.get(eventTime)
-                  except (arrow.parser.ParserError, OverflowError):
+                  except (ValueError, OverflowError):
                     eventTime = UNKNOWN
                 if eventTime != UNKNOWN:
                   eventDate = eventTime.strftime(YYYYMMDD_FORMAT)
@@ -26255,7 +26255,7 @@ def getDeviceFilesEntity():
         try:
           timestamp = arrow.get(timeItem)
           deviceFilesEntity['list'].append(ISOformatTimeStamp(timestamp.astimezone(GC.Values[GC.TIMEZONE])))
-        except (arrow.parser.ParserError, ValueError, OverflowError):
+        except (ValueError, OverflowError):
           Cmd.Backup()
           invalidArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
   return deviceFilesEntity
@@ -44010,7 +44010,7 @@ def _getEventDaysOfWeek(event):
         try:
           dateTime = arrow.get(event[attr]['dateTime'])
           event[attr]['dayOfWeek'] = DAYS_OF_WEEK[dateTime.weekday()]
-        except (arrow.parser.ParserError, OverflowError):
+        except (ValueError, OverflowError):
           pass
 
 def _createCalendarEvents(user, origCal, function, calIds, count, body, parameters):
@@ -50231,7 +50231,7 @@ def doPrintUsers(entityList=None):
         if ((disabledAfterTime is not None and disabledTime < disabledAfterTime) or
             (disabledBeforeTime is not None and disabledTime >= disabledBeforeTime)):
           return
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError):
         return
       userEntity.update({'disabled': True, 'disabledTime':  disabledTimeStr})
       getDisabledTime = False
