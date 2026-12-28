@@ -66079,7 +66079,9 @@ def _getCopyMoveTargetInfo(drive, user, i, count, j, jcount, source, destFilenam
 def _verifyUserIsOrganizer(drive, user, i, count, fileId):
   role = UNKNOWN
   try:
-    permissionId = getPermissionIdForEmail(user, i, count, user)
+    permissionId = getPermissionIdForEmail(user, i, count, user, exitOnError=False)
+    if not permissionId:
+      return False
     role = callGAPI(drive.permissions(), 'get',
                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.PERMISSION_NOT_FOUND, GAPI.INSUFFICIENT_ADMINISTRATOR_PRIVILEGES],
                     useDomainAdminAccess=False,
