@@ -8507,6 +8507,18 @@ def CheckInputRowFilterHeaders(titlesList, rowFilter, rowDropFilter):
   if not status:
     sys.exit(USAGE_ERROR_RC)
 
+ZONED_TIME_PATTERN = re.compile(r'^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$', re.IGNORECASE)
+
+# Times with time zones are compared as instants, as text '10:00:00-06:00' sorts before '12:00:00Z'
+# Other values are compared as they are
+def _rowFilterTimeValues(values):
+  if all(ZONED_TIME_PATTERN.match(value) for value in values):
+    try:
+      return [arrow.get(value) for value in values]
+    except (arrow.parser.ParserError, ValueError, OverflowError):
+      pass
+  return values
+
 def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, rowDropFilterModeAll):
   def rowRegexFilterMatch(filterPattern):
     if anyMatch:
@@ -8554,17 +8566,18 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
         rowDate = stripTimeFromDateTime(rowDate)
         if not rowDate:
           return False
+      rowDate, value = _rowFilterTimeValues([rowDate, filterDate])
       if op == '<':
-        return rowDate < filterDate
+        return rowDate < value
       if op == '<=':
-        return rowDate <= filterDate
+        return rowDate <= value
       if op == '>':
-        return rowDate > filterDate
+        return rowDate > value
       if op == '>=':
-        return rowDate >= filterDate
+        return rowDate >= value
       if op == '!=':
-        return rowDate != filterDate
-      return rowDate == filterDate
+        return rowDate != value
+      return rowDate == value
 
     if anyMatch:
       for column in columns:
@@ -8586,9 +8599,10 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
         rowDate = stripTimeFromDateTime(rowDate)
         if not rowDate:
           return False
+      rowDate, valueL, valueR = _rowFilterTimeValues([rowDate, filterDateL, filterDateR])
       if op == '!=':
-        return not filterDateL <= rowDate <= filterDateR
-      return filterDateL <= rowDate <= filterDateR
+        return not valueL <= rowDate <= valueR
+      return valueL <= rowDate <= valueR
 
     if anyMatch:
       for column in columns:
