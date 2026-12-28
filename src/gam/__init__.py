@@ -42552,30 +42552,32 @@ def _doUpdateResourceCalendars(entityList):
                           throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE, GAPI.FORBIDDEN],
                           retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                           customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, fields='resourceEmail,featureInstances(feature(name))')
-        bodyFeatures = baseFeatureInstances
-        body['featureInstances'] = []
-        featureSet = set()
-        for feature in bodyFeatures:
-          featureName = feature['feature']['name']
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        for feature in result.get('featureInstances', []):
-          featureName = feature['feature']['name']
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        for featureName in featureChanges['add']:
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        if not body['featureInstances']:
-          body['featureInstances'] = [{}]
-      callGAPI(cd.resources().calendars(), 'patch',
-               throwReasons=[GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.SERVICE_NOT_AVAILABLE, GAPI.REQUIRED,
-                             GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
-               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-               customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, body=body, fields='')
+        if featureChanges['add'] or featureChanges['remove']:
+          bodyFeatures = baseFeatureInstances
+          body['featureInstances'] = []
+          featureSet = set()
+          for feature in bodyFeatures:
+            featureName = feature['feature']['name']
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          for feature in result.get('featureInstances', []):
+            featureName = feature['feature']['name']
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          for featureName in featureChanges['add']:
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          if not body['featureInstances']:
+            body['featureInstances'] = [{}]
+      if body or autoAcceptInvitations is None:
+        callGAPI(cd.resources().calendars(), 'patch',
+                 throwReasons=[GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.SERVICE_NOT_AVAILABLE, GAPI.REQUIRED,
+                               GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                 retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
+                 customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, body=body, fields='')
       entityActionPerformed([Ent.RESOURCE_CALENDAR, resourceId], i, count)
       if autoAcceptInvitations is not None:
         updateAutoAcceptInvitations(cal, result['resourceEmail'], autoAcceptInvitations, i, count)
