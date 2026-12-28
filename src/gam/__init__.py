@@ -2518,7 +2518,7 @@ def formatLocalTime(dateTimeStr):
     if GM.Globals[GM.CONVERT_TO_LOCAL_TIME]:
       return timestamp.astimezone(GC.Values[GC.TIMEZONE]).strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
     return timestamp.strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
-  except (arrow.parser.ParserError, OverflowError):
+  except (ValueError, OverflowError): # arrow.parser.ParserError is a ValueError
     return dateTimeStr
 
 def formatLocalSecondsTimestamp(timestamp):
@@ -15869,7 +15869,7 @@ def doReport():
                 if eventTime != UNKNOWN:
                   try:
                     eventTime = arrow.get(eventTime)
-                  except (arrow.parser.ParserError, OverflowError):
+                  except (ValueError, OverflowError): # arrow.parser.ParserError is a ValueError
                     eventTime = UNKNOWN
                 if eventTime != UNKNOWN:
                   eventDate = eventTime.strftime(YYYYMMDD_FORMAT)
@@ -44010,7 +44010,7 @@ def _getEventDaysOfWeek(event):
         try:
           dateTime = arrow.get(event[attr]['dateTime'])
           event[attr]['dayOfWeek'] = DAYS_OF_WEEK[dateTime.weekday()]
-        except (arrow.parser.ParserError, OverflowError):
+        except (ValueError, OverflowError): # arrow.parser.ParserError is a ValueError
           pass
 
 def _createCalendarEvents(user, origCal, function, calIds, count, body, parameters):
@@ -50231,7 +50231,7 @@ def doPrintUsers(entityList=None):
         if ((disabledAfterTime is not None and disabledTime < disabledAfterTime) or
             (disabledBeforeTime is not None and disabledTime >= disabledBeforeTime)):
           return
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError): # arrow.parser.ParserError is a ValueError
         return
       userEntity.update({'disabled': True, 'disabledTime':  disabledTimeStr})
       getDisabledTime = False
