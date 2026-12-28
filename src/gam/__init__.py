@@ -4251,7 +4251,30 @@ def SetGlobalVariables():
     if GM.Globals[GM.PARSER].has_option(section, GC.CMDLOG_MAX__BACKUPS):
       GM.Globals[GM.PARSER].set(section, GC.CMDLOG_MAX_BACKUPS, GM.Globals[GM.PARSER].get(section, GC.CMDLOG_MAX__BACKUPS))
       GM.Globals[GM.PARSER].remove_option(section, GC.CMDLOG_MAX__BACKUPS)
+# Values that are not fully checked as they are entered are checked before they are saved,
+# an invalid value in gam.cfg makes every later command fail
+  def _checkChangedItems(secName, itemNames):
+    for itemName in sorted(itemNames):
+      varType = GC.VAR_INFO[itemName][GC.VAR_TYPE]
+      if varType == GC.TYPE_TIMEZONE:
+        _getCfgTimezone(secName, itemName)
+      elif varType == GC.TYPE_HEADERFILTER:
+        _getCfgHeaderFilter(secName, itemName)
+      elif varType == GC.TYPE_STRING:
+        value = _getCfgString(secName, itemName)
+        if itemName in TIME_FORMAT_ITEMS and value and not validTimeFormat(value):
+          _printValueError(secName, itemName, f'"{value}"', f'{Msg.EXPECTED}: <strftime format>')
+      elif varType in {GC.TYPE_STRINGLIST, GC.TYPE_HEADERFORCEREQUIRED, GC.TYPE_HEADERORDER}:
+        _getCfgStringList(secName, itemName)
+      elif varType == GC.TYPE_ROWFILTER:
+# Date and time filters are relative to the current time in the configured timezone
+        GC.Values[GC.TIMEZONE] = _getCfgTimezone(secName, GC.TIMEZONE)
+        GM.Globals[GM.DATETIME_NOW] = arrow.now(GC.Values[GC.TIMEZONE])
+        _getCfgRowFilter(secName, itemName)
+
 # config (<VariableName> [=] <Value>)* [save] [verify [variables <RESearchPattern>]]
+  TIME_FORMAT_ITEMS = [GC.OUTPUT_DATEFORMAT, GC.OUTPUT_TIMEFORMAT, GC.TODRIVE_TIMEFORMAT, GC.TODRIVE_SHEET_TIMEFORMAT]
+
   def _checkTLSCompatibility(secName, tlsMinVer, tlsMaxVer, tlsGroups, tlsNonGoogleGroups):
     if tlsMinVer == 'TLSv1_3' and tlsMaxVer == 'TLSv1_2':
       _printValueError(secName, GC.TLS_MAX_VERSION, f'"{tlsMaxVer}"', Msg.TLS_MAX_LESS_THAN_MIN.format(tlsMinVer))
@@ -4262,6 +4285,7 @@ def SetGlobalVariables():
         _printValueError(secName, GC.TLS_NON_GOOGLE_GROUPS, f'"{tlsNonGoogleGroups}"', Msg.TLS_GROUPS_NON_DEFAULT_TLS_VERSION)
 
   if checkArgumentPresent(Cmd.CONFIG_CMD):
+    changedItems = set()
     while Cmd.ArgumentsRemaining():
       if checkArgumentPresent('save'):
         pMinVer = GC.TLS_CHOICE_MAP.get(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_MIN_VERSION)).lower(), '')
@@ -4269,6 +4293,7 @@ def SetGlobalVariables():
         pGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_GROUPS)))
         pNonGoogleGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_NON_GOOGLE_GROUPS)))
         _checkTLSCompatibility(sectionName, pMinVer, pMaxVer, pGroups, pNonGoogleGroups)
+        _checkChangedItems(sectionName, changedItems)
         if status['errors']:
           sys.exit(CONFIG_ERROR_RC)
         _writeGamCfgFile(GM.Globals[GM.PARSER], GM.Globals[GM.GAM_CFG_FILE], Act.SAVE)
@@ -4320,6 +4345,7 @@ def SetGlobalVariables():
           else:
             value = _quoteStringIfLeadingTrailingBlanks(rawStr)
         GM.Globals[GM.PARSER].set(sectionName, itemName, value)
+        changedItems.add(itemName)
   prevExtraArgsTxt = GC.Values.get(GC.EXTRA_ARGS, None)
   prevOauth2serviceJson = GC.Values.get(GC.OAUTH2SERVICE_JSON, None)
 # Assign global variables, directories, timezone first as other variables depend on them
@@ -4354,7 +4380,7 @@ def SetGlobalVariables():
     elif varType == GC.TYPE_FILE:
       GC.Values[itemName] = _getCfgFile(sectionName, itemName)
 # Time formats
-  for itemName in [GC.OUTPUT_DATEFORMAT, GC.OUTPUT_TIMEFORMAT, GC.TODRIVE_TIMEFORMAT, GC.TODRIVE_SHEET_TIMEFORMAT]:
+  for itemName in TIME_FORMAT_ITEMS:
     if GC.Values[itemName] and not validTimeFormat(GC.Values[itemName]):
       _printValueError(sectionName, itemName, f'"{GC.Values[itemName]}"', f'{Msg.EXPECTED}: <strftime format>')
 # Row filters
