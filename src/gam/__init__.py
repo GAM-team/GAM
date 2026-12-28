@@ -15626,6 +15626,8 @@ def doReport():
     csvPF.SetSortAllTitles()
     i = 0
     count = len(users)
+    # The CSV title needs a date even when the selected group or OU has no users
+    tryDate = startEndTime.startDateTime.strftime(YYYYMMDD_FORMAT)
     for user in users:
       i += 1
       if normalizeUsers:
