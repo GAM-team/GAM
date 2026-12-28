@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.57.04'
+__version__ = '7.57.05'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -67023,7 +67023,7 @@ def _updateMoveFilePermissions(drive, user, i, count,
                 GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers,
                 GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
           entityActionFailedWarning(kvList, str(e), k, kcount)
-          keepPerms.add(permissionId)          
+          keepPerms.add(permissionId)
           break
         except GAPI.invalidSharingRequest as e:
           if not copyMoveOptions['sendEmailIfRequired'] or sendNotificationEmail or 'You are trying to invite' not in str(e):
