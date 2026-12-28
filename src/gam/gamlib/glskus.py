@@ -74,6 +74,10 @@ _SKUS = {
     'product': '101033', 'aliases': ['gvstarter', 'voicestarter', 'googlevoicestarter'], 'displayName': 'Google Voice Starter'},
   '1010330004': {
     'product': '101033', 'aliases': ['gvstandard', 'voicestandard', 'googlevoicestandard'], 'displayName': 'Google Voice Standard'},
+  '1010330005': {
+    'product': '101033', 'aliases': ['gvsiplinkstandard', 'voicesiplinkstandard', 'googlevoicesiplinkstandard'], 'displayName': 'Google Voice SIP Link Standard'},
+  '1010330006': {
+    'product': '101033', 'aliases': ['gvsiplinkpremier', 'voicesiplinkpremier', 'googlevoicesiplinkpremier'], 'displayName': 'Google Voice SIP Link Premier'},
   '1010350001': {
     'product': '101035', 'aliases': ['cloudsearch'], 'displayName': 'Cloud Search'},
   '1010360001': {
@@ -138,6 +142,8 @@ _SKUS = {
     'product': 'Google-Apps', 'aliases': ['gafe', 'gsuiteeducation', 'gsuiteedu'], 'displayName': 'Google Workspace for Education - Fundamentals'},
   'Google-Apps-For-Government': {
     'product': 'Google-Apps', 'aliases': ['gafg', 'gsuitegovernment', 'gsuitegov'], 'displayName': 'Google Workspace Government'},
+  'Google-Apps-For-Nonprofits': {
+    'product': 'Google-Apps', 'aliases': ['gafn', 'gsuitenonprofits'], 'displayName': 'Google Workspace for Nonprofits'},
   'Google-Apps-For-Postini': {
     'product': 'Google-Apps', 'aliases': ['gams', 'postini', 'gsuitegams', 'gsuitepostini', 'gsuitemessagesecurity'], 'displayName': 'Google Apps Message Security'},
   'Google-Apps-Lite': {
@@ -163,6 +169,10 @@ _SKUS = {
     'product': 'Google-Apps', 'aliases': ['wsflwstan', 'workspacefrontlinestan', 'workspacefrontlineworkerstan'], 'displayName': 'Google Workspace Frontline Standard'},
   '1010020034': {
     'product': 'Google-Apps', 'aliases': ['wsflwplus', 'workspacefrontlineplus', 'workspacefrontlineworkerplus'], 'displayName': 'Google Workspace Frontline Plus'},
+  '1010020035': {
+    'product': 'Google-Apps', 'aliases': ['wsbc', 'workspacebusinesscontinuity'], 'displayName': 'Google Workspace Business Continuity'},
+  '1010020036': {
+    'product': 'Google-Apps', 'aliases': ['wsbcplus', 'workspacebusinesscontinuityplus'], 'displayName': 'Google Workspace Business Continuity Plus'},
   '1010340001': {
     'product': '101034', 'aliases': ['gseau', 'enterprisearchived', 'gsuiteenterprisearchived'], 'displayName': 'Google Workspace Enterprise Plus - Archived User'},
   '1010340002': {
@@ -208,7 +218,11 @@ _SKUS = {
   'Google-Vault-Former-Employee': {
     'product': 'Google-Vault', 'aliases': ['vfe', 'googlevaultformeremployee'], 'displayName': 'Google Vault - Former Employee'},
   'Google-Chrome-Device-Management': {
-    'product': 'Google-Chrome-Device-Management', 'aliases': ['chrome', 'cdm', 'googlechromedevicemanagement'], 'displayName': 'Google Chrome Device Management'}
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['chrome', 'cdm', 'googlechromedevicemanagement'], 'displayName': 'Google Chrome Device Management'},
+  'Chrome-Active-Directory': {
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['cad', 'chromeactivedirectory'], 'displayName': 'Chrome Enterprise - Microsoft Active Directory Integration'},
+  'Google-Chrome-Device-Management-Perpetual': {
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['cdmperpetual', 'chromeosupgradeperpetual'], 'displayName': 'ChromeOS Upgrade (Perpetual)'}
   }
 
 ARCHIVABLE_SKUS = {'1010020020', '1010020025', '1010020026', '1010020027', '1010020028', 'Google-Apps-Unlimited'}

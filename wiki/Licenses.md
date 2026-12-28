@@ -74,6 +74,8 @@
 | Google AI Ultra for Business | 1010470008 | geminiultra |
 | Google Apps Message Security | Google-Apps-For-Postini | postini |
 | Google Chrome Device Management | Google-Chrome-Device-Management | cdm |
+| ChromeOS Upgrade (Perpetual) | Google-Chrome-Device-Management-Perpetual | cdmperpetual |
+| Chrome Enterprise - Microsoft Active Directory Integration | Chrome-Active-Directory | cad |
 | Google Drive Storage 16TB | Google-Drive-storage-16TB | 16tb |
 | Google Drive Storage 1TB | Google-Drive-storage-1TB | 1tb |
 | Google Drive Storage 200GB | Google-Drive-storage-200GB | 200gb |
@@ -88,6 +90,8 @@
 | Google Vault | Google-Vault | vault |
 | Google Voice Premier | 1010330002 | voicepremier |
 | Google Voice Standard | 1010330004 | voicestandard |
+| Google Voice SIP Link Standard | 1010330005 | gvsiplinkstandard |
+| Google Voice SIP Link Premier | 1010330006 | gvsiplinkpremier |
 | Google Voice Starter | 1010330003 | voicestarter |
 | Google Workspace Additional Storage 10TB | 1010430001 | gwas10tb |
 | Google Workspace Additional Storage 100GB | 1010430002 | gwas100gb |
@@ -123,7 +127,10 @@
 | Google Workspace Frontline Starter | 1010020030 | wsflw |
 | Google Workspace Frontline Standard | 1010020031 | wsflwstan |
 | Google Workspace Frontline Plus | 1010020034 | wsflwplus |
+| Google Workspace Business Continuity | 1010020035 | wsbc |
+| Google Workspace Business Continuity Plus | 1010020036 | wsbcplus |
 | Google Workspace Government | Google-Apps-For-Government | gsuitegov |
+| Google Workspace for Nonprofits | Google-Apps-For-Nonprofits | gafn |
 | Google Workspace Labs | 1010470002 | gwlabs | workspacelabs |
 
 ## Definitions
@@ -176,6 +183,8 @@
         assuredcontrolsplus | 1010390002 | Assured Controls Plus |
         bce | beyondcorp | beyondcorpenterprise | cep | chromeenterprisepremium | 1010400001 | Chrome Enterprise Premium |
         cdm | chrome | googlechromedevicemanagement | Google-Chrome-Device-Management |
+        cad | chromeactivedirectory | Chrome-Active-Directory |
+        cdmperpetual | chromeosupgradeperpetual | Google-Chrome-Device-Management-Perpetual |
         cloudidentityfree | cloudidentity | identity | 1010010001 | Cloud Identity Free |
         cloudidentitypremium | identitypremium | 1010050001 | Cloud Identity Premium |
         chatinterop | chatinteroperability | 1010520001 | Google Chat Interoperability |
@@ -196,6 +205,7 @@
         gsuiteenterpriseeducation | gsefe | e4e | 1010310002 | Google Workspace for Education Plus - Legacy |
         gsuiteenterpriseeducationstudent | gsefes | e4es | 1010310003 | Google Workspace for Education Plus - Legacy (Student) |
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
+        gafn | gsuitenonprofits | Google-Apps-For-Nonprofits |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
         gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
@@ -217,6 +227,8 @@
         vfe | googlevaultformeremployee | Google-Vault-Former-Employee |
         voicepremier | gvpremier | googlevoicepremier | 1010330002 | Google Voice Premier 
         voicestandard | gvstandard | googlevoicestandard | 1010330004 | Google Voice Standard |
+        gvsiplinkstandard | voicesiplinkstandard | googlevoicesiplinkstandard | 1010330005 | Google Voice SIP Link Standard |
+        gvsiplinkpremier | voicesiplinkpremier | googlevoicesiplinkpremier | 1010330006 | Google Voice SIP Link Premier |
         voicestarter | gvstarter | googlevoicestarter | 1010330003 | Google Voice Starter |
         gwas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
         gwas100gb | plusstorage100gb | 1010430002 | Google Workspace Additional Storage 100GB |
@@ -236,7 +248,9 @@
         wsessplus | workspaceessentialsplus | 1010060005 | Google Workspace Enterprise Essentials Plus |
         wsflw | workspacefrontline | workspacefrontlineworker | 1010020030 | Google Workspace Frontline Starter |
         wsflwstan | workspacefrontlinestan | workspacefrontlineworkerstan | 1010020031 | Google Workspace Frontline Standard |
-        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus
+        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus |
+        wsbc | workspacebusinesscontinuity | 1010020035 | Google Workspace Business Continuity |
+        wsbcplus | workspacebusinesscontinuityplus | 1010020036 | Google Workspace Business Continuity Plus
 <SKUIDList> ::= "<SKUID>(,<SKUID>)*"
 ```
 ## Notes

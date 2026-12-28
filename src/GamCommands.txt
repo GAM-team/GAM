@@ -274,6 +274,8 @@ If an item contains spaces, it should be surrounded by ".
         assuredcontrolsplus | 1010390002 | Assured Controls Plus |
         bce | beyondcorp | beyondcorpenterprise | cep | chromeenterprisepremium | 1010400001 | Chrome Enterprise Premium |
         cdm | chrome | googlechromedevicemanagement | Google-Chrome-Device-Management |
+        cad | chromeactivedirectory | Chrome-Active-Directory |
+        cdmperpetual | chromeosupgradeperpetual | Google-Chrome-Device-Management-Perpetual |
         cloudidentityfree | cloudidentity | identity | 1010010001 | Cloud Identity Free |
         cloudidentitypremium | identitypremium | 1010050001 | Cloud Identity Premium |
         chatinterop | chatinteroperability | 1010520001 | Google Chat Interoperability |
@@ -294,6 +296,7 @@ If an item contains spaces, it should be surrounded by ".
         gsuiteenterpriseeducation | gsefe | e4e | 1010310002 | Google Workspace for Education Plus - Legacy |
         gsuiteenterpriseeducationstudent | gsefes | e4es | 1010310003 | Google Workspace for Education Plus - Legacy (Student) |
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
+        gafn | gsuitenonprofits | Google-Apps-For-Nonprofits |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
         gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
@@ -315,6 +318,8 @@ If an item contains spaces, it should be surrounded by ".
         vfe | googlevaultformeremployee | Google-Vault-Former-Employee |
         voicepremier | gvpremier | googlevoicepremier | 1010330002 | Google Voice Premier 
         voicestandard | gvstandard | googlevoicestandard | 1010330004 | Google Voice Standard |
+        gvsiplinkstandard | voicesiplinkstandard | googlevoicesiplinkstandard | 1010330005 | Google Voice SIP Link Standard |
+        gvsiplinkpremier | voicesiplinkpremier | googlevoicesiplinkpremier | 1010330006 | Google Voice SIP Link Premier |
         voicestarter | gvstarter | googlevoicestarter | 1010330003 | Google Voice Starter |
         gwas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
         gwas100gb | plusstorage100gb | 1010430002 | Google Workspace Additional Storage 100GB |
@@ -334,7 +339,9 @@ If an item contains spaces, it should be surrounded by ".
         wsessplus | workspaceessentialsplus | 1010060005 | Google Workspace Enterprise Essentials Plus |
         wsflw | workspacefrontline | workspacefrontlineworker | 1010020030 | Google Workspace Frontline Starter |
         wsflwstan | workspacefrontlinestan | workspacefrontlineworkerstan | 1010020031 | Google Workspace Frontline Standard |
-        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus
+        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus |
+        wsbc | workspacebusinesscontinuity | 1010020035 | Google Workspace Business Continuity |
+        wsbcplus | workspacebusinesscontinuityplus | 1010020036 | Google Workspace Business Continuity Plus
 
 ## Items built from primitives
 
