@@ -63883,7 +63883,7 @@ def printDiskUsage(users):
           topFolder['name'] = _stripControlCharsFromName(topFolder['name'])
         mimeType = topFolder.pop('mimeType')
         if mimeType != MIMETYPE_GA_FOLDER:
-          entityValueList = [Ent.USER, user, _getEntityMimeType(topFolder), topFolder['name']]
+          entityValueList = [Ent.USER, user, Ent.DRIVE_FILE, topFolder['name']] # mimeType was removed from topFolder
           entityActionNotPerformedWarning(entityValueList, Msg.INVALID_MIMETYPE.format(mimeType, MIMETYPE_GA_FOLDER), i, count)
           continue
         if topFolder['trashed']:
