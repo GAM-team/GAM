@@ -76237,7 +76237,7 @@ def watchGmail(users):
     topic = gamTopics+str(uuid.uuid4())
     callGAPI(pubsub.projects().topics(), 'create',
              name=topic)
-    body = {'policy': {'bindings': [{'members': ['serviceAccount:gmail-api-push@system.gserviceaccount.com'], 'role': 'roles/pubsub.editor'}]}}
+    body = {'policy': {'bindings': [{'members': ['serviceAccount:gmail-api-push@system.gserviceaccount.com'], 'role': 'roles/pubsub.publisher'}]}}
     callGAPI(pubsub.projects().topics(), 'setIamPolicy',
              resource=topic, body=body)
   subscriptions = callGAPIpages(pubsub.projects().topics().subscriptions(), 'list', items='subscriptions',
