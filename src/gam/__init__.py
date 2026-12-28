@@ -8957,6 +8957,14 @@ def getItemFieldsFromFieldsList(item, fieldsList, returnItemIfNoneList=False):
     return None
   return f'nextPageToken,{item}'
 
+# A column can hold empty, numeric/boolean and string values; keep them comparable when sorting
+def csvSortKey(value):
+  if value is None or value == '':
+    return (0, 0, '')
+  if isinstance(value, (int, float)):
+    return (1, value, '')
+  return (2, 0, str(value))
+
 class CSVPrintFile():
 
   def __init__(self, titles=None, sortTitles=None, indexedTitles=None):
@@ -9599,11 +9607,11 @@ class CSVPrintFile():
 
   def SortRows(self, title, reverse):
     if title in self.titlesSet:
-      self.rows.sort(key=lambda k: k.get(title, ''), reverse=reverse)
+      self.rows.sort(key=lambda k: csvSortKey(k.get(title, '')), reverse=reverse)
 
   def SortRowsTwoTitles(self, title1, title2, reverse):
     if title1 in self.titlesSet and title2 in self.titlesSet:
-      self.rows.sort(key=lambda k: (k[title1], k[title2]), reverse=reverse)
+      self.rows.sort(key=lambda k: (csvSortKey(k.get(title1, '')), csvSortKey(k.get(title2, ''))), reverse=reverse)
 
   def SetRowFilter(self, rowFilter, rowFilterMode):
     self.rowFilter = rowFilter
@@ -9749,10 +9757,10 @@ class CSVPrintFile():
       if len(items) == 1:
         item = items[0]
         def g(obj):
-          return obj.get(item, '')
+          return csvSortKey(obj.get(item, ''))
       else:
         def g(obj):
-          return tuple(obj.get(item, '') for item in items)
+          return tuple(csvSortKey(obj.get(item, '')) for item in items)
       return g
 
     def writeCSVData(writer):
