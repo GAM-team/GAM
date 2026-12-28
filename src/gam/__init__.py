@@ -12777,21 +12777,34 @@ def _waitForSvcAcctCompletion(i):
   time.sleep(sleep_time)
 
 def _grantRotateRights(iam, projectId, service_account, account_type='serviceAccount'):
-  body = {'policy': {'bindings': [{'role': 'roles/iam.serviceAccountKeyAdmin',
-                                   'members': [f'{account_type}:{service_account}']}]}}
+  role = 'roles/iam.serviceAccountKeyAdmin'
+  member = f'{account_type}:{service_account}'
+  resource = f'projects/{projectId}/serviceAccounts/{service_account}'
   maxRetries = 10
   kvList = [Ent.PROJECT, projectId, Ent.SVCACCT, service_account]
   printEntityMessage(kvList, Msg.GRANTING_RIGHTS_TO_ROTATE_ITS_OWN_PRIVATE_KEY.format('Granting'))
   for retry in range(1, maxRetries+1):
     try:
+# setIamPolicy replaces the whole policy, so add to the current one to keep other grants
+      policy = callGAPI(iam.projects().serviceAccounts(), 'getIamPolicy',
+                        throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.NOT_FOUND],
+                        resource=resource, options_requestedPolicyVersion=3)
+      bindings = policy.setdefault('bindings', [])
+      for binding in bindings:
+        if binding['role'] == role and 'condition' not in binding:
+          if member not in binding['members']:
+            binding['members'].append(member)
+          break
+      else:
+        bindings.append({'role': role, 'members': [member]})
       callGAPI(iam.projects().serviceAccounts(), 'setIamPolicy',
-               throwReasons=[GAPI.INVALID_ARGUMENT],
-               resource=f'projects/{projectId}/serviceAccounts/{service_account}', body=body)
+               throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.NOT_FOUND],
+               resource=resource, body={'policy': policy})
       printEntityMessage(kvList, Msg.GRANTING_RIGHTS_TO_ROTATE_ITS_OWN_PRIVATE_KEY.format('Granted'))
       return True
-    except GAPI.invalidArgument as e:
+    except (GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning(kvList, str(e))
-      if 'does not exist' not in str(e) or retry == maxRetries:
+      if (isinstance(e, GAPI.invalidArgument) and 'does not exist' not in str(e)) or retry == maxRetries:
         return False
       _waitForSvcAcctCompletion(retry)
     except Exception as e:
