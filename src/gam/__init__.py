@@ -81659,7 +81659,7 @@ def setVacation(users):
     if tagReplacements['tags'] and not tagReplacements['subs']:
       message = _processTagReplacements(tagReplacements, message)
     body[responseBodyType] = message
-  if subject:
+  if subject is not None:
     if tagReplacements['tags'] and not tagReplacements['subs']:
       subject = _processTagReplacements(tagReplacements, subject)
     body['responseSubject'] = subject
