@@ -42076,6 +42076,12 @@ def _getBuildingAttributes(body):
       unknownArgumentExit()
   return body
 
+# Without this, coordinates sent with a postal address are replaced by ones derived from the address
+def _buildingCoordinatesSource(body):
+  if {'latitude', 'longitude'}.issubset(body.get('coordinates', {})):
+    return 'CLIENT_SPECIFIED'
+  return None
+
 # gam create building <Name> <BuildingAttribute>*
 def doCreateBuilding():
   cd = buildGAPIObject(API.DIRECTORY)
@@ -42085,7 +42091,7 @@ def doCreateBuilding():
   try:
     callGAPI(cd.resources().buildings(), 'insert',
              throwReasons=[GAPI.DUPLICATE, GAPI.INVALID_INPUT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
-             customer=GC.Values[GC.CUSTOMER_ID], body=body)
+             customer=GC.Values[GC.CUSTOMER_ID], body=body, coordinatesSource=_buildingCoordinatesSource(body))
     entityActionPerformed([Ent.BUILDING_ID, body['buildingId'], Ent.BUILDING, body['buildingName']])
   except GAPI.duplicate:
     entityDuplicateWarning([Ent.BUILDING_ID, body['buildingId'], Ent.BUILDING, body['buildingName']])
@@ -42166,7 +42172,7 @@ def doUpdateBuilding():
   try:
     callGAPI(cd.resources().buildings(), 'patch',
              throwReasons=[GAPI.DUPLICATE, GAPI.RESOURCE_NOT_FOUND, GAPI.INVALID_INPUT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
-             customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body)
+             customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body, coordinatesSource=_buildingCoordinatesSource(body))
     entityActionPerformed([Ent.BUILDING_ID, buildingId])
   except GAPI.duplicate:
     entityDuplicateWarning([Ent.BUILDING, body.get('buildingName', buildingId)])
