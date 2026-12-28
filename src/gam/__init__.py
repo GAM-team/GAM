@@ -74409,7 +74409,7 @@ def printShowUserGroups(users):
   if not rolesSet:
     rolesSet = ALL_GROUP_ROLES
   allRoles = rolesSet == ALL_GROUP_ROLES
-  if noDetails:
+  if noDetails and not totalOnly:
     if csvPF:
       titles = ['User', 'Group']
       csvPF.SetTitles(titles)
