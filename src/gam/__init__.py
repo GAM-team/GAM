@@ -10414,7 +10414,7 @@ class FormatJSONQuoteChar():
       myarg = getArgument()
       if myarg == 'formatjson':
         self.SetFormatJSON(True)
-        return
+        continue
       unknownArgumentExit()
 
   def SetCsvPF(self, csvPF):
@@ -41706,6 +41706,7 @@ def buildGAPIAlertCenterServiceObject():
 # gam undelete alert <AlertID>
 def doDeleteOrUndeleteAlert():
   alertId = getString(Cmd.OB_ALERT_ID)
+  checkForExtraneousArguments()
   customerId = _getCustomerIdNoC()
   if Act.Get() == Act.DELETE:
     action = 'delete'
@@ -41875,6 +41876,7 @@ def doCreateAlertFeedback():
   ac = buildGAPIAlertCenterServiceObject()
   alertId = getString(Cmd.OB_ALERT_ID)
   body = {'type': getChoice(ALERT_TYPE_MAP, mapChoice=True)}
+  checkForExtraneousArguments()
   try:
     result = callGAPI(ac.alerts().feedback(), 'create',
                       throwReasons=[GAPI.NOT_FOUND],
@@ -56441,7 +56443,7 @@ def doProcessCourseStudentGroupMembers():
   if action != Act.CLEAR:
     _, clStudents = getEntityToModify(defaultEntityType=Cmd.ENTITY_USERS, groupMemberType=Ent.TYPE_USER)
     clStudentIds = []
-    checkForExtraneousArguments()
+  checkForExtraneousArguments()
   _, count, coursesInfo = _getCoursesOwnerInfo(croom, [courseId], GC.Values[GC.USE_COURSE_OWNER_ACCESS])
   if count == 0:
     return
