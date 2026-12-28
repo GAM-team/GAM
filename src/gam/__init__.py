@@ -29403,9 +29403,17 @@ def updateChatSpace(users):
     if not chat:
       continue
     try:
+      patchBody = body
+      if 'spaceDetails' in updateMask and len(body['spaceDetails']) < 2:
+# The mask replaces all of spaceDetails, so send the part that is not changing too
+        current = callGAPI(chat.spaces(), 'get',
+                           throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
+                           name=name, fields='spaceDetails', **kwargsUAA)
+        patchBody = dict(body)
+        patchBody['spaceDetails'] = {**current.get('spaceDetails', {}), **body['spaceDetails']}
       space = callGAPI(chat.spaces(), 'patch',
                        throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
-                       name=name, updateMask=','.join(updateMask), body=body, **kwargsUAA)
+                       name=name, updateMask=','.join(updateMask), body=patchBody, **kwargsUAA)
       if not FJQC.formatJSON:
         entityActionPerformed(kvList, i, count)
       Ind.Increment()
