@@ -7371,6 +7371,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
         _incrEntityDoesNotExist(Ent.DOMAIN)
         continue
       entityList.extend([user['primaryEmail'] for user in result])
+    entityList = list(dict.fromkeys(entityList)) # A domain listed twice must not process its users twice
   elif entityType in Cmd.GROUP_ENTITY_TYPES or entityType in Cmd.GROUPS_ENTITY_TYPES:
     isArchived, isSuspended = Cmd.GROUPS_QUERY_MAP.get(entityType, (isArchived, isSuspended))
     includeDerivedMembership = entityType in {Cmd.ENTITY_GROUP_INDE, Cmd.ENTITY_GROUPS_INDE}
@@ -7545,6 +7546,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
               GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
         checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, ou)
         _incrEntityDoesNotExist(Ent.ORGANIZATIONAL_UNIT)
+    entityList = list(dict.fromkeys(entityList)) # Overlapping OUs must not process a user twice
   elif entityType in {Cmd.ENTITY_QUERY, Cmd.ENTITY_QUERIES}:
     cd = buildGAPIObject(API.DIRECTORY)
     queries = convertEntityToList(entity, shlexSplit=True, nonListEntityType=entityType == Cmd.ENTITY_QUERY)
@@ -7731,6 +7733,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             if deviceId not in entitySet:
               entitySet.add(deviceId)
               entityList.append(deviceId)
+    entityList = list(dict.fromkeys(entityList)) # Overlapping OUs must not process a device twice
     Ent.SetGettingQualifier(Ent.CROS_DEVICE, allQualifier)
     Ent.SetGettingForWhom(','.join(ous))
     printGotEntityItemsForWhom(len(entityList))
@@ -7767,6 +7770,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
         continue
       except GAPI.permissionDenied as e:
         entityActionFailedExit([Ent.ORGANIZATIONAL_UNIT, ou], str(e))
+    entityList = list(dict.fromkeys(entityList))
     Ent.SetGettingQualifier(Ent.CHROME_BROWSER, allQualifier)
     Ent.SetGettingForWhom(','.join(ous))
     printGotEntityItemsForWhom(len(entityList))
