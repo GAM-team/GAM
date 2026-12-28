@@ -69338,7 +69338,7 @@ def validateUserGetPermissionId(user, i=0, count=0, drive=None):
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
   return (None, None)
 
-def getPermissionIdForEmail(user, i, count, email):
+def getPermissionIdForEmail(user, i, count, email, exitOnError=True):
   currentSvcAcctAPI = GM.Globals[GM.CURRENT_SVCACCT_API]
   currentSvcAcctAPIScopes = GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES]
   _, drive = buildGAPIServiceObject(API.DRIVE2, user, i, count)
@@ -69351,7 +69351,8 @@ def getPermissionIdForEmail(user, i, count, email):
                       email=email, fields='id')['id']
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy):
       entityActionNotPerformedWarning([Ent.USER, user], Msg.UNABLE_TO_GET_PERMISSION_ID.format(email), i, count)
-      systemErrorExit(GM.Globals[GM.SYSEXITRC], None)
+      if exitOnError:
+        systemErrorExit(GM.Globals[GM.SYSEXITRC], None)
   return None
 
 # gam <UserTypeEntity> transfer ownership <DriveFileEntity> <UserItem>
@@ -70656,9 +70657,10 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     sheet = None
     Ind.Increment()
@@ -70946,9 +70948,10 @@ def deleteDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     sheet = None
     Ind.Increment()
@@ -71153,9 +71156,10 @@ def infoDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     Ind.Increment()
     j = 0
