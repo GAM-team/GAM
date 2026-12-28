@@ -22863,10 +22863,10 @@ class PeopleManager():
 
     def PrimaryNotPrimary(pnp, entry):
       if pnp == 'notprimary':
-        entry['metadata']['primary'] = 'false'
+        entry['metadata']['primary'] = False
         return True
       if pnp == 'primary':
-        entry['metadata']['primary'] = 'true'
+        entry['metadata']['primary'] = True
         locations['primary'] = Cmd.Location()
         return True
       return False
@@ -22881,7 +22881,7 @@ class PeopleManager():
       person.setdefault(fieldName, [])
       if checkBlankField is None or entry[checkBlankField]:
         if entry.get('metadata', {}).get('primary', False):
-          for centry in person[fieldName][1:]:
+          for centry in person[fieldName]:
             if centry.get('metadata', {}).get('primary', False):
               Cmd.SetLocation(locations['primary']-1)
               usageErrorExit(Msg.MULTIPLE_ITEMS_MARKED_PRIMARY.format(fieldName))
