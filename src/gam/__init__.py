@@ -25455,7 +25455,7 @@ def updateCrOSDevices(entityList):
       maxToDeprovision = getMaxToProcess()
     else:
       unknownArgumentExit()
-  if action_body and update_body:
+  if action_body and (update_body or orgUnitPath):
     Cmd.SetLocation(actionLocation-1)
     usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('action', '<CrOSAttribute>'))
   if orgUnitPath:
