@@ -14848,9 +14848,12 @@ def doReportUsage():
             skipDates.add(skipStartDate)
             skipStartDate = skipStartDate.shift(days=1)
     elif myarg == 'skipdaysofweek':
-      skipdaynames = getString(Cmd.OB_STRING).lower().split(',')
+      skipdaynames = getString(Cmd.OB_STRING).lower().replace(',', ' ').split()
       dow = [d.lower() for d in DAYS_OF_WEEK]
-      skipDayNumbers = [dow.index(d) for d in skipdaynames if d in dow]
+      for skipdayname in skipdaynames:
+        if skipdayname not in dow:
+          invalidChoiceExit(skipdayname, dow, True)
+      skipDayNumbers = [dow.index(d) for d in skipdaynames]
     elif userReports and myarg == 'user':
       userKey = getString(Cmd.OB_EMAIL_ADDRESS)
       orgUnit = orgUnitId = None
