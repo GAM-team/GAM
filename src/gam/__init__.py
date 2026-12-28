@@ -1728,20 +1728,9 @@ def makeOrgUnitPathRelative(path):
   return path[:-1]
 
 def encodeOrgUnitPath(path):
-# 6.22.19 - Encoding doesn't work
-# % no longer needs encoding and + is handled incorrectly in API with or without encoding
-  return path
-#  if path.find('+') == -1 and path.find('%') == -1:
-#    return path
-#  encpath = ''
-#  for c in path:
-#    if c == '+':
-#      encpath += '%2B'
-#    elif c == '%':
-#      encpath += '%25'
-#    else:
-#      encpath += c
-#  return encpath
+# The path is put into the URL as is, so '#' cut it short (the parent or a different OU was then used)
+# and '?' started the query string. '%' must be first.
+  return path.replace('%', '%25').replace('#', '%23').replace('?', '%3F').replace('+', '%2B')
 
 def getOrgUnitItem(pathOnly=False, absolutePath=True, cd=None):
   if Cmd.ArgumentsRemaining():
@@ -7522,7 +7511,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
           ou = callGAPI(cd.orgunits(), 'get',
                         throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
                         customerId=GC.Values[GC.CUSTOMER_ID],
-                        orgUnitPath=ou, fields='orgUnitPath')['orgUnitPath']
+                        orgUnitPath=encodeOrgUnitPath(ou), fields='orgUnitPath')['orgUnitPath']
         except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError, GAPI.badRequest,
                 GAPI.invalidCustomerId, GAPI.loginRequired):
           checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, ou)
@@ -14725,7 +14714,7 @@ def getUserOrgUnits(cd, orgUnit, orgUnitId):
     if orgUnit == orgUnitId:
       orgUnit = callGAPI(cd.orgunits(), 'get',
                          throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                         customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=orgUnit, fields='orgUnitPath')['orgUnitPath']
+                         customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(orgUnit), fields='orgUnitPath')['orgUnitPath']
     printGettingAllEntityItemsForWhom(Ent.USER, orgUnit, qualifier=Msg.IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT)),
                                       entityType=Ent.ORGANIZATIONAL_UNIT)
     result = callGAPIpages(cd.users(), 'list', 'users',
@@ -19236,7 +19225,7 @@ def doCreateOrg():
     try:
       parentPath = callGAPI(cd.orgunits(), 'get',
                             throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                            customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=parent, fields='orgUnitPath')['orgUnitPath']
+                            customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(parent), fields='orgUnitPath')['orgUnitPath']
     except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError):
       pass
     except (GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
@@ -19803,7 +19792,7 @@ def _getOrgUnits(cd, orgUnitPath, fieldsList, listType, showParent, batchSubOrgs
       try:
         result = callGAPI(cd.orgunits(), 'get',
                           throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                          customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=missing_parent, fields=fields)
+                          customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(missing_parent), fields=fields)
         orgUnits.append(result)
       except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError,
               GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
