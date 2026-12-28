@@ -66576,6 +66576,7 @@ def copyDriveFile(users):
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -67476,6 +67477,8 @@ def moveDriveFile(users):
                            copyMoveOptions['mapPermissionsDomains'] or copyMoveOptions['mapPermissionsEmails'])
   if anyFileOperations():
     copyMoveOptions['retainSourceFolders'] = True
+# These are set while moving an item, each source item starts over
+  retainSourceFolders = copyMoveOptions['retainSourceFolders']
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
@@ -67489,6 +67492,8 @@ def moveDriveFile(users):
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      copyMoveOptions['retainSourceFolders'] = retainSourceFolders
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
