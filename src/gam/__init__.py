@@ -17859,7 +17859,7 @@ def doPrintShowDomainAliases():
         _showDomainAlias(domainAlias, FJQC, aliasSkipObjects, i, count)
       elif not FJQC.formatJSON:
         _printDomain(domainAlias, csvPF)
-      else:
+      elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(domainAlias, timeObjects=DOMAIN_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'domainAliasName': domainAlias['domainAliasName'],
                                 'JSON': json.dumps(cleanJSON(domainAlias, timeObjects=DOMAIN_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
@@ -18234,7 +18234,7 @@ def doPrintShowDomains():
         domainAlias['type'] = 'alias'
         domainAlias['domainName'] = domainAlias.pop('domainAliasName')
         _printDomain(domainAlias, csvPF)
-    else:
+    elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(domain, timeObjects=DOMAIN_TIME_OBJECTS)):
       csvPF.WriteRowNoFilter({'domainName': domain['domainName'],
                               'JSON': json.dumps(cleanJSON(domain, timeObjects=DOMAIN_TIME_OBJECTS),
                                                  ensure_ascii=False, sort_keys=True)})
@@ -54437,7 +54437,8 @@ def doPrintCourseParticipants():
           row['JSON-teachers'] = json.dumps(list(teachers))
         if courseShowProperties['members'] != 'teachers':
           row['JSON-students'] = json.dumps(list(students))
-      csvPF.WriteRowNoFilter(row)
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row):
+        csvPF.WriteRowNoFilter(row)
   if showItemCountOnly:
     writeStdout(f'{itemCount}\n')
     return
@@ -55733,7 +55734,7 @@ def createClassroomInvitations(users):
         else:
           if not FJQC.formatJSON:
             csvPF.WriteRow(invitation)
-          else:
+          elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'userEmail': userEmail})):
             csvPF.WriteRowNoFilter({'userEmail': userEmail,
                                     'JSON': json.dumps(cleanJSON(invitation), ensure_ascii=False, sort_keys=True)})
       except GAPI.permissionDenied as e:
@@ -55871,8 +55872,11 @@ def printShowClassroomInvitations(users):
             invitation['userEmail'] = userEmail
             csvPF.WriteRow(invitation)
         else:
-          csvPF.WriteRowNoFilter({'userEmail': userEmail,
-                                  'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
+          invitations = [invitation for invitation in invitations
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'userEmail': userEmail}))]
+          if invitations:
+            csvPF.WriteRowNoFilter({'userEmail': userEmail,
+                                    'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'userId' if not FJQC.formatJSON else 'userEmail':  userEmail})
   if csvPF:
@@ -55985,10 +55989,13 @@ def doPrintShowClassroomInvitations():
             userId = invitation.get('userId')
             if userId is not None:
               invitation['userEmail'] = _getClassroomEmail(croom, classroomEmails, userId, userId)
-            csvPF.WriteRowNoFilter(invitation)
+            csvPF.WriteRow(invitation)
         else:
-          csvPF.WriteRowNoFilter({'courseId': courseId, 'courseName': courseName,
-                                  'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
+          invitations = [invitation for invitation in invitations
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'courseId': courseId, 'courseName': courseName}))]
+          if invitations:
+            csvPF.WriteRowNoFilter({'courseId': courseId, 'courseName': courseName,
+                                    'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
   if csvPF:
     csvPF.writeCSVfile('ClassroomInvitations')
 
@@ -56365,7 +56372,8 @@ def doPrintCourseStudentGroups(showMembers=False):
         row = {'courseId': courseId, 'courseName': course['name'],
                'studentGroupId': studentGroupId, 'studentGroupTitle': studentGroup['title']}
         row['JSON'] = json.dumps(list(students))
-        csvPF.WriteRowNoFilter(row)
+        if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row):
+          csvPF.WriteRowNoFilter(row)
   if showItemCountOnly:
     writeStdout(f'{itemCount}\n')
     return
