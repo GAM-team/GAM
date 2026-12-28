@@ -19814,7 +19814,8 @@ def _getOrgUnits(cd, orgUnitPath, fieldsList, listType, showParent, batchSubOrgs
     printGotEntityItemsForWhom(len(orgUnits))
   if childSelector is not None:
     for orgUnit in orgUnits:
-      orgUnit[ORG_UNIT_SELECTOR_FIELD] = childSelector if orgUnit['orgUnitPath'] != orgUnitPath else parentSelector
+      isParent = orgUnit['orgUnitPath'].lower() == orgUnitPath.lower() or orgUnit.get('orgUnitId') == orgUnitPath
+      orgUnit[ORG_UNIT_SELECTOR_FIELD] = parentSelector if isParent else childSelector
   if deleteOrgUnitId or deleteParentOrgUnitId:
     for orgUnit in orgUnits:
       if deleteOrgUnitId:
