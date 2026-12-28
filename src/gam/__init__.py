@@ -26264,6 +26264,8 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
   numDeviceFiles = len(deviceFiles)
   if numDeviceFiles == 0:
     return deviceFiles
+# Times are compared as times, the formatted value depends on timezone and output_timeformat
+  createTimes = [arrow.get(deviceFile['createTime']) for deviceFile in deviceFiles]
   for deviceFile in deviceFiles:
     deviceFile['createTime'] = formatLocalTime(deviceFile['createTime'])
   if deviceFilesEntity['count']:
@@ -26281,15 +26283,13 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
     dateTime = deviceFilesEntity['time'][1]
     count = 0
     if deviceFilesEntity['time'][0] == 'before':
-      for deviceFile in deviceFiles:
-        createTime = arrow.get(deviceFile['createTime'])
+      for createTime in createTimes:
         if createTime >= dateTime:
           break
         count += 1
       return deviceFiles[:count]
 #   if deviceFilesEntity['time'][0] == 'after':
-    for deviceFile in deviceFiles:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes:
       if createTime >= dateTime:
         break
       count += 1
@@ -26297,15 +26297,13 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
   if deviceFilesEntity['range']:
     dateTime = deviceFilesEntity['range'][1]
     spos = 0
-    for deviceFile in deviceFiles:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes:
       if createTime >= dateTime:
         break
       spos += 1
     dateTime = deviceFilesEntity['range'][2]
     epos = spos
-    for deviceFile in deviceFiles[spos:]:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes[spos:]:
       if createTime >= dateTime:
         break
       epos += 1
@@ -26315,7 +26313,10 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
     deviceFileCreateTimes = deviceFilesEntity['dict'][deviceId]
   else:
     deviceFileCreateTimes = deviceFilesEntity['list']
-  return [deviceFile for deviceFile in deviceFiles if deviceFile['createTime'] in deviceFileCreateTimes]
+# Times typed on the command line are stored in ISO format, times read from GAM output are as shown
+  return [deviceFile for deviceFile, createTime in zip(deviceFiles, createTimes)
+          if deviceFile['createTime'] in deviceFileCreateTimes or
+          ISOformatTimeStamp(createTime.astimezone(GC.Values[GC.TIMEZONE])) in deviceFileCreateTimes]
 
 # gam <CrOSTypeEntity> get devicefile [select <DeviceFileEntity>] [targetfolder <FilePath>]
 def getCrOSDeviceFiles(entityList):
