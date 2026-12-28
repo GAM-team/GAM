@@ -40872,7 +40872,7 @@ def doPrintCIGroups():
     getFullFields = ','.join(getFullFieldsList)
     if query:
       method = 'search'
-      if 'parent' not in query:
+      if not re.search(r'\bparent\s*==', query):
         query += f" && parent == '{parent}'"
       kwargs = {'query': query}
     else:
