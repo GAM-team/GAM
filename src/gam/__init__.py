@@ -3999,6 +3999,7 @@ def SetGlobalVariables():
       printKeyValueList([Ent.Singular(Ent.CONFIG_FILE), fileName, Act.PerformedName(action)])
     except IOError as e:
       stderrErrorMsg(fileErrorMessage('write', fileName, e, Ent.CONFIG_FILE))
+      setSysExitRC(FILE_ERROR_RC)
 
   def _verifyValues(sectionName, inputFilterSectionName, outputFilterSectionName):
     itemNamePattern = getREPattern() if checkArgumentPresent('variables') else None
@@ -9770,6 +9771,7 @@ class CSVPrintFile():
         return True
       except IOError as e:
         stderrErrorMsg(e)
+        setSysExitRC(FILE_ERROR_RC)
         return False
 
     def setDialect(lineterminator, noEscapeChar):
