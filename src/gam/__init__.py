@@ -7768,7 +7768,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
                               pageMessage=getPageMessageForWhom(),
                               throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-                              parent=parent, filter=f'org_unit_path:{ou}',
+                              parent=parent, filter=f'org_unit_path:"{ou}"',
                               fields='nextPageToken,chromeBrowsers(browserPermanentId)')
         for browsers in feed:
           entityList.extend([browser['browserPermanentId'] for browser in browsers])
@@ -20147,7 +20147,7 @@ def doCheckOrgUnit():
                             pageMessage=getPageMessage(), messageAttribute='browserPermanentId',
                             throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                             retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-                            parent=parent, filter=f'org_unit_path:{orgUnitPath}',
+                            parent=parent, filter=f'org_unit_path:"{orgUnitPath}"',
                             fields='nextPageToken,chromeBrowsers(browserPermanentId)')
       for browsers in feed:
         orgUnitItemCounts['browsers'] += len(browsers)
@@ -27669,9 +27669,9 @@ def doPrintShowChromeBrowsers():
     for i, query in enumerate(queries):
       if query is not None:
         if not 'org' in query:
-          queries[i] = query+f' AND org_unit_path:{orgUnitPath}'
+          queries[i] = query+f' AND org_unit_path:"{orgUnitPath}"'
       else:
-        queries[i] = f'org_unit_path:{orgUnitPath}'
+        queries[i] = f'org_unit_path:"{orgUnitPath}"'
   substituteQueryTimes(queries, queryTimes)
   if entityList is None:
     if not parameters['rawFields']:
@@ -28319,9 +28319,9 @@ def doPrintShowChromeBrowserTokens():
     for i, query in enumerate(queries):
       if query is not None:
         if not 'org' in query:
-          queries[i] = query+f' AND org_unit_path:{orgUnitPath}'
+          queries[i] = query+f' AND org_unit_path:"{orgUnitPath}"'
       else:
-        queries[i] = f'org_unit_path:{orgUnitPath}'
+        queries[i] = f'org_unit_path:"{orgUnitPath}"'
   substituteQueryTimes(queries, queryTimes)
   fields = getItemFieldsFromFieldsList('enrollmentTokens', fieldsList)
   for cbfilter in queries:
