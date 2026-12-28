@@ -49177,6 +49177,7 @@ def undeleteUsers(entityList):
         Ind.Increment()
         j = 0
         for matching_user in matching_users:
+          j += 1
           printEntity([Ent.UNIQUE_ID, matching_user['id']], j, jcount)
           Ind.Increment()
           for attr_name in ['creationTime', 'lastLoginTime', 'deletionTime']:
