@@ -80319,7 +80319,7 @@ def _processForwardingAddress(user, i, count, emailAddress, j, jcount, gmail, fu
                                                              GAPI.INVALID_ARGUMENT, GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED],
                       userId='me', **kwargs)
     if function == 'get':
-      _showForwardingAddress(j, count, result)
+      _showForwardingAddress(j, jcount, result)
     else:
       entityActionPerformed([Ent.USER, user, Ent.FORWARDING_ADDRESS, emailAddress], j, jcount)
   except (GAPI.notFound, GAPI.alreadyExists, GAPI.duplicate, GAPI.invalidArgument, GAPI.failedPrecondition, GAPI.permissionDenied) as e:
