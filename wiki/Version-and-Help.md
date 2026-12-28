@@ -45,11 +45,11 @@ arrow 1.4.0
 chardet 7.7.0
 charset_normalizer 3.5.3
 cryptography 51.0.1
-filelock 4.4.2
-google-api-python-client 2.204.0
+filelock 4.5.3
+google-api-python-client 2.204.1
 google-auth-httplib2 0.4.4
 google-auth-oauthlib 1.5.0
-google-auth 2.63.4
+google-auth 2.63.5
 lxml 6.2.1
 modern-httplib2 1.32.1-3
 passlib 1.9.6
