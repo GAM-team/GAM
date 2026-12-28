@@ -53310,7 +53310,6 @@ def _doInfoCourses(courseIdList):
                 else:
                   printKeyValueList([student['profile']['name']['fullName']])
               Ind.Decrement()
-          Ind.Decrement()
         Ind.Decrement()
       Ind.Decrement()
     except GAPI.notFound:
