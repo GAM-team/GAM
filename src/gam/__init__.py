@@ -12448,8 +12448,8 @@ def doOAuthCreate():
           for scope in scopesList:
             subScopes = scope.get('subscopes', [])
             if ((uscope == scope['scope']) or
-                (uscope.endswith('.action') and 'actiononly' in subScopes) or
-                (uscope.endswith('.readonly') and 'readonly' in subScopes)):
+                (uscope == f"{scope['scope']}.action" and 'actiononly' in subScopes) or
+                (uscope == f"{scope['scope']}.readonly" and 'readonly' in subScopes)):
               scopes.append(uscope)
               break
           else:

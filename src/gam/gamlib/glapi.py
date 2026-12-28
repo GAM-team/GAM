@@ -830,7 +830,7 @@ def getClientScopesURLs(commanddataClientAccess, todriveClientAccess):
     caScopes.extend(_COMMANDDATA_CLIENT_SCOPES)
   if todriveClientAccess:
     caScopes.extend(_TODRIVE_CLIENT_SCOPES)
-  return sorted({scope['scope'] for scope in _CLIENT_SCOPES})
+  return sorted({scope['scope'] for scope in caScopes})
 
 def getSvcAcctScopeAPI(uscope, userServiceAccountAccessOnly=False, svcAcctSpecialScopes=False):
   for scope in getSvcAcctScopesList(userServiceAccountAccessOnly, svcAcctSpecialScopes):
