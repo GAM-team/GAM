@@ -370,7 +370,15 @@ name=$(echo -e "$download_url" | rev | cut -f1 -d "/" | rev)
 
 echo_yellow "Downloading ${download_url} to $temp_archive_dir ($check_type)..."
 # Save archive to temp w/o losing our path
-(cd "$temp_archive_dir" && curl -O -L -s "${curl_opts[@]}" "$download_url")
+if [ -z "$download_url" ]; then
+  echo_red "ERROR: no GAM download was found for this system. Nothing was changed."
+  exit 1
+fi
+# Stop here if the download fails, so the existing installation is left as it was
+if ! (cd "$temp_archive_dir" && curl -f -O -L -s "${curl_opts[@]}" "$download_url"); then
+  echo_red "ERROR: downloading ${download_url} failed. Nothing was changed."
+  exit 1
+fi
 
 mkdir -p "$target_folder"
 echo_yellow "Deleting contents of $target_folder/lib"
