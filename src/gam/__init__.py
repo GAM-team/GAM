@@ -9335,7 +9335,7 @@ class CSVPrintFile():
           invalidTodriveFileIdExit([], Msg.NOT_AN_ENTITY.format(Ent.Singular(Ent.DRIVE_FILE)), tdfileidLocation)
         if not result['capabilities']['canEdit']:
           invalidTodriveFileIdExit([], Msg.NOT_WRITABLE, tdfileidLocation)
-        if self.todrive['sheetEntity']:
+        if any(self.todrive[sheetEntity] for sheetEntity in self.TDSHEET_ENTITY_MAP.values()):
           if result['mimeType'] != MIMETYPE_GA_SPREADSHEET:
             invalidTodriveFileIdExit([], f'{Msg.NOT_A} {Ent.Singular(Ent.SPREADSHEET)}', tdfileidLocation)
           if not GC.Values[GC.TODRIVE_CLIENTACCESS]:
@@ -9353,10 +9353,11 @@ class CSVPrintFile():
               if self.todrive[sheetEntity]:
                 sheetId = getSheetIdFromSheetEntity(spreadsheet, self.todrive[sheetEntity])
                 if sheetId is None:
-                  if not self.todrive['addsheet'] and ((sheetEntity != 'sheetEntity') or (self.todrive[sheetEntity]['sheetType'] == Ent.SHEET_ID)):
+                  # A backup/copy sheet must exist, otherwise the copy goes to sheet ID 0
+                  if (sheetEntity != 'sheetEntity') or (not self.todrive['addsheet'] and self.todrive[sheetEntity]['sheetType'] == Ent.SHEET_ID):
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.NOT_FOUND, tdsheetLocation[sheetEntity])
                 else:
-                  if self.todrive['addsheet']:
+                  if self.todrive['addsheet'] and sheetEntity != 'copySheetEntity':
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.ALREADY_EXISTS, tdsheetLocation[sheetEntity])
                   if protectedSheetId(spreadsheet, sheetId):
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.NOT_WRITABLE, tdsheetLocation[sheetEntity])
