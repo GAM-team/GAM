@@ -43977,7 +43977,9 @@ def _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
     keys = [key for key in ['start', 'end'] if key in body]
     if not timeZone:
 # A time zone already in the event (JSON input) is kept, the calendar's time zone is for those without one
-      keys = [key for key in keys if not body[key].get('timeZone')]
+# body is shared by all of the calendars, so remember which ones came with a time zone
+      given = parameters.setdefault('eventTimeZoneGiven', [key for key in keys if body[key].get('timeZone')])
+      keys = [key for key in keys if key not in given]
       if not keys:
         return True
       try:
@@ -58177,6 +58179,9 @@ def createStatusEvent(users, eventType):
       kvList[1] = user
       for _ in range(1, wlDate['repeats']+1):
         body.pop('recurrence', None)
+        # added below for a recurrence, it must not carry over to the next entry or user
+        body['start'].pop('timeZone', None)
+        body['end'].pop('timeZone', None)
         if wlDate['type'] != 'timerange':
           if eventType in {EVENT_TYPE_FOCUSTIME, EVENT_TYPE_OUTOFOFFICE}:
             body['start']['dateTime'] = ISOformatTimeStamp(first)
