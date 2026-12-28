@@ -40735,7 +40735,7 @@ def doPrintCIGroups():
       row['JSON'] = json.dumps(cleanJSON(groupEntity, timeObjects=CIGROUP_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)
       if rolesSet and groupMembers is not None:
         row['JSON-members'] = json.dumps(groupMembers, ensure_ascii=False, sort_keys=True)
-      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(groupEntity, flattened={'email': row['email']}, timeObjects=CIGROUP_TIME_OBJECTS)):
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(groupEntity, flattened={k: v for k, v in row.items() if not k.startswith('JSON')}, timeObjects=CIGROUP_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter(row)
       return
     mapCIGroupFieldNames(groupEntity)
