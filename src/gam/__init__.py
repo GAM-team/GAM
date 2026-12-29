@@ -309,6 +309,8 @@ REPLACE_GROUP_PATTERN = re.compile(r'\\(\d+)')
 UNKNOWN = 'Unknown'
 
 # Queries
+# A download chunk is retried, with backoff, after a dropped connection, rate limit or server error
+DOWNLOAD_CHUNK_RETRIES = 5
 ME_IN_OWNERS = "'me' in owners"
 ME_IN_OWNERS_AND = ME_IN_OWNERS+" and "
 AND_ME_IN_OWNERS = " and "+ME_IN_OWNERS
@@ -3267,7 +3269,7 @@ def getGDocData(gformat):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     f = TemporaryFile(mode='w+', encoding=UTF8)
     fb.seek(0)
     f.write(fb.read().decode(UTF8_SIG))
@@ -3401,7 +3403,7 @@ def getStorageFileData(gcsformat, returnData=True):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     fb.seek(0)
     if returnData:
       data = fb.read().decode(UTF8)
@@ -45621,7 +45623,7 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      status, done = downloader.next_chunk()
+      status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       if not zipToStdout and status.progress() < 1.0:
         entityActionPerformedMessage([Ent.CLOUD_STORAGE_FILE, s_object], f'{status.progress():>7.2%}', j, jcount)
     if not zipToStdout:
@@ -45756,7 +45758,7 @@ def doDownloadCloudStorageFile():
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     entityModifierNewValueActionPerformed([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, filename)
     closeFile(f, True)
   except googleapiclient.http.HttpError as e:
@@ -68206,7 +68208,7 @@ def getDriveFile(users):
               downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
               done = False
               while not done:
-                status, done = downloader.next_chunk()
+                status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
                 if showProgress and not suppressStdoutMsgs and status.total_size and status.progress() < 1.0:
                   entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', j, jcount)
             else:
@@ -75136,7 +75138,7 @@ def updatePhoto(users):
       downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
       done = False
       while not done:
-        _, done = downloader.next_chunk()
+        _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       fb.seek(0)
       image_data = fb.read()
       fb.close()
@@ -82483,7 +82485,7 @@ def getNoteAttachments(users):
           downloadOK = False
           try:
             while not done:
-              status, done = downloader.next_chunk()
+              status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
               if status.progress() < 1.0:
                 entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', k, kcount)
             entityModifierNewValueActionPerformed(entityValueList, Act.MODIFIER_TO, localFilename, k, kcount)
