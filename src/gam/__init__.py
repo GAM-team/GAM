@@ -45,7 +45,7 @@ from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formatdate
+from email.utils import formataddr, formatdate
 from email.policy import SMTP as policySMTP
 import getpass
 import hashlib
@@ -8389,6 +8389,9 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
     if match:
       emailName = match.group(1)
       emailAddr = normalizeEmailAddressOrUID(match.group(2), noUid=True, noLower=True)
+# A non-ASCII name must be encoded by itself, otherwise the address is encoded along with it and lost
+      if not emailName.isascii() and emailAddr.isascii():
+        return (formataddr((emailName.strip().strip('"'), emailAddr)), emailAddr)
       return (f'{emailName} <{emailAddr}>', emailAddr)
     emailAddr = normalizeEmailAddressOrUID(emailAddr, noUid=True, noLower=True)
     return (emailAddr, emailAddr)
