@@ -44271,7 +44271,7 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
                 body['attendees'] = event['attendees']
                 for addAttendee in parameters['attendees']:
                   for attendee in body['attendees']:
-                    if attendee['email'].lower() == addAttendee['email']:
+                    if attendee.get('email', '').lower() == addAttendee['email']:
                       attendee.update(addAttendee)
                       break
                   else:
@@ -44285,14 +44285,14 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
             else:
               body['attendees'] = []
             if parameters['removeAttendees']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if attendee['email'].lower() not in parameters['removeAttendees']]
+              body['attendees'] = [attendee for attendee in body['attendees'] if attendee.get('email', '').lower() not in parameters['removeAttendees']]
             if parameters['mapAttendeeDomains']:
               for attendee in body['attendees']:
-                email, domain = attendee['email'].lower().split('@', 1)
+                email, _, domain = attendee.get('email', '').lower().partition('@')
                 if domain in parameters['mapAttendeeDomains']:
                   attendee['email'] = f"{email}@{parameters['mapAttendeeDomains'][domain]}"
             if parameters['clearResources']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee['email'].lower().endswith('@resource.calendar.google.com')]
+              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee.get('email', '').lower().endswith('@resource.calendar.google.com')]
         event = callGAPI(cal.events(), 'patch',
                          throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.DELETED, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR,
                                                                    GAPI.INVALID, GAPI.REQUIRED, GAPI.TIME_RANGE_EMPTY, GAPI.EVENT_DURATION_EXCEEDS_LIMIT,
@@ -44655,7 +44655,7 @@ def _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesLi
     row.update(addCSVData)
   if attendeesList:
     attendees = event.pop('attendees', [])
-    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees])
+    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees if 'email' in attendee])
   flattenJSON(event, flattened=row, timeObjects=EVENT_TIME_OBJECTS)
   if not FJQC.formatJSON:
     csvPF.WriteRowTitles(row)
@@ -45514,7 +45514,7 @@ def _copyStorageObjects(objects, target_bucket, target_prefix):
         return
       if reason in GAPI.REASON_EXCEPTION_MAP:
         raise GAPI.REASON_EXCEPTION_MAP[reason](message)
-      raise exception(message)
+      systemErrorExit(GOOGLE_API_ERROR_RC, formatHTTPError(http_status, reason, message))
     source_displayname = files_to_copy[fileIndex]['source_displayname']
     target_displayname = files_to_copy[fileIndex]['target_displayname']
     if response.get('done'):
