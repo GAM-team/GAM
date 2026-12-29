@@ -78336,6 +78336,13 @@ def printShowMessagesThreads(users, entityType):
   ATTACHMENT_NAME_PATTERN = re.compile(r'^.*name="?(.*?)(?:"|;|$)')
   CHARSET_NAME_PATTERN = re.compile(r'^.*charset="?(.*?)(?:"|;|$)')
 
+  def _getAttachmentName(part, header):
+# Gmail's filename field is complete and decoded; a name cut from the header stops at a ';' or '"' inside it
+    if part.get('filename'):
+      return part['filename']
+    mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
+    return mg.group(1) if mg else None
+
   def _showAttachmentMimeTypeSizeCharset(part, charset):
     printKeyValueList(['mimeType', part['mimeType']])
     printKeyValueList(['size', part['body']['size']])
@@ -78346,11 +78353,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             if (not attachmentNamePattern) or attachmentNamePattern.match(attachmentName):
               charset = ''
               if part['mimeType'] == 'text/plain':
@@ -78536,11 +78542,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             charset = ''
             if part['mimeType'] == 'text/plain':
               mg = CHARSET_NAME_PATTERN.match(header['value'])
