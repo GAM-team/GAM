@@ -56068,7 +56068,7 @@ def printShowClassroomProfile(users):
         for up in USER_NAME_PROPERTY_PRINT_ORDER:
           if up in result['name']:
             printKeyValueList([UProp.PROPERTIES[up][UProp.TITLE], result['name'][up]])
-        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result['photoUrl']])
+        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result.get('photoUrl', '')])
         printKeyValueList(['Permissions', ','.join([permission['permission'] for permission in result.get('permissions', [])])])
         printKeyValueList(['Verified Teacher', result['verifiedTeacher']])
         Ind.Decrement()
