@@ -11558,7 +11558,7 @@ def doBatch(threadBatch=False):
             kwValues['datetime'] = todaysTime().strftime(argv[1])
           else:
             writeStderr(f'Command: >>>{Cmd.QuotedArgumentList([argv[0]])}<<< {Cmd.QuotedArgumentList(argv[1:])}\n')
-            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>)>\n')
+            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>\n')
             errors += 1
           continue
         if cmd == Cmd.SET_CMD:
@@ -34716,7 +34716,7 @@ def doPrintShowChromeAues():
     if not FJQC.formatJSON:
       csvPF.WriteRow(row)
     elif csvPF.CheckRowTitles(row):
-      csvPF.WriteRowNoFilter({'model': aue['model'], 'count': aue['count'],
+      csvPF.WriteRowNoFilter({'model': aue.get('model', UNKNOWN), 'count': aue['count'],
                               'JSON': json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True)})
 
   def _showAue(aue, i=0, count=0):
@@ -34725,7 +34725,7 @@ def doPrintShowChromeAues():
     if FJQC.formatJSON:
       printLine(json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True))
       return
-    printEntity([Ent.CHROME_MODEL, aue['model']], i, count)
+    printEntity([Ent.CHROME_MODEL, aue.get('model', UNKNOWN)], i, count)
     Ind.Increment()
     showJSON(None, aue)
     Ind.Decrement()
@@ -34805,12 +34805,12 @@ def doPrintShowChromeAues():
         j = 0
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
           j += 1
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _showAue(aue, j, jcount)
         Ind.Decrement()
       else:
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _printAue(aue)
   if csvPF:
     csvPF.writeCSVfile('Chrome AUEs')
