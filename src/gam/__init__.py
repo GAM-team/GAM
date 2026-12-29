@@ -36,8 +36,9 @@ import configparser
 import csv
 from email.charset import add_charset, QP
 from email.generator import Generator
+from email.errors import HeaderParseError
 from email.header import decode_header, Header
-from email import message_from_string
+from email import message_from_bytes, message_from_string
 from email.mime.application import MIMEApplication
 from email.mime.audio import MIMEAudio
 from email.mime.base import MIMEBase
@@ -77771,7 +77772,10 @@ def _decodeHeader(header):
     if not mg:
       return header
     try:
-      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1))+header[mg.end():]
+# A mislabeled or truncated encoded word must not end the whole command
+      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1), errors='replace')+header[mg.end():]
+    except HeaderParseError:
+      return header
     except LookupError:
       stderrWarningMsg(Msg.INVALID_CHARSET.format(mg.group(1)))
       return header
@@ -77869,24 +77873,32 @@ def forwardMessagesThreads(users, entityType):
           result = callGAPI(gmail.users().messages(), 'get',
                             throwReasons=GAPI.GMAIL_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.INVALID_MESSAGE_ID],
                             userId='me', id=messageId, format='raw')
+          rawMessage = base64.urlsafe_b64decode(str(result['raw']))
+# Send the message as the bytes it was received in, so that 8-bit text in any character set survives
+          message = message_from_bytes(rawMessage, policy=policySMTP)
+# Headers are read from decoded text so that unencoded non-ASCII values are readable
+          rawHeaders = re.split(rb'\r?\n\r?\n', rawMessage, maxsplit=1)[0]
           for encoding in encodings:
             try:
-              message = message_from_string(base64.urlsafe_b64decode(str(result['raw'])).decode(encoding), policy=policySMTP)
+              headerText = rawHeaders.decode(encoding)
               break
-            except UnicodeDecodeError as e:
-              errMsg = str(e)
+            except UnicodeDecodeError:
+              pass
           else:
-            entityActionNotPerformedWarning([Ent.RECIPIENT, msgTo, entityType, messageId], errMsg, k, kcount)
-            continue
+            headerText = rawHeaders.decode('cp1252', errors='replace')
+          origHeaders = message_from_string(headerText, policy=policySMTP)
+          for header in ['From', 'Reply-To']:
+            if header in message and not str(message[header]).isascii():
+              message.replace_header(header, str(origHeaders[header]))
           if not subject:
-            msgSubject = f"Fwd: {_decodeHeader(message['Subject'])}"
+            msgSubject = f"Fwd: {_decodeHeader(origHeaders['Subject'] or '')}"
           else:
-            msgSubject = f"Subject: {subject}"
+            msgSubject = subject
           if addOriginalFieldsToSubject:
             msgSubject += ' (Original'
             for header in ['From', 'To', 'Date']:
-              if header in message:
-                msgSubject += f' {header}: {message[header]}'
+              if header in origHeaders:
+                msgSubject += f' {header}: {origHeaders[header]}'
             msgSubject += ')'
           for header in ['To', 'Cc', 'Bcc', 'Subject']:
             if header in message:
@@ -77897,7 +77909,7 @@ def forwardMessagesThreads(users, entityType):
             result = callGAPI(gmail.users().messages(), 'send',
                               throwReasons=[GAPI.SERVICE_NOT_AVAILABLE, GAPI.AUTH_ERROR, GAPI.DOMAIN_POLICY,
                                             GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED],
-                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode(encoding)}, fields='id')
+                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode()}, fields='id')
             entityActionPerformedMessage([Ent.RECIPIENT, msgTo], f"{result['id']}", k, kcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy,
                   GAPI.invalid, GAPI.invalidArgument, GAPI.forbidden, GAPI.permissionDenied, UnicodeEncodeError) as e:
