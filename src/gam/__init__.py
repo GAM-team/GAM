@@ -3112,7 +3112,8 @@ def openFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, errors=None, 
             f.seek(0)
       return f
     if 'r' in mode:
-      return StringIOobject(str(sys.stdin.read()))
+# A byte order mark is skipped in files, skip it in piped data too
+      return StringIOobject(str(sys.stdin.read()).lstrip('\ufeff'))
     if 'b' not in mode:
       return sys.stdout
     return os.fdopen(os.dup(sys.stdout.fileno()), 'wb')
@@ -3147,7 +3148,7 @@ def readFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, newline=None,
       kwargs = setEncoding(mode, encoding)
       with open(os.path.expanduser(filename), mode, newline=newline, **kwargs) as f:
         return f.read()
-    return str(sys.stdin.read())
+    return str(sys.stdin.read()).lstrip('\ufeff')
   except (IOError, LookupError, UnicodeDecodeError, UnicodeError) as e:
     if continueOnError:
       if displayError:
