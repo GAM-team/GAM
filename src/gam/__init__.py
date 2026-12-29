@@ -13064,11 +13064,11 @@ def _getSvcAcctKeyParms(myarg, svcAcctKeyParms):
     svcAcctKeyParms['validityHours'] = getInteger()
   elif myarg == 'yubikey':
     svcAcctKeyParms['yubikey'] = True
-  elif myarg == 'yubikey_pin':
+  elif myarg == 'yubikeypin':
     svcAcctKeyParms['yubikeyPin'] = readStdin('Enter your YubiKey PIN (or "prompt" to ask at runtime): ')
-  elif myarg == 'yubikey_slot':
+  elif myarg == 'yubikeyslot':
     svcAcctKeyParms['yubikeySlot'] = getString(Cmd.OB_STRING).upper()
-  elif myarg == 'yubikey_serialnumber':
+  elif myarg == 'yubikeyserialnumber':
     svcAcctKeyParms['yubikeySerialNumber'] = getInteger()
   else:
     return False
