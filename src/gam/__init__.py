@@ -35,14 +35,16 @@ import collections
 import configparser
 import csv
 from email.charset import add_charset, QP
-from email.generator import Generator
+from email.encoders import encode_base64
 from email.errors import HeaderParseError
+from email.generator import BytesGenerator
 from email.header import decode_header, Header
 from email import message_from_bytes, message_from_string
 from email.mime.application import MIMEApplication
 from email.mime.audio import MIMEAudio
 from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
+from email.mime.message import MIMEMessage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate
@@ -8298,9 +8300,14 @@ def _addAttachmentsToMessage(message, attachments):
         msg = MIMEAudio(readFile(attachFilename, 'rb'), _subtype=sub_type)
       elif main_type == 'application':
         msg = MIMEApplication(readFile(attachFilename, 'rb'), _subtype=sub_type)
+      elif attachContentType == 'message/rfc822':
+# An attached message is included as a message, its bytes are not to be encoded
+        msg = MIMEMessage(message_from_bytes(readFile(attachFilename, 'rb')))
       else:
+# Video, font and other types must be base64 encoded or binary data is altered in transit
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(attachFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'attachment', filename=os.path.basename(attachFilename))
       message.attach(msg)
     except (IOError, UnicodeDecodeError) as e:
@@ -8320,6 +8327,7 @@ def _addEmbeddedImagesToMessage(message, embeddedImages):
       else:
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(imageFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'inline', filename=os.path.basename(imageFilename))
       msg.add_header('Content-ID', f'<{embeddedImage[1]}>')
 # Gmail marks its own inline images with these headers; without them, a draft later sent
@@ -78197,12 +78205,10 @@ def _draftImportInsertMessage(users, operation):
             _appendToHeader(message[header], value)
         else:
           _appendToHeader(message[header], value)
-      tmpFile = TemporaryFile(mode='w+', encoding=UTF8)
-      g = Generator(tmpFile, False)
-      g.flatten(message)
-      tmpFile.seek(0)
-      body = {'raw': base64.urlsafe_b64encode(bytes(tmpFile.read(), UTF8)).decode()}
-      tmpFile.close()
+# Written as bytes so that 8-bit text in an attached message is kept
+      tmpFile = io.BytesIO()
+      BytesGenerator(tmpFile, False).flatten(message)
+      body = {'raw': base64.urlsafe_b64encode(tmpFile.getvalue()).decode()}
     else:
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
