@@ -26620,7 +26620,16 @@ def doPrintCrOSDevices(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
@@ -26900,7 +26909,16 @@ def doPrintCrOSActivity(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
