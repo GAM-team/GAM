@@ -3416,11 +3416,20 @@ class CSVRowReader(csv.DictReader):
   file is decoded as the rows are read, so a character that is not valid in the chosen character set (for example an
   accented letter saved by Excel as ANSI) in a later row raised UnicodeDecodeError and printed a Python traceback.
   """
+  filename = ''
+
   def __next__(self):
     try:
       return super().__next__()
     except (csv.Error, UnicodeError) as e:
-      systemErrorExit(FILE_ERROR_RC, str(e))
+      csvFileErrorExit(self.filename, e)
+
+def csvFileErrorExit(filename, e):
+  errMsg = str(e)
+  if isinstance(e, UnicodeDecodeError):
+# Excel saves "CSV (Comma delimited)" files in the Windows character set, not UTF-8
+    errMsg += '. Use charset <Charset> to specify the character set of the file, such as charset cp1252'
+  systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, errMsg) if filename else errMsg)
 
 def openCSVFileReader(filename, fieldnames=None):
   filenameLower = filename.lower()
@@ -3466,9 +3475,10 @@ def openCSVFileReader(filename, fieldnames=None):
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
+    csvFile.filename = filename
     return (f, csvFile, csvFile.fieldnames if csvFile.fieldnames is not None else [])
   except (csv.Error, TypeError, ValueError) as e:
-    systemErrorExit(FILE_ERROR_RC, str(e))
+    csvFileErrorExit(filename, e)
 
 def incrAPICallsRetryData(errMsg, delta):
   GM.Globals[GM.API_CALLS_RETRY_DATA].setdefault(errMsg, [0, 0.0])
