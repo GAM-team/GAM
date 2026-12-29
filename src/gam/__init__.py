@@ -440,7 +440,11 @@ mplock = None
 
 # stdin/stdout/stderr
 def readStdin(prompt):
-  return input(prompt)
+  try:
+    return input(prompt)
+  except EOFError:
+# Nothing to read, for example when run by a task scheduler
+    systemErrorExit(SYSTEM_ERROR_RC, Msg.NO_INPUT_AVAILABLE)
 
 def stdErrorExit(e):
   try:
