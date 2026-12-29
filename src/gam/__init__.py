@@ -35,16 +35,19 @@ import collections
 import configparser
 import csv
 from email.charset import add_charset, QP
-from email.generator import Generator
+from email.encoders import encode_base64
+from email.errors import HeaderParseError
+from email.generator import BytesGenerator
 from email.header import decode_header, Header
-from email import message_from_string
+from email import message_from_bytes, message_from_string
 from email.mime.application import MIMEApplication
 from email.mime.audio import MIMEAudio
 from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
+from email.mime.message import MIMEMessage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formatdate
+from email.utils import formataddr, formatdate
 from email.policy import SMTP as policySMTP
 import getpass
 import hashlib
@@ -770,6 +773,9 @@ def ClientAPIAccessDeniedExit(errMsg=None):
     systemErrorExit(API_ACCESS_DENIED_RC, None)
   else:
     stderrErrorMsg(errMsg)
+# This is an Admin console setting, reauthenticating does not change it
+    if 'disabled external directory sharing' in str(errMsg):
+      systemErrorExit(API_ACCESS_DENIED_RC, None)
     systemErrorExit(API_ACCESS_DENIED_RC, Msg.REAUTHENTICATION_IS_NEEDED)
 
 def SvcAcctAPIAccessDenied():
@@ -3106,7 +3112,8 @@ def openFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, errors=None, 
             f.seek(0)
       return f
     if 'r' in mode:
-      return StringIOobject(str(sys.stdin.read()))
+# A byte order mark is skipped in files, skip it in piped data too
+      return StringIOobject(str(sys.stdin.read()).lstrip('\ufeff'))
     if 'b' not in mode:
       return sys.stdout
     return os.fdopen(os.dup(sys.stdout.fileno()), 'wb')
@@ -3141,7 +3148,7 @@ def readFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, newline=None,
       kwargs = setEncoding(mode, encoding)
       with open(os.path.expanduser(filename), mode, newline=newline, **kwargs) as f:
         return f.read()
-    return str(sys.stdin.read())
+    return str(sys.stdin.read()).lstrip('\ufeff')
   except (IOError, LookupError, UnicodeDecodeError, UnicodeError) as e:
     if continueOnError:
       if displayError:
@@ -3413,11 +3420,20 @@ class CSVRowReader(csv.DictReader):
   file is decoded as the rows are read, so a character that is not valid in the chosen character set (for example an
   accented letter saved by Excel as ANSI) in a later row raised UnicodeDecodeError and printed a Python traceback.
   """
+  filename = ''
+
   def __next__(self):
     try:
       return super().__next__()
     except (csv.Error, UnicodeError) as e:
-      systemErrorExit(FILE_ERROR_RC, str(e))
+      csvFileErrorExit(self.filename, e)
+
+def csvFileErrorExit(filename, e):
+  errMsg = str(e)
+  if isinstance(e, UnicodeDecodeError):
+# Excel saves "CSV (Comma delimited)" files in the Windows character set, not UTF-8
+    errMsg += '. Use charset <Charset> to specify the character set of the file, such as charset cp1252'
+  systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, errMsg) if filename else errMsg)
 
 def openCSVFileReader(filename, fieldnames=None):
   filenameLower = filename.lower()
@@ -3463,9 +3479,10 @@ def openCSVFileReader(filename, fieldnames=None):
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
+    csvFile.filename = filename
     return (f, csvFile, csvFile.fieldnames if csvFile.fieldnames is not None else [])
   except (csv.Error, TypeError, ValueError) as e:
-    systemErrorExit(FILE_ERROR_RC, str(e))
+    csvFileErrorExit(filename, e)
 
 def incrAPICallsRetryData(errMsg, delta):
   GM.Globals[GM.API_CALLS_RETRY_DATA].setdefault(errMsg, [0, 0.0])
@@ -5721,6 +5738,20 @@ def getAPIService(api, httpObj):
   service._http = httpObj
   return service
 
+class _RefreshCache():
+  """Read nothing from an HTTP cache so that a damaged entry is fetched again and overwritten."""
+  def __init__(self, cache):
+    self.cache = cache
+
+  def get(self, _key):
+    return None
+
+  def set(self, key, value):
+    self.cache.set(key, value)
+
+  def delete(self, key):
+    self.cache.delete(key)
+
 def getService(api, httpObj):
   hasLocalJSON = API.hasLocalJSON(api)
   api, version, v2discovery = API.getVersion(api)
@@ -5731,6 +5762,9 @@ def getService(api, httpObj):
     return service
   if not hasLocalJSON:
     triesLimit = 3
+# An authorized HTTP object holds the HTTP object with the cache
+    cacheHttpObj = getattr(httpObj, 'http', httpObj)
+    httpCache = cacheHttpObj.cache
     for n in range(1, triesLimit+1):
       try:
         if api not in GM.Globals[GM.DEVELOPER_PREVIEW_APIS] or not GC.Values[GC.DEVELOPER_PREVIEW_API_KEY]:
@@ -5745,14 +5779,18 @@ def getService(api, httpObj):
         GM.Globals[GM.CURRENT_API_SERVICES][api][version] = service._rootDesc.copy()
         if GM.Globals[GM.CACHE_DISCOVERY_ONLY]:
           clearServiceCache(service)
+        cacheHttpObj.cache = httpCache
         return service
       except googleapiclient.errors.UnknownApiNameOrVersion as e:
         systemErrorExit(GOOGLE_API_ERROR_RC, Msg.UNKNOWN_API_OR_VERSION.format(str(e), __author__))
       except (googleapiclient.errors.InvalidJsonError, KeyError, ValueError) as e:
         if n != triesLimit:
+# A damaged cached copy would be read again by every retry and by every later command
+          if httpCache is not None:
+            cacheHttpObj.cache = _RefreshCache(httpCache)
           waitOnFailure(n, triesLimit, INVALID_JSON_RC, str(e))
           continue
-        systemErrorExit(INVALID_JSON_RC, str(e))
+        invalidDiscoveryJsonExit(f'{api}-{version}', str(e))
       except (http.client.HTTPException, OSError, googleapiclient.errors.HttpError) as e:
         if _isTLSHandshakeConfigError(e):
           handleServerError(e)
@@ -8297,9 +8335,14 @@ def _addAttachmentsToMessage(message, attachments):
         msg = MIMEAudio(readFile(attachFilename, 'rb'), _subtype=sub_type)
       elif main_type == 'application':
         msg = MIMEApplication(readFile(attachFilename, 'rb'), _subtype=sub_type)
+      elif attachContentType == 'message/rfc822':
+# An attached message is included as a message, its bytes are not to be encoded
+        msg = MIMEMessage(message_from_bytes(readFile(attachFilename, 'rb')))
       else:
+# Video, font and other types must be base64 encoded or binary data is altered in transit
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(attachFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'attachment', filename=os.path.basename(attachFilename))
       message.attach(msg)
     except (IOError, UnicodeDecodeError) as e:
@@ -8319,6 +8362,7 @@ def _addEmbeddedImagesToMessage(message, embeddedImages):
       else:
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(imageFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'inline', filename=os.path.basename(imageFilename))
       msg.add_header('Content-ID', f'<{embeddedImage[1]}>')
 # Gmail marks its own inline images with these headers; without them, a draft later sent
@@ -8388,6 +8432,9 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
     if match:
       emailName = match.group(1)
       emailAddr = normalizeEmailAddressOrUID(match.group(2), noUid=True, noLower=True)
+# A non-ASCII name must be encoded by itself, otherwise the address is encoded along with it and lost
+      if not emailName.isascii() and emailAddr.isascii():
+        return (formataddr((emailName.strip().strip('"'), emailAddr)), emailAddr)
       return (f'{emailName} <{emailAddr}>', emailAddr)
     emailAddr = normalizeEmailAddressOrUID(emailAddr, noUid=True, noLower=True)
     return (emailAddr, emailAddr)
@@ -8465,7 +8512,8 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
       checkResult(Ent.RECIPIENT, message['To'])
       checkResult(Ent.RECIPIENT_CC, ccRecipients)
       checkResult(Ent.RECIPIENT_BCC, bccRecipients)
-    except smtplib.SMTPException as e:
+# OSError includes SMTPException as well as a server that cannot be reached or fails TLS
+    except OSError as e:
       entityActionFailedWarning([Ent.RECIPIENT, msgTo, Ent.MESSAGE, msgSubject], str(e), i, count)
     if server:
       try:
@@ -26572,7 +26620,16 @@ def doPrintCrOSDevices(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
@@ -26852,7 +26909,16 @@ def doPrintCrOSActivity(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
@@ -56050,12 +56116,12 @@ def printShowClassroomProfile(users):
       if not csvPF:
         printEntity([Ent.USER, userId], i, count)
         Ind.Increment()
-        printKeyValueList(['email', result['emailAddress']])
+        printKeyValueList(['email', result.get('emailAddress', '')])
         printKeyValueList([UProp.PROPERTIES['id'][UProp.TITLE], result['id']])
         for up in USER_NAME_PROPERTY_PRINT_ORDER:
           if up in result['name']:
             printKeyValueList([UProp.PROPERTIES[up][UProp.TITLE], result['name'][up]])
-        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result['photoUrl']])
+        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result.get('photoUrl', '')])
         printKeyValueList(['Permissions', ','.join([permission['permission'] for permission in result.get('permissions', [])])])
         printKeyValueList(['Verified Teacher', result['verifiedTeacher']])
         Ind.Decrement()
@@ -56293,7 +56359,7 @@ def doPrintCourseStudentGroups(showMembers=False):
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress']
+        studentIdEmailMap[student['profile']['id']] = student['profile'].get('emailAddress', student['profile']['id'])
     except GAPI.notFound:
       pass
     except (GAPI.serviceNotAvailable, GAPI.notImplemented) as e:
@@ -56425,8 +56491,10 @@ def doProcessCourseStudentGroupMembers():
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress'].lower()
-        studentEmailIdMap[student['profile']['emailAddress'].lower()] = student['profile']['id']
+        emailAddress = student['profile'].get('emailAddress', '').lower()
+        studentIdEmailMap[student['profile']['id']] = emailAddress or student['profile']['id']
+        if emailAddress:
+          studentEmailIdMap[emailAddress] = student['profile']['id']
       return (studentIdEmailMap, studentEmailIdMap)
     except GAPI.notFound as e:
       entityActionFailedExit([Ent.COURSE, courseId], str(e))
@@ -56511,7 +56579,7 @@ def doProcessCourseStudentGroupMembers():
     Ind.Increment()
     for student in students:
       i += 1
-      kvList[-1] = studentIdEmailMap[student]
+      kvList[-1] = studentIdEmailMap.get(student, student)
       kwargs['userId'] = student
       _processStudent('delete', kvList, kwargs, i, count)
     Ind.Decrement()
@@ -57772,10 +57840,11 @@ def updateCalendarAttendees(users):
     if myarg in {'csv', 'csvfile'}:
       f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME), fieldnames=['addr', 'op', 'optional', 'status'])
       for row in csvFile:
-        updAddr = row['addr']
-        updOp = row['op'].lower()
-        updOptional = row['optional']
-        updStatus = row['status']
+# A short row leaves the missing fields as None
+        updAddr = row['addr'] or ''
+        updOp = (row['op'] or '').lower()
+        updOptional = row['optional'] or ''
+        updStatus = row['status'] or ''
         if not updAddr and not updOp:
           continue
         if updOptional:
@@ -68899,6 +68968,10 @@ def transferDrive(users):
 #            return
       entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName], j, jcount)
 
+  def _removedWithParent(childEntryInfo):
+# Access inherited from a folder can't be deleted on the item, it goes when it is removed from the folder
+    return any(parentId in accessRemovedIds for parentId in childEntryInfo.get('parents', []))
+
   def _manageRoleRetention(childEntry, i, count, j, jcount, atSelectTop):
     def _setTargetInsertBody(permission):
       return {'role': permission['role'], 'type': 'user', 'emailAddress': targetUser}
@@ -68926,9 +68999,14 @@ def transferDrive(users):
                      throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.PERMISSION_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
                      fileId=childFileId, permissionId=sourcePermissionId, body=ownerRetainRoleBody, fields='')
         else:
-          callGAPI(targetDrive.permissions(), 'delete',
-                   throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
-                   fileId=childFileId, permissionId=sourcePermissionId)
+          try:
+            callGAPI(targetDrive.permissions(), 'delete',
+                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
+                     fileId=childFileId, permissionId=sourcePermissionId)
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, ownerRetainRoleBody['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -68984,6 +69062,10 @@ def transferDrive(users):
                      fileId=childFileId, permissionId=sourcePermissionId)
           except GAPI.permissionNotFound:
             pass
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, sourceUpdateRole['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -69277,6 +69359,8 @@ def transferDrive(users):
                         fields='storageQuota,user(permissionId)')
       sourceDriveSize = int(result['storageQuota']['usageInDrive'])
       sourcePermissionId = result['user']['permissionId']
+# Items where the source user no longer has access
+      accessRemovedIds = set()
       sourceRootId = callGAPI(sourceDrive.files(), 'get',
                               throwReasons=GAPI.DRIVE_USER_THROW_REASONS,
                               fileId=ROOT, fields='id')['id']
@@ -77769,7 +77853,10 @@ def _decodeHeader(header):
     if not mg:
       return header
     try:
-      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1))+header[mg.end():]
+# A mislabeled or truncated encoded word must not end the whole command
+      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1), errors='replace')+header[mg.end():]
+    except HeaderParseError:
+      return header
     except LookupError:
       stderrWarningMsg(Msg.INVALID_CHARSET.format(mg.group(1)))
       return header
@@ -77867,24 +77954,32 @@ def forwardMessagesThreads(users, entityType):
           result = callGAPI(gmail.users().messages(), 'get',
                             throwReasons=GAPI.GMAIL_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.INVALID_MESSAGE_ID],
                             userId='me', id=messageId, format='raw')
+          rawMessage = base64.urlsafe_b64decode(str(result['raw']))
+# Send the message as the bytes it was received in, so that 8-bit text in any character set survives
+          message = message_from_bytes(rawMessage, policy=policySMTP)
+# Headers are read from decoded text so that unencoded non-ASCII values are readable
+          rawHeaders = re.split(rb'\r?\n\r?\n', rawMessage, maxsplit=1)[0]
           for encoding in encodings:
             try:
-              message = message_from_string(base64.urlsafe_b64decode(str(result['raw'])).decode(encoding), policy=policySMTP)
+              headerText = rawHeaders.decode(encoding)
               break
-            except UnicodeDecodeError as e:
-              errMsg = str(e)
+            except UnicodeDecodeError:
+              pass
           else:
-            entityActionNotPerformedWarning([Ent.RECIPIENT, msgTo, entityType, messageId], errMsg, k, kcount)
-            continue
+            headerText = rawHeaders.decode('cp1252', errors='replace')
+          origHeaders = message_from_string(headerText, policy=policySMTP)
+          for header in ['From', 'Reply-To']:
+            if header in message and not str(message[header]).isascii():
+              message.replace_header(header, str(origHeaders[header]))
           if not subject:
-            msgSubject = f"Fwd: {_decodeHeader(message['Subject'])}"
+            msgSubject = f"Fwd: {_decodeHeader(origHeaders['Subject'] or '')}"
           else:
-            msgSubject = f"Subject: {subject}"
+            msgSubject = subject
           if addOriginalFieldsToSubject:
             msgSubject += ' (Original'
             for header in ['From', 'To', 'Date']:
-              if header in message:
-                msgSubject += f' {header}: {message[header]}'
+              if header in origHeaders:
+                msgSubject += f' {header}: {origHeaders[header]}'
             msgSubject += ')'
           for header in ['To', 'Cc', 'Bcc', 'Subject']:
             if header in message:
@@ -77895,7 +77990,7 @@ def forwardMessagesThreads(users, entityType):
             result = callGAPI(gmail.users().messages(), 'send',
                               throwReasons=[GAPI.SERVICE_NOT_AVAILABLE, GAPI.AUTH_ERROR, GAPI.DOMAIN_POLICY,
                                             GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED],
-                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode(encoding)}, fields='id')
+                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode()}, fields='id')
             entityActionPerformedMessage([Ent.RECIPIENT, msgTo], f"{result['id']}", k, kcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy,
                   GAPI.invalid, GAPI.invalidArgument, GAPI.forbidden, GAPI.permissionDenied, UnicodeEncodeError) as e:
@@ -78179,12 +78274,10 @@ def _draftImportInsertMessage(users, operation):
             _appendToHeader(message[header], value)
         else:
           _appendToHeader(message[header], value)
-      tmpFile = TemporaryFile(mode='w+', encoding=UTF8)
-      g = Generator(tmpFile, False)
-      g.flatten(message)
-      tmpFile.seek(0)
-      body = {'raw': base64.urlsafe_b64encode(bytes(tmpFile.read(), UTF8)).decode()}
-      tmpFile.close()
+# Written as bytes so that 8-bit text in an attached message is kept
+      tmpFile = io.BytesIO()
+      BytesGenerator(tmpFile, False).flatten(message)
+      body = {'raw': base64.urlsafe_b64encode(tmpFile.getvalue()).decode()}
     else:
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
@@ -78319,6 +78412,13 @@ def printShowMessagesThreads(users, entityType):
   ATTACHMENT_NAME_PATTERN = re.compile(r'^.*name="?(.*?)(?:"|;|$)')
   CHARSET_NAME_PATTERN = re.compile(r'^.*charset="?(.*?)(?:"|;|$)')
 
+  def _getAttachmentName(part, header):
+# Gmail's filename field is complete and decoded; a name cut from the header stops at a ';' or '"' inside it
+    if part.get('filename'):
+      return part['filename']
+    mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
+    return mg.group(1) if mg else None
+
   def _showAttachmentMimeTypeSizeCharset(part, charset):
     printKeyValueList(['mimeType', part['mimeType']])
     printKeyValueList(['size', part['body']['size']])
@@ -78329,11 +78429,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             if (not attachmentNamePattern) or attachmentNamePattern.match(attachmentName):
               charset = ''
               if part['mimeType'] == 'text/plain':
@@ -78519,11 +78618,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             charset = ''
             if part['mimeType'] == 'text/plain':
               mg = CHARSET_NAME_PATTERN.match(header['value'])
