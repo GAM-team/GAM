@@ -56050,7 +56050,7 @@ def printShowClassroomProfile(users):
       if not csvPF:
         printEntity([Ent.USER, userId], i, count)
         Ind.Increment()
-        printKeyValueList(['email', result['emailAddress']])
+        printKeyValueList(['email', result.get('emailAddress', '')])
         printKeyValueList([UProp.PROPERTIES['id'][UProp.TITLE], result['id']])
         for up in USER_NAME_PROPERTY_PRINT_ORDER:
           if up in result['name']:
@@ -56293,7 +56293,7 @@ def doPrintCourseStudentGroups(showMembers=False):
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress']
+        studentIdEmailMap[student['profile']['id']] = student['profile'].get('emailAddress', student['profile']['id'])
     except GAPI.notFound:
       pass
     except (GAPI.serviceNotAvailable, GAPI.notImplemented) as e:
@@ -56425,8 +56425,10 @@ def doProcessCourseStudentGroupMembers():
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress'].lower()
-        studentEmailIdMap[student['profile']['emailAddress'].lower()] = student['profile']['id']
+        emailAddress = student['profile'].get('emailAddress', '').lower()
+        studentIdEmailMap[student['profile']['id']] = emailAddress or student['profile']['id']
+        if emailAddress:
+          studentEmailIdMap[emailAddress] = student['profile']['id']
       return (studentIdEmailMap, studentEmailIdMap)
     except GAPI.notFound as e:
       entityActionFailedExit([Ent.COURSE, courseId], str(e))
@@ -56511,7 +56513,7 @@ def doProcessCourseStudentGroupMembers():
     Ind.Increment()
     for student in students:
       i += 1
-      kvList[-1] = studentIdEmailMap[student]
+      kvList[-1] = studentIdEmailMap.get(student, student)
       kwargs['userId'] = student
       _processStudent('delete', kvList, kwargs, i, count)
     Ind.Decrement()
