@@ -57778,10 +57778,11 @@ def updateCalendarAttendees(users):
     if myarg in {'csv', 'csvfile'}:
       f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME), fieldnames=['addr', 'op', 'optional', 'status'])
       for row in csvFile:
-        updAddr = row['addr']
-        updOp = row['op'].lower()
-        updOptional = row['optional']
-        updStatus = row['status']
+# A short row leaves the missing fields as None
+        updAddr = row['addr'] or ''
+        updOp = (row['op'] or '').lower()
+        updOptional = row['optional'] or ''
+        updStatus = row['status'] or ''
         if not updAddr and not updOp:
           continue
         if updOptional:
