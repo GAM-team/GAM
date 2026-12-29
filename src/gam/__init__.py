@@ -308,6 +308,9 @@ REFRESH_EXPIRY = '1970-01-01T00:00:01Z'
 REPLACE_GROUP_PATTERN = re.compile(r'\\(\d+)')
 UNKNOWN = 'Unknown'
 
+# A download chunk is retried, with backoff, after a dropped connection, rate limit or server error
+DOWNLOAD_CHUNK_RETRIES = 5
+
 # Queries
 ME_IN_OWNERS = "'me' in owners"
 ME_IN_OWNERS_AND = ME_IN_OWNERS+" and "
@@ -440,7 +443,11 @@ mplock = None
 
 # stdin/stdout/stderr
 def readStdin(prompt):
-  return input(prompt)
+  try:
+    return input(prompt)
+  except EOFError:
+# Nothing to read, for example when run by a task scheduler
+    systemErrorExit(SYSTEM_ERROR_RC, Msg.NO_INPUT_AVAILABLE)
 
 def stdErrorExit(e):
   try:
@@ -3263,7 +3270,7 @@ def getGDocData(gformat):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     f = TemporaryFile(mode='w+', encoding=UTF8)
     fb.seek(0)
     f.write(fb.read().decode(UTF8_SIG))
@@ -3397,7 +3404,7 @@ def getStorageFileData(gcsformat, returnData=True):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     fb.seek(0)
     if returnData:
       data = fb.read().decode(UTF8)
@@ -6188,6 +6195,10 @@ def callGDataPages(service, function,
     if 'url_params' in kwargs:
       kwargs['url_params'].pop('start-index', None)
 
+HTTP_STATUS_RETRY_REASONS = {
+  '429': GAPI.RATE_LIMIT_EXCEEDED, '500': GAPI.BACKEND_ERROR, '502': GAPI.BAD_GATEWAY,
+  '503': GAPI.BACKEND_ERROR, '504': GAPI.GATEWAY_TIMEOUT}
+
 def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True):
   def makeErrorDict(code, reason, message):
     return {'error': {'code': code, 'errors': [{'reason': reason, 'message': message}]}}
@@ -6239,6 +6250,11 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
       error = makeErrorDict(404, GAPI.BAD_REQUEST, lContent)
     elif retryOnHttpError:
       return (-1, None, eContent)
+# Still failing after the quick retries: a server or rate limit error without the usual JSON,
+# such as an HTML error page or an empty body, gets the normal reason and backoff
+    elif e.resp['status'] in HTTP_STATUS_RETRY_REASONS:
+      status = e.resp['status']
+      error = makeErrorDict(int(status), HTTP_STATUS_RETRY_REASONS[status], lContent.strip()[:200] or f'HTTP {status}')
     elif softErrors:
       stderrErrorMsg(eContent)
       return (0, None, None)
@@ -11554,7 +11570,7 @@ def doBatch(threadBatch=False):
             kwValues['datetime'] = todaysTime().strftime(argv[1])
           else:
             writeStderr(f'Command: >>>{Cmd.QuotedArgumentList([argv[0]])}<<< {Cmd.QuotedArgumentList(argv[1:])}\n')
-            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>)>\n')
+            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>\n')
             errors += 1
           continue
         if cmd == Cmd.SET_CMD:
@@ -34712,7 +34728,7 @@ def doPrintShowChromeAues():
     if not FJQC.formatJSON:
       csvPF.WriteRow(row)
     elif csvPF.CheckRowTitles(row):
-      csvPF.WriteRowNoFilter({'model': aue['model'], 'count': aue['count'],
+      csvPF.WriteRowNoFilter({'model': aue.get('model', UNKNOWN), 'count': aue['count'],
                               'JSON': json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True)})
 
   def _showAue(aue, i=0, count=0):
@@ -34721,7 +34737,7 @@ def doPrintShowChromeAues():
     if FJQC.formatJSON:
       printLine(json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True))
       return
-    printEntity([Ent.CHROME_MODEL, aue['model']], i, count)
+    printEntity([Ent.CHROME_MODEL, aue.get('model', UNKNOWN)], i, count)
     Ind.Increment()
     showJSON(None, aue)
     Ind.Decrement()
@@ -34801,12 +34817,12 @@ def doPrintShowChromeAues():
         j = 0
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
           j += 1
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _showAue(aue, j, jcount)
         Ind.Decrement()
       else:
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _printAue(aue)
   if csvPF:
     csvPF.writeCSVfile('Chrome AUEs')
@@ -44267,7 +44283,7 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
                 body['attendees'] = event['attendees']
                 for addAttendee in parameters['attendees']:
                   for attendee in body['attendees']:
-                    if attendee['email'].lower() == addAttendee['email']:
+                    if attendee.get('email', '').lower() == addAttendee['email']:
                       attendee.update(addAttendee)
                       break
                   else:
@@ -44281,14 +44297,14 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
             else:
               body['attendees'] = []
             if parameters['removeAttendees']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if attendee['email'].lower() not in parameters['removeAttendees']]
+              body['attendees'] = [attendee for attendee in body['attendees'] if attendee.get('email', '').lower() not in parameters['removeAttendees']]
             if parameters['mapAttendeeDomains']:
               for attendee in body['attendees']:
-                email, domain = attendee['email'].lower().split('@', 1)
+                email, _, domain = attendee.get('email', '').lower().partition('@')
                 if domain in parameters['mapAttendeeDomains']:
                   attendee['email'] = f"{email}@{parameters['mapAttendeeDomains'][domain]}"
             if parameters['clearResources']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee['email'].lower().endswith('@resource.calendar.google.com')]
+              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee.get('email', '').lower().endswith('@resource.calendar.google.com')]
         event = callGAPI(cal.events(), 'patch',
                          throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.DELETED, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR,
                                                                    GAPI.INVALID, GAPI.REQUIRED, GAPI.TIME_RANGE_EMPTY, GAPI.EVENT_DURATION_EXCEEDS_LIMIT,
@@ -44651,7 +44667,7 @@ def _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesLi
     row.update(addCSVData)
   if attendeesList:
     attendees = event.pop('attendees', [])
-    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees])
+    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees if 'email' in attendee])
   flattenJSON(event, flattened=row, timeObjects=EVENT_TIME_OBJECTS)
   if not FJQC.formatJSON:
     csvPF.WriteRowTitles(row)
@@ -45510,7 +45526,7 @@ def _copyStorageObjects(objects, target_bucket, target_prefix):
         return
       if reason in GAPI.REASON_EXCEPTION_MAP:
         raise GAPI.REASON_EXCEPTION_MAP[reason](message)
-      raise exception(message)
+      systemErrorExit(GOOGLE_API_ERROR_RC, formatHTTPError(http_status, reason, message))
     source_displayname = files_to_copy[fileIndex]['source_displayname']
     target_displayname = files_to_copy[fileIndex]['target_displayname']
     if response.get('done'):
@@ -45594,6 +45610,14 @@ def md5MatchesFile(filename, expected_md5, j=0, jcount=0):
   except IOError as e:
     systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, e))
 
+# A partial download left under the real name would be taken for a complete one
+def _removePartialDownload(f, filename):
+  closeFile(f)
+  try:
+    os.remove(filename)
+  except OSError:
+    pass
+
 def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None, zipToStdout=False, j=0, jcount=0):
   if not zipToStdout:
     localFilename = cleanFilepath(localFilename)
@@ -45617,7 +45641,7 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      status, done = downloader.next_chunk()
+      status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       if not zipToStdout and status.progress() < 1.0:
         entityActionPerformedMessage([Ent.CLOUD_STORAGE_FILE, s_object], f'{status.progress():>7.2%}', j, jcount)
     if not zipToStdout:
@@ -45625,7 +45649,9 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
       closeFile(f, True)
     if expectedMd5 and not md5MatchesFile(localFilename, expectedMd5):
       systemErrorExit(FILE_ERROR_RC, fileErrorMessage('write', localFilename, Msg.CORRUPT_FILE))
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    if not zipToStdout:
+      _removePartialDownload(f, localFilename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityModifierNewValueActionFailedWarning([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, localFilename, mg.group(1) if mg else str(e), j, jcount)
 
@@ -45752,10 +45778,11 @@ def doDownloadCloudStorageFile():
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     entityModifierNewValueActionPerformed([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, filename)
     closeFile(f, True)
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    _removePartialDownload(f, filename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityActionFailedWarning([Ent.CLOUD_STORAGE_FILE, bucketObject], mg.group(1) if mg else str(e))
 
@@ -68202,7 +68229,7 @@ def getDriveFile(users):
               downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
               done = False
               while not done:
-                status, done = downloader.next_chunk()
+                status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
                 if showProgress and not suppressStdoutMsgs and status.total_size and status.progress() < 1.0:
                   entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', j, jcount)
             else:
@@ -68229,7 +68256,7 @@ def getDriveFile(users):
             if not suppressStdoutMsgs:
               entityModifierNewValueKeyValueActionPerformed(entityValueList, Act.MODIFIER_TO, filename, my_line[0], my_line[1], j, jcount)
             break
-          except (IOError, httplib2.HttpLib2Error) as e:
+          except (IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
             entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, filename, str(e), j, jcount)
           except googleapiclient.http.HttpError as e:
             mg = HTTP_ERROR_PATTERN.match(str(e))
@@ -75132,7 +75159,7 @@ def updatePhoto(users):
       downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
       done = False
       while not done:
-        _, done = downloader.next_chunk()
+        _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       fb.seek(0)
       image_data = fb.read()
       fb.close()
@@ -82479,7 +82506,7 @@ def getNoteAttachments(users):
           downloadOK = False
           try:
             while not done:
-              status, done = downloader.next_chunk()
+              status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
               if status.progress() < 1.0:
                 entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', k, kcount)
             entityModifierNewValueActionPerformed(entityValueList, Act.MODIFIER_TO, localFilename, k, kcount)
@@ -82492,7 +82519,10 @@ def getNoteAttachments(users):
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, mg.group(1), k, kcount)
             else:
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, str(e), k, kcount)
-          closeFile(f, True)
+          if downloadOK:
+            closeFile(f, True)
+          else:
+            _removePartialDownload(f, localFilename)
           if downloadOK and parentSpecified:
             body['name'] = filename
             body['mimeType'] = mimeType
