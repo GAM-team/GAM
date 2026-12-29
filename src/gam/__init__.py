@@ -45600,6 +45600,14 @@ def md5MatchesFile(filename, expected_md5, j=0, jcount=0):
   except IOError as e:
     systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, e))
 
+# A partial download left under the real name would be taken for a complete one
+def _removePartialDownload(f, filename):
+  closeFile(f)
+  try:
+    os.remove(filename)
+  except OSError:
+    pass
+
 def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None, zipToStdout=False, j=0, jcount=0):
   if not zipToStdout:
     localFilename = cleanFilepath(localFilename)
@@ -45631,7 +45639,9 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
       closeFile(f, True)
     if expectedMd5 and not md5MatchesFile(localFilename, expectedMd5):
       systemErrorExit(FILE_ERROR_RC, fileErrorMessage('write', localFilename, Msg.CORRUPT_FILE))
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    if not zipToStdout:
+      _removePartialDownload(f, localFilename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityModifierNewValueActionFailedWarning([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, localFilename, mg.group(1) if mg else str(e), j, jcount)
 
@@ -45761,7 +45771,8 @@ def doDownloadCloudStorageFile():
       _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     entityModifierNewValueActionPerformed([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, filename)
     closeFile(f, True)
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    _removePartialDownload(f, filename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityActionFailedWarning([Ent.CLOUD_STORAGE_FILE, bucketObject], mg.group(1) if mg else str(e))
 
@@ -82498,7 +82509,10 @@ def getNoteAttachments(users):
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, mg.group(1), k, kcount)
             else:
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, str(e), k, kcount)
-          closeFile(f, True)
+          if downloadOK:
+            closeFile(f, True)
+          else:
+            _removePartialDownload(f, localFilename)
           if downloadOK and parentSpecified:
             body['name'] = filename
             body['mimeType'] = mimeType
