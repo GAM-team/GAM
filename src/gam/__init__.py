@@ -5737,6 +5737,20 @@ def getAPIService(api, httpObj):
   service._http = httpObj
   return service
 
+class _RefreshCache():
+  """Read nothing from an HTTP cache so that a damaged entry is fetched again and overwritten."""
+  def __init__(self, cache):
+    self.cache = cache
+
+  def get(self, _key):
+    return None
+
+  def set(self, key, value):
+    self.cache.set(key, value)
+
+  def delete(self, key):
+    self.cache.delete(key)
+
 def getService(api, httpObj):
   hasLocalJSON = API.hasLocalJSON(api)
   api, version, v2discovery = API.getVersion(api)
@@ -5747,6 +5761,9 @@ def getService(api, httpObj):
     return service
   if not hasLocalJSON:
     triesLimit = 3
+# An authorized HTTP object holds the HTTP object with the cache
+    cacheHttpObj = getattr(httpObj, 'http', httpObj)
+    httpCache = cacheHttpObj.cache
     for n in range(1, triesLimit+1):
       try:
         if api not in GM.Globals[GM.DEVELOPER_PREVIEW_APIS] or not GC.Values[GC.DEVELOPER_PREVIEW_API_KEY]:
@@ -5761,14 +5778,18 @@ def getService(api, httpObj):
         GM.Globals[GM.CURRENT_API_SERVICES][api][version] = service._rootDesc.copy()
         if GM.Globals[GM.CACHE_DISCOVERY_ONLY]:
           clearServiceCache(service)
+        cacheHttpObj.cache = httpCache
         return service
       except googleapiclient.errors.UnknownApiNameOrVersion as e:
         systemErrorExit(GOOGLE_API_ERROR_RC, Msg.UNKNOWN_API_OR_VERSION.format(str(e), __author__))
       except (googleapiclient.errors.InvalidJsonError, KeyError, ValueError) as e:
         if n != triesLimit:
+# A damaged cached copy would be read again by every retry and by every later command
+          if httpCache is not None:
+            cacheHttpObj.cache = _RefreshCache(httpCache)
           waitOnFailure(n, triesLimit, INVALID_JSON_RC, str(e))
           continue
-        systemErrorExit(INVALID_JSON_RC, str(e))
+        invalidDiscoveryJsonExit(f'{api}-{version}', str(e))
       except (http.client.HTTPException, OSError, googleapiclient.errors.HttpError) as e:
         if _isTLSHandshakeConfigError(e):
           handleServerError(e)
