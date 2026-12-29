@@ -773,6 +773,9 @@ def ClientAPIAccessDeniedExit(errMsg=None):
     systemErrorExit(API_ACCESS_DENIED_RC, None)
   else:
     stderrErrorMsg(errMsg)
+# This is an Admin console setting, reauthenticating does not change it
+    if 'disabled external directory sharing' in str(errMsg):
+      systemErrorExit(API_ACCESS_DENIED_RC, None)
     systemErrorExit(API_ACCESS_DENIED_RC, Msg.REAUTHENTICATION_IS_NEEDED)
 
 def SvcAcctAPIAccessDenied():
