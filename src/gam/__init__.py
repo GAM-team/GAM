@@ -8477,7 +8477,8 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
       checkResult(Ent.RECIPIENT, message['To'])
       checkResult(Ent.RECIPIENT_CC, ccRecipients)
       checkResult(Ent.RECIPIENT_BCC, bccRecipients)
-    except smtplib.SMTPException as e:
+# OSError includes SMTPException as well as a server that cannot be reached or fails TLS
+    except OSError as e:
       entityActionFailedWarning([Ent.RECIPIENT, msgTo, Ent.MESSAGE, msgSubject], str(e), i, count)
     if server:
       try:
