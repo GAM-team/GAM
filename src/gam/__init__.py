@@ -308,9 +308,10 @@ REFRESH_EXPIRY = '1970-01-01T00:00:01Z'
 REPLACE_GROUP_PATTERN = re.compile(r'\\(\d+)')
 UNKNOWN = 'Unknown'
 
-# Queries
 # A download chunk is retried, with backoff, after a dropped connection, rate limit or server error
 DOWNLOAD_CHUNK_RETRIES = 5
+
+# Queries
 ME_IN_OWNERS = "'me' in owners"
 ME_IN_OWNERS_AND = ME_IN_OWNERS+" and "
 AND_ME_IN_OWNERS = " and "+ME_IN_OWNERS
@@ -6194,6 +6195,10 @@ def callGDataPages(service, function,
     if 'url_params' in kwargs:
       kwargs['url_params'].pop('start-index', None)
 
+HTTP_STATUS_RETRY_REASONS = {
+  '429': GAPI.RATE_LIMIT_EXCEEDED, '500': GAPI.BACKEND_ERROR, '502': GAPI.BAD_GATEWAY,
+  '503': GAPI.BACKEND_ERROR, '504': GAPI.GATEWAY_TIMEOUT}
+
 def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True):
   def makeErrorDict(code, reason, message):
     return {'error': {'code': code, 'errors': [{'reason': reason, 'message': message}]}}
@@ -6245,6 +6250,11 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
       error = makeErrorDict(404, GAPI.BAD_REQUEST, lContent)
     elif retryOnHttpError:
       return (-1, None, eContent)
+# Still failing after the quick retries: a server or rate limit error without the usual JSON,
+# such as an HTML error page or an empty body, gets the normal reason and backoff
+    elif e.resp['status'] in HTTP_STATUS_RETRY_REASONS:
+      status = e.resp['status']
+      error = makeErrorDict(int(status), HTTP_STATUS_RETRY_REASONS[status], lContent.strip()[:200] or f'HTTP {status}')
     elif softErrors:
       stderrErrorMsg(eContent)
       return (0, None, None)
