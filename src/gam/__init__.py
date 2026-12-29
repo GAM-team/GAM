@@ -68950,6 +68950,10 @@ def transferDrive(users):
 #            return
       entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName], j, jcount)
 
+  def _removedWithParent(childEntryInfo):
+# Access inherited from a folder can't be deleted on the item, it goes when it is removed from the folder
+    return any(parentId in accessRemovedIds for parentId in childEntryInfo.get('parents', []))
+
   def _manageRoleRetention(childEntry, i, count, j, jcount, atSelectTop):
     def _setTargetInsertBody(permission):
       return {'role': permission['role'], 'type': 'user', 'emailAddress': targetUser}
@@ -68977,9 +68981,14 @@ def transferDrive(users):
                      throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.PERMISSION_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
                      fileId=childFileId, permissionId=sourcePermissionId, body=ownerRetainRoleBody, fields='')
         else:
-          callGAPI(targetDrive.permissions(), 'delete',
-                   throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
-                   fileId=childFileId, permissionId=sourcePermissionId)
+          try:
+            callGAPI(targetDrive.permissions(), 'delete',
+                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
+                     fileId=childFileId, permissionId=sourcePermissionId)
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, ownerRetainRoleBody['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -69035,6 +69044,10 @@ def transferDrive(users):
                      fileId=childFileId, permissionId=sourcePermissionId)
           except GAPI.permissionNotFound:
             pass
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, sourceUpdateRole['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -69328,6 +69341,8 @@ def transferDrive(users):
                         fields='storageQuota,user(permissionId)')
       sourceDriveSize = int(result['storageQuota']['usageInDrive'])
       sourcePermissionId = result['user']['permissionId']
+# Items where the source user no longer has access
+      accessRemovedIds = set()
       sourceRootId = callGAPI(sourceDrive.files(), 'get',
                               throwReasons=GAPI.DRIVE_USER_THROW_REASONS,
                               fileId=ROOT, fields='id')['id']
