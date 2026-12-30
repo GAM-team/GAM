@@ -7129,7 +7129,7 @@ gam <UserTypeEntity> create|add drivefile
         [stripnameprefix <String>] [noduplicate]
         [timestamp [<Boolean>]] [timeformat <DateTimeFormat>]
         <DriveFileCreateAttribute>*
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> currenttime|<String>)*) |
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*) |
          (returnidonly|returnlinkonly|returneditlinkonly|showdetails)]
 
 <DriveFileUpdateAttribute> ::=

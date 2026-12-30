@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.57.06'
+__version__ = '7.58.00'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -1989,10 +1989,6 @@ def getStringWithCRsNLsOrFile():
     return getStringOrFile(Cmd.Previous().strip().lower().replace('_', ''), minLen=0)
   return (unescapeCRsNLs(getString(Cmd.OB_STRING, minLen=0)), UTF8, False)
 
-def getAddCSVData(addCSVData):
-  k = getString(Cmd.OB_STRING)
-  addCSVData[k] = getString(Cmd.OB_STRING, minLen=0)
-
 def todaysDate():
   return arrow.Arrow(GM.Globals[GM.DATETIME_NOW].year, GM.Globals[GM.DATETIME_NOW].month, GM.Globals[GM.DATETIME_NOW].day,
                      tzinfo=GC.Values[GC.TIMEZONE])
@@ -2001,6 +1997,12 @@ def todaysTime():
   return arrow.Arrow(GM.Globals[GM.DATETIME_NOW].year, GM.Globals[GM.DATETIME_NOW].month, GM.Globals[GM.DATETIME_NOW].day,
                      GM.Globals[GM.DATETIME_NOW].hour, GM.Globals[GM.DATETIME_NOW].minute,
                      tzinfo=GC.Values[GC.TIMEZONE])
+
+def getAddCSVData(addCSVData):
+  k = getString(Cmd.OB_STRING)
+  addCSVData[k] = getString(Cmd.OB_STRING, minLen=0)
+  if addCSVData[k].lower() == 'currenttime':
+    addCSVData[k] = ISOformatTimeStamp(todaysTime())
 
 def getDelta(argstr, pattern):
   if argstr == 'NOW':
@@ -13178,8 +13180,10 @@ def _getCurrentProjectId():
 
 GAM_PROJECT_FILTER = 'id:gam-project-*'
 PROJECTID_FILTER_REQUIRED = '<ProjectIDEntity>'
-PROJECTS_CREATESVCACCT_OPTIONS = {'saname', 'sadisplayname', 'sadescription', 'algorithm', 'localkeysize', 'validityhours',
-                                  'yubikey', 'yubikey_pin', 'yubikey_slot', 'yubikey_serialnumber'}
+PROJECTS_CREATESVCACCT_OPTIONS = {'saname', 'sadisplayname', 'sadescription',
+                                  'algorithm', 'localkeysize', 'validityhours', 'yubikey',
+                                  'yubikeypin', 'yubikeyslot', 'yubikeyserialnumber',
+                                  'yubikey_pin', 'yubikey_slot', 'yubikey_serialnumber'}
 PROJECTS_DELETESVCACCT_OPTIONS = {'saemail', 'saname', 'sauniqueid'}
 PROJECTS_PRINTSHOW_OPTIONS = {'showsakeys', 'showiampolicies', 'onememberperrow', 'states', 'todrive', 'delimiter', 'formatjson', 'quotechar'}
 

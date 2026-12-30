@@ -1,3 +1,10 @@
+7.58.00
+
+Several service account key fixes thanks to @truthsolo.
+
+In all commands that accept `addcsvdata <FieldName> <String>`, if `<String>` is `currenttime`,
+it will be replaced with the time that the command was initiated.
+
 7.57.06
 
 Innumerable bug/documentation fixes thanks to @gurugabe.
