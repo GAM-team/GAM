@@ -217,14 +217,35 @@ var
 
 // The codes: 0 = stay where it is, 1 = move to the ProgramData folder, 2 = move to the personal folder
 
-// True when Name is a file or folder that comes with GAM itself (not one of the user's own files)
-function IsProgramItem(Name: String): Boolean;
+// True when Name was put there by the installer
+function IsInstalledItem(Name: String): Boolean;
 var
   L: String;
 begin
   L := Lowercase(Name);
   Result := (L = 'gam.exe') or (L = 'lib') or (L = 'license') or (L = 'gamcommands.txt') or (L = 'gamupdate.txt') or
             (L = 'cacerts.pem') or (L = 'gam-setup.bat') or (Copy(L, 1, 5) = 'unins');
+end;
+
+// True when Name is one of the files GAM keeps its sign-in and settings in
+function IsCredentialFile(Name: String): Boolean;
+var
+  L: String;
+begin
+  L := Lowercase(Name);
+  Result := (L = 'oauth2.txt') or (L = 'oauth2service.json') or (L = 'client_secrets.json');
+end;
+
+// Everything that belongs to GAM: it is never listed, moved or counted as one of the user's own files
+function IsProgramItem(Name: String): Boolean;
+var
+  L: String;
+begin
+  L := Lowercase(Name);
+  Result := IsInstalledItem(L) or IsCredentialFile(L) or (L = 'oauth2.txt.lock') or (L = 'gam.cfg') or
+            (L = 'gam.cfg.before-move') or (L = 'gamcache') or (L = 'lastupdatecheck.txt') or (L = 'extra-args.txt') or
+            (L = 'allcache.txt') or (L = 'nocache.txt') or (L = 'nobrowser.txt') or (L = 'noshorturls.txt') or
+            (L = 'notdemail.txt') or (L = 'enabledasa.txt') or (L = 'debug.gam');
 end;
 
 // Put the names of everything in Dir that is not part of GAM itself into List
@@ -642,13 +663,130 @@ begin
   SummaryMemo.ScrollBars := ssVertical;
 end;
 
+// ---- keeping GAM in the old folder, hardened ----
+const
+  CHOICE_KEY = 'SOFTWARE\GAM7';
+  CHOICE_VALUE = 'KeptInDriveRoot';
+
+var
+  KeepPage: TInputOptionWizardPage;
+
+function WasKeptInDriveRoot(): Boolean;
+var
+  Value: Cardinal;
+begin
+  Result := RegQueryDWordValue(HKEY_LOCAL_MACHINE, CHOICE_KEY, CHOICE_VALUE, Value) and (Value = 1);
+end;
+
+// An all-users install into the drive root folder is locked down, unless /HARDEN=NO was given
+function Hardening(): Boolean;
+begin
+  Result := IsAdminInstallMode() and IsOldDefaultDir(RemoveBackslashUnlessRoot(WizardDirValue())) and
+            (CompareText(ExpandConstant('{param:HARDEN|yes}'), 'no') <> 0);
+end;
+
+// The account that keeps write access to its own files: the person running setup
+function SetupAccount(): String;
+var
+  Name: String;
+begin
+  Name := GetEnv('USERNAME');
+  if (Name = '') or (Copy(Name, Length(Name), 1) = '$') then
+    Result := ''
+  else
+    Result := GetEnv('USERDOMAIN') + '\' + Name;
+end;
+
+// Only administrators can change the folder and the GAM program. The user's own files and folders stay writable
+// by the person running setup, and only they and administrators can read the sign-in files.
+procedure HardenFolder(Dir: String);
+var
+  FindRec: TFindRec;
+  Item, Ext, Account: String;
+  Failed: Integer;
+  IsDir: Boolean;
+begin
+  Account := SetupAccount();
+  Failed := 0;
+  if not RunIcacls('"' + Dir + '" /setowner *S-1-5-32-544') then
+    Failed := Failed + 1;
+  if not RunIcacls('"' + Dir + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX') then
+    Failed := Failed + 1;
+  if FindFirst(Dir + '\*', FindRec) then
+  begin
+    try
+      repeat
+        // Links could lead anywhere and are never followed
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') and ((FindRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) = 0) then
+        begin
+          Item := '"' + Dir + '\' + FindRec.Name + '"';
+          IsDir := (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0;
+          Ext := Lowercase(ExtractFileExt(FindRec.Name));
+          if IsInstalledItem(FindRec.Name) then
+          begin
+            // Drop any permission somebody added to a program file
+            if not RunIcacls(Item + ' /setowner *S-1-5-32-544 /T /L /C /Q') then
+              Failed := Failed + 1;
+            if not RunIcacls(Item + ' /reset /T /L /C /Q') then
+              Failed := Failed + 1;
+          end
+          else if IsCredentialFile(FindRec.Name) then
+          begin
+            if not RunIcacls(Item + ' /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F') then
+              Failed := Failed + 1;
+            if (Account <> '') and not RunIcacls(Item + ' /grant "' + Account + ':M"') then
+              Failed := Failed + 1;
+          end
+          // A library next to gam.exe would be loaded by it, so those never become writable
+          else if (Account <> '') and (Ext <> '.exe') and (Ext <> '.dll') and (Ext <> '.pyd') then
+          begin
+            if IsDir then
+            begin
+              if not RunIcacls(Item + ' /grant "' + Account + ':(OI)(CI)M"') then
+                Failed := Failed + 1;
+            end
+            else if not RunIcacls(Item + ' /grant "' + Account + ':M"') then
+              Failed := Failed + 1;
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+  if Failed > 0 then
+  begin
+    Log('Hardening ' + Dir + ' failed for ' + IntToStr(Failed) + ' step(s)');
+    SuppressibleMsgBox('GAM was installed, but ' + Dir + ' could not be completely locked down. Check its permissions.',
+                       mbError, MB_OK, IDOK);
+  end;
+end;
+
+procedure CreateKeepPage();
+var
+  Dir: String;
+begin
+  KeepPage := CreateInputOptionPage(wpLicense, 'Where GAM lives', 'Choose the folder for the GAM program.',
+    'Either way, only administrators will be able to change the GAM program.' + #13#10#13#10 +
+    'Keeping ' + ExpandConstant('{sd}\GAM7') + ' means scripts that use its full path keep working. Your own files and ' +
+    'folders there stay writable by you only. If GAM also keeps oauth2.txt or gam.cfg in that folder, GAM will then ' +
+    'need a Run as administrator window.', True, False);
+  KeepPage.Add('Move GAM to Program Files (recommended)');
+  KeepPage.Add('Keep GAM in ' + ExpandConstant('{sd}\GAM7') + ' and harden it');
+  Dir := ExpandConstant('{param:DIR|}');
+  if WasKeptInDriveRoot() or ((Dir <> '') and IsOldDefaultDir(RemoveBackslashUnlessRoot(Dir))) then
+    KeepPage.SelectedValueIndex := 1
+  else
+    KeepPage.SelectedValueIndex := 0;
+end;
+
 procedure InitializeWizard();
 var
   Mode, Folder, Plan, Item, CodeName: String;
   P, E, Code, I: Integer;
 begin
   // A folder given on the command line with /DIR= is used as it is
-  if (ExpandConstant('{param:DIR|}') = '') and IsOldDefaultDir(PreviousInstallDir()) then
+  if (ExpandConstant('{param:DIR|}') = '') and IsOldDefaultDir(PreviousInstallDir()) and not WasKeptInDriveRoot() then
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7');
   ChoiceNames := TStringList.Create;
   ChoiceCodes := TStringList.Create;
@@ -713,12 +851,15 @@ begin
     end;
   end;
   CreateDataPages();
+  CreateKeepPage();
 end;
 
 // Show the pages only when there is something to choose about
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
+  if PageID = KeepPage.ID then
+    Result := not IsOldDefaultDir(PreviousInstallDir());
   if (PageID = DataPage.ID) or (PageID = SummaryPage.ID) then
     Result := not NeedDataChoice();
 end;
@@ -771,6 +912,13 @@ var
   UsePD, UsePersonal: Boolean;
 begin
   Result := True;
+  if (CurPageID = KeepPage.ID) and (not WizardSilent) then
+  begin
+    if KeepPage.SelectedValueIndex = 1 then
+      WizardForm.DirEdit.Text := PreviousInstallDir()
+    else
+      WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7');
+  end;
   // A silent install never shows these pages; its choice comes only from /OLDFILES= and /OLDFILESDIR=
   if (CurPageID = DataPage.ID) and (not WizardSilent) then
   begin
@@ -1333,6 +1481,18 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if (CurStep = ssInstall) and Hardening() then
+    // lib holds only GAM's own files; starting empty removes anything somebody else put in it
+    DelTree(ExpandConstant('{app}\lib'), True, True, True);
   if CurStep = ssPostInstall then
+  begin
     MoveOldFiles();
+    if Hardening() then
+    begin
+      HardenFolder(ExpandConstant('{app}'));
+      RegWriteDWordValue(HKEY_LOCAL_MACHINE, CHOICE_KEY, CHOICE_VALUE, 1);
+    end
+    else if IsAdminInstallMode() then
+      RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, CHOICE_KEY);
+  end;
 end;
