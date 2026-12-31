@@ -391,7 +391,7 @@ begin
   if Code = 1 then
     Result := 'move to the ProgramData folder'
   else if Code = 2 then
-    Result := 'move to the personal folder'
+    Result := 'move to your LocalAppData folder'
   else
     Result := 'stay where it is';
 end;
@@ -512,13 +512,13 @@ function PDText(): String;
 begin
   Result := 'ITEMS MOVED TO THE PROGRAMDATA FOLDER (' + PDDir + ')' + #13#10 +
             '- ProgramData is shared by every user of this PC. All users can READ what is moved there, credentials included. Only administrators can add or change files there. The folder must be new or empty.' + #13#10 +
-            '- So GAM run by a standard user cannot save changes to a gam.cfg or oauth2.txt kept there. Keep GAMConfig in the personal folder unless GAM is only run as an administrator.' + #13#10 +
+            '- So GAM run by a standard user cannot save changes to a gam.cfg or oauth2.txt kept there. Keep GAMConfig in your LocalAppData folder unless GAM is only run as an administrator.' + #13#10 +
             '- Moved files take the permissions of the new folder, not the old ones.' + #13#10;
 end;
 
 function PersonalText(): String;
 begin
-  Result := 'ITEMS MOVED TO THE PERSONAL FOLDER (' + PersonalDir + ')' + #13#10 +
+  Result := 'ITEMS MOVED TO YOUR LOCALAPPDATA FOLDER (' + PersonalDir + ')' + #13#10 +
             '- Only the person who owns the profile, and administrators, can use these files by default. Other users of this PC, and other accounts that run GAM, cannot reach them.' + #13#10 +
             '- Moved files take the permissions of the new folder, not the old ones.' + #13#10 +
             '- Do not choose a folder that OneDrive syncs, because your credentials would be uploaded.' + #13#10;
@@ -635,7 +635,7 @@ var
   Dir: String;
 begin
   Dir := PersonalEdit.Text;
-  if BrowseForFolder('Choose the personal folder for your GAM files', Dir, True) then
+  if BrowseForFolder('Choose your own folder for your GAM files', Dir, True) then
     PersonalEdit.Text := Dir;
 end;
 
@@ -680,7 +680,7 @@ begin
   DestCombo.Width := Wide - ScaleX(80) - BrowseWide - ScaleX(8);
   DestCombo.Items.Add('Stay where it is');
   DestCombo.Items.Add('Move to the ProgramData folder');
-  DestCombo.Items.Add('Move to the personal folder');
+  DestCombo.Items.Add('Move to your LocalAppData folder');
   DestCombo.ItemIndex := 0;
   DestCombo.OnChange := @DestChanged;
 
@@ -709,7 +709,7 @@ begin
   PDBrowse.Caption := 'Browse...';
   PDBrowse.OnClick := @PDBrowseClick;
 
-  PersonalLabel := MakeLabel(DataPage, ScaleY(222), Wide, 'Personal folder (yours; not in a OneDrive folder):');
+  PersonalLabel := MakeLabel(DataPage, ScaleY(222), Wide, 'Your LocalAppData folder (your files only):');
   PersonalEdit := TNewEdit.Create(DataPage);
   PersonalEdit.Parent := DataPage.Surface;
   PersonalEdit.Left := 0;
@@ -886,7 +886,7 @@ begin
   ShownCodes := TStringList.Create;
   // The ProgramData folder, and the personal folder: the profile of the person running setup, outside the OneDrive folders
   PDDir := ExpandConstant('{commonappdata}\GAM7');
-  PersonalDir := ExpandConstant('{%USERPROFILE}\GAM7Data');
+  PersonalDir := ExpandConstant('{localappdata}\GAM7');
   // Command line choices; the wizard shows them as the starting choice
   SilentCode := 0;
   Mode := Lowercase(ExpandConstant('{param:OLDFILES|leave}'));

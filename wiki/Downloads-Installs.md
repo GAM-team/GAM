@@ -110,7 +110,7 @@ the installer to move it. When there are such files the installer lists them and
 * Move to the ProgramData folder (`C:\ProgramData\GAM7`). All users of the computer can read what is moved there,
   credentials included, and only administrators can add or change files there, so GAM run by a standard user cannot
   save anything there. The folder must be new or empty.
-* Move to a personal folder (a folder in the profile of the user running the installer). By default only that user and
+* Move to your LocalAppData folder (`%LOCALAPPDATA%\GAM7` of the user running the installer). By default only that user and
   administrators can use the files. Do not choose a folder that OneDrive syncs.
 
 Both folders can be changed on the page. They cannot be under Program Files or inside `C:\GAM7`.
