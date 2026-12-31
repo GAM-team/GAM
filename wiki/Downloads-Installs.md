@@ -89,6 +89,9 @@ The installer puts GAM in `C:\Program Files\GAM7`, where only administrators can
 When it finds a GAM that was installed in `C:\GAM7` it uninstalls that one, removes `C:\GAM7` from the system Path and
 installs the new one. To keep GAM in `C:\GAM7`, run the installer with `/DIR="C:\GAM7"`.
 
+The installer can also install for only the current user, without touching any of the above; see
+[How to Install GAM7](How-to-Install-GAM7).
+
 The uninstall removes only the files the old installer put there. Anything of yours that is in `C:\GAM7`, for example
 GAMWork, GAMConfig, oauth2.txt, oauth2service.json, gam.cfg, batch files or CSV files, is left alone unless you tell
 the installer to move it. When there are such files the installer lists them and lets you choose for each item:

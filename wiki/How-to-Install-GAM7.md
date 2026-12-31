@@ -568,6 +568,24 @@ gamteam@server:/Users/gamteam$
 
 ## Windows
 
+### Install for all users or only for yourself
+
+The Windows installer (`gam-<version>-windows-<arch>.exe`) asks which kind of install you want.
+
+| Choice | Folder | Path that is updated | Needs administrator rights |
+| --- | --- | --- | --- |
+| All users | %ProgramFiles%\GAM7 | System | Yes |
+| Just me | %LOCALAPPDATA%\Programs\GAM7 | User | No |
+
+For deployments, choose on the command line. A first-time silent install needs `/ALLUSERS` or `/CURRENTUSER`
+(or `/SUPPRESSMSGBOXES`), otherwise the installer stops to ask. Upgrades reuse the earlier choice.
+```
+gam-<version>-windows-<arch>.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS
+gam-<version>-windows-<arch>.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER
+```
+Organizations that use AppLocker or similar rules may block programs that run from AppData.
+The all-users copy, if there is one, is found first when you type `gam`.
+
 In these examples, your Google Super admin is shown as gamteam@domain.com; replace with the
 actual email adddress.
 

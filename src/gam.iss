@@ -13,10 +13,15 @@ AppId={{D86B52B2-EFE9-4F9D-8BA3-9D84B9B2D319}
 AppName=GAM7
 AppVersion={#AppVersion}
 AppPublisher=GAM Team - google-apps-manager@googlegroups.com
-; Program Files only lets administrators change the files, and this folder is on the system PATH
+; All users: Program Files (only administrators can change the files; the folder is on the system PATH)
+; Just me: {autopf} is %LOCALAPPDATA%\Programs, and the folder goes on the user PATH
 DefaultDirName={autopf}\GAM7
 LicenseFile=dist\gam\gam7\LICENSE
+; Install for all users by default, but let the person choose "just me".
+; Command line: /ALLUSERS or /CURRENTUSER. A first-time silent install needs one of these
+; (or /SUPPRESSMSGBOXES), otherwise Setup stops to ask. Upgrades reuse the earlier choice.
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog commandline
 ChangesEnvironment=yes
 SignedUninstaller=yes
 
@@ -51,7 +56,8 @@ Source: "dist\gam\gam7\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Registry]
 ; --- 6. PATH ENVIRONMENT VARIABLE ---
-Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; \
+; HKA is HKLM for an all-users install and HKCU for a current-user install
+Root: HKA; Subkey: "{code:EnvironmentKey}"; \
     ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; \
     Check: NeedsAddPath(ExpandConstant('{app}'))
 
@@ -82,6 +88,29 @@ begin
   Result := True;
 end;
 
+function EnvironmentKey(Param: string): string;
+begin
+  if IsAdminInstallMode() then
+    Result := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+  else
+    Result := 'Environment';
+end;
+
+// The system Path is searched before the user Path, so an all-users copy hides a current-user copy
+procedure WarnIfAllUsersInstallExists();
+var
+  Msg: string;
+begin
+  if not RegKeyExists(HKEY_LOCAL_MACHINE,
+    'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{D86B52B2-EFE9-4F9D-8BA3-9D84B9B2D319}_is1') then
+    exit;
+  Msg := 'GAM7 is also installed for all users on this computer. Typing "gam" will keep running that copy ' +
+         'until an administrator uninstalls it.';
+  Log(Msg);
+  if not WizardSilent() then
+    SuppressibleMsgBox(Msg, mbInformation, MB_OK, IDOK);
+end;
+
 function InitializeSetup(): Boolean;
 begin
   // --- Architecture Warning for Emulation ---
@@ -99,7 +128,11 @@ begin
   end;
   #endif
 
-  UninstallWixMSI();
+  // Removing the old all-users MSI needs administrator rights
+  if IsAdminInstallMode() then
+    UninstallWixMSI()
+  else
+    WarnIfAllUsersInstallExists();
   Result := True; 
 end;
 
@@ -107,9 +140,7 @@ function NeedsAddPath(Param: string): boolean;
 var
   OrigPath: string;
 begin
-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
-    'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-    'Path', OrigPath)
+  if not RegQueryStringValue(HKA, EnvironmentKey(''), 'Path', OrigPath)
   then begin
     Result := True;
     exit;
@@ -129,7 +160,9 @@ const
 
 function PreviousInstallDir(): String;
 begin
-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, UNINSTALL_KEY, 'Inno Setup: App Path', Result) then
+  // Only an all-users install may move or remove the old all-users install
+  if not IsAdminInstallMode() or
+     not RegQueryStringValue(HKEY_LOCAL_MACHINE, UNINSTALL_KEY, 'Inno Setup: App Path', Result) then
     Result := ''
   else
     Result := RemoveBackslashUnlessRoot(Trim(Result));
