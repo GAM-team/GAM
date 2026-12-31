@@ -89,6 +89,11 @@ The installer puts GAM in `C:\Program Files\GAM7`, where only administrators can
 When it finds a GAM that was installed in `C:\GAM7` it uninstalls that one, removes `C:\GAM7` from the system Path and
 installs the new one.
 
+GAM is found by the installer's own record, then by a folder on the system Path that is named after GAM and holds
+gam.exe (a zip or copied install), then in `C:\GAM7`. A zip install has no uninstaller, so its program files are removed
+after the new GAM is installed. A silent upgrade moves it too, so change scripts that start `gam.exe` by its old full
+path. A GAM that was installed in a folder you chose yourself is kept there unless you choose to move it.
+
 ### Keeping GAM in C:\GAM7
 
 The installer asks whether to move to Program Files or keep `C:\GAM7`; on the command line, `/DIR="C:\GAM7"` keeps it.
@@ -102,7 +107,7 @@ The installer can also install for only the current user, without touching any o
 
 The uninstall removes only the files the old installer put there. Anything of yours that is in `C:\GAM7`, for example
 GAMWork, GAMConfig, batch files or CSV files, is left alone unless you tell
-the installer to move it. When there are such files the installer lists them and lets you choose for each item:
+the installer to move it. Every file and folder the installer did not put there is listed, and you choose for each item:
 
 * Stay where it is (the default). Nothing is changed, so nothing breaks. The item stays in `C:\GAM7`, a folder every
   signed-in user of the computer can change, and scripts that start `C:\GAM7\gam.exe` by its full path stop working
