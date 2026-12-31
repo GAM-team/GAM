@@ -755,6 +755,7 @@ The `dateheaderconverttimezone [<Boolean>]>` option converts `<SMTPDateHeader>` 
 These options are valid with `print`.
 * `convertcrnl` - In the message body, convert carriage returns to `\r` and newlines to `\n`; the default value is `csv_output_convert_cr_nl` from `gam.cfg`.
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, message attachment information is not displayed.
 * `showattachments` - Display attachment filename, MIME type and size

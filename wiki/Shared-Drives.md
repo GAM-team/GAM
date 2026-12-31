@@ -345,6 +345,7 @@ This option is only available when the command is run as an administrator.
 By default, the Google Administrator and Shared Drive name and ID values are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write Google Administrator, Shared Drive name and ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 * `returnidonly` - Display just the ID of the created Shared Drive as output
 When either of these options is chosen, no information about Shared Drive restrictions or hiding will be displayed.
 
@@ -808,7 +809,7 @@ When `oneitemperrow` is specified, each ACL is output on a separate row/line wit
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
-
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 The displayed ACL details default to the following fields:
 ```

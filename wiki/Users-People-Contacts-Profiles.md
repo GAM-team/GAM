@@ -270,6 +270,7 @@ these contact groups define the complete contact group list for the contact.
 By default, the user name and contact ID are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write user name and contact ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 * `returnidonly` - Display just the contact ID on stdout
 
 To retrieve the contact ID with `returnidonly`:
@@ -590,6 +591,7 @@ gam <UserTypeEntity> create contactgroup <PeopleContactGroupAttribute>+
 By default, the user name and contactgroup ID are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write user name and contactgroup ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 * `returnidonly` - Display just the contactgroup ID on stdout
 
 To retrieve the contactgroup ID with `returnidonly`:

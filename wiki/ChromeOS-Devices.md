@@ -479,6 +479,7 @@ gam <CrOSTypeEntity> issuecommand command <CrOSCommand>
 By default, when a Chrome command is issued, GAM outputs details of the command status as indented keywords and values.
 * `csv` - Output the details in CSV format.
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 If the final status is not reached before GAM exits, you can issue the following commands to continue checking the status.
 ```
@@ -489,6 +490,7 @@ gam <CrOSTypeEntity> getcommand commandid <CommandID>
 By default, when a Chrome command status is read, GAM outputs details of the command status as indented keywords and values.
 * `csv` - Output the details in CSV format.
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 ### Action Examples
 Remove user profile data from the device; the device will remain enrolled and connected.
@@ -661,6 +663,7 @@ otherwise, the remaining field names will appear in the order specified.
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format:
 - `formatjson` - Display the fields in JSON format.
@@ -718,6 +721,7 @@ otherwise, the remaining field names will appear in the order specified.
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format:
 - `formatjson` - Display the fields in JSON format.

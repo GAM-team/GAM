@@ -10,6 +10,13 @@ Add the `-s` option to the end of the above commands to suppress creating the `g
 
 See [Downloads-Installs-GAM7](https://github.com/GAM-team/GAM/wiki/Downloads-Installs) for Windows or other options, including manual installation
 
+7.58.00
+
+Several service account key fixes thanks to @truthsolo.
+
+In all commands that accept `addcsvdata <FieldName> <String>`, if `<String>` is `currenttime`,
+it will be replaced with the time that the command was initiated.
+
 7.57.06
 
 Innumerable bug/documentation fixes thanks to @gurugabe.

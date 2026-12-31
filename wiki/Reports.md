@@ -191,6 +191,7 @@ show the most recent activity/event; this can be useful when reporting drive act
 
 Add additional columns of data from the command line to the output.
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, a reverse chronological sort is performed on all rows across multiple users and/or event names;
 this is consistent with the behavior in the Admin console. Use option `notimesort` to suppress this sort.
@@ -286,6 +287,7 @@ Option `convertmbtogb` causes GAM to convert parameters expressed in megabytes
 
 Add additional columns of data from the command line to the output.
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 ### Example
 ```
@@ -344,6 +346,7 @@ Option `convertmbtogb` causes GAM to convert parameters expressed in megabytes
 
 Add additional columns of data from the command line to the output.
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 If no report is available for the specified date, can an earlier date be used?
 * `limitdatechanges -1' - Back up to earlier dates to find report data; this is the default.

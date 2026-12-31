@@ -139,6 +139,7 @@ Specifying both `onerowpertarget` and `suppressnoaliasrows` causes GAM to not di
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 When multiple domains are specified and a query/queries are specified, an API call is made for each domain/query combination.
 ```

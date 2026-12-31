@@ -366,6 +366,7 @@ When `oneitemperrow` is specified, each ACL is output on a separate row/line wit
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 The displayed ACL details default to the following fields:
 ```

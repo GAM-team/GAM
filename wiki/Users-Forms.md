@@ -277,6 +277,7 @@ gam <UserTypeEntity> print forms <DriveFileEntity> [todrive <ToDriveAttribute>*]
         [formatjson [quotechar <Character>]]
 ```
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, when writing CSV files, Gam uses a quote character of double quote `"`. The quote character is used to enclose columns that contain
 the quote character itself, the column delimiter (comma by default) and new-line characters. Any quote characters within the column are doubled.
@@ -321,6 +322,7 @@ gam <UserTypeEntity> print formresponses <DriveFileEntity> [todrive <ToDriveAttr
 By default, GAM displays form response details, use the `countsonly` option to get the number of responses but no response details.
 
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, GAM displays all form responses, you can filter by response time:
 * `timestamp > <Time>` - Display all form responses submitted after `<Time>`

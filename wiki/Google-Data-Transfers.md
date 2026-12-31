@@ -78,3 +78,4 @@ By default, the entries in lists of items are separated by the `csv_output_field
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.

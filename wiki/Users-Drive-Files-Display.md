@@ -766,6 +766,7 @@ these are for the most recently modified file.
 
 For print filecounts, add additional columns of data from the command line to the output:
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 See [Select files for Display file counts, list, tree](#select-files-for-display-file-counts-list-tree)
 
@@ -1327,6 +1328,7 @@ This option is special purpose and will not generally be used.
 
 Add additional columns of data from the command line to the output
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format,
 * `formatjson` - Display the fields in JSON format.
@@ -1711,6 +1713,7 @@ Use this option if you discover filenames containing these special characters; i
 
 Add additional columns of data from the command line to the output:
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, progress messages are displayed for each folder, use `noprogress` to suppress these messages.
 
@@ -1804,3 +1807,4 @@ By default, file path components are separated by `/`; use `pathdelimiter <Chara
 
 For print drivelastmodification, add additional columns of data from the command line to the output:
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.

@@ -193,6 +193,7 @@ gam create contact <ContactAttribute>+
 By default, the domain name and contact ID are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write domain name and contact ID values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 * `returnidonly` - Display just the contact ID on stdout
 
 To retrieve the contact ID with `returnidonly`:

@@ -1406,6 +1406,7 @@ By default, when an admin role is created|update, GAM displays `<RoleName>(<Role
 
 When `csv` is used, Add additional columns of data from the command line to the output.
 * `addcsvdata <FieldName> <String>`
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 ## Display administrative roles
 ```

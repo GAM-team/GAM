@@ -35,6 +35,7 @@ gam print ownership <DriveFileID>|(drivefilename <DriveFileName>) [todrive <ToDr
         [formatjson [quotechar <Character>]]
 ```
 * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+  * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 By default, Gam displays the information as columns of fields; the following option causes the output to be in JSON format.
 * `formatjson` - Display the fields in JSON format.

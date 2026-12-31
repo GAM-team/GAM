@@ -404,6 +404,7 @@ Alternatively, you can direct the output to a CSV file:
 * `csv [todrive <ToDriveAttribute>*]` - Write user, file name and id, copied file name and id
 and mimetype values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 This is most useful when copying a folder with recursion. 
 
