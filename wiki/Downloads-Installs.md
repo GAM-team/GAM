@@ -100,8 +100,8 @@ the installer to move it. When there are such files the installer lists them and
   signed-in user of the computer can change, and scripts that start `C:\GAM7\gam.exe` by its full path stop working
   because gam.exe is no longer there; scripts that just run `gam` keep working.
 * Move to the ProgramData folder (`C:\ProgramData\GAM7`). All users of the computer can read what is moved there,
-  credentials included, and only administrators can change the files setup puts there, so GAM run by a standard user
-  cannot save changes to a gam.cfg or oauth2.txt kept there.
+  credentials included, and only administrators can add or change files there, so GAM run by a standard user cannot
+  save anything there. The folder must be new or empty.
 * Move to a personal folder (a folder in the profile of the user running the installer). By default only that user and
   administrators can use the files. Do not choose a folder that OneDrive syncs.
 

@@ -335,12 +335,69 @@ begin
     Result := 'Program Files only lets administrators save files, but GAM and its users write to these folders. Choose a folder outside Program Files. Folder: ' + Dir;
 end;
 
+// ProgramData lets any user create folders in it, so someone could create the shared folder before setup does (and own
+// it), or put files in it that an administrator would later trust. Setup only uses a new or empty folder, then lets only
+// administrators change it.
+function SharedFolderProblem(Dir: String): String;
+var
+  FindRec: TFindRec;
+begin
+  Result := '';
+  if not DirExists(Dir) then
+    Exit;
+  if FindFirst(Dir, FindRec) then
+  begin
+    if (FindRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+      Result := 'The shared folder cannot be a link. Folder: ' + Dir;
+    FindClose(FindRec);
+  end;
+  if (Result = '') and FindFirst(Dir + '\*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+          Result := 'The shared folder already has files in it, and setup cannot tell who put them there. ' +
+                    'Choose a new or empty folder. Folder: ' + Dir;
+      until (Result <> '') or not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function RunIcacls(Params: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+// Administrators own it; Administrators and SYSTEM have full control; other users can only read.
+// The well-known SIDs work on every Windows language. The folder is checked again after it is locked.
+function LockSharedFolder(Dir: String): Boolean;
+var
+  Quoted: String;
+begin
+  Result := False;
+  if SharedFolderProblem(Dir) <> '' then
+    Exit;
+  if not ForceDirectories(Dir) then
+    Exit;
+  Quoted := '"' + Dir + '"';
+  Result := RunIcacls(Quoted + ' /setowner *S-1-5-32-544') and
+            RunIcacls(Quoted + ' /reset') and
+            RunIcacls(Quoted + ' /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX') and
+            (SharedFolderProblem(Dir) = '');
+end;
+
 // Checks the folders of every code that is in use; returns the first problem, or ''
 function ChoiceProblem(UsePD, UsePersonal: Boolean; OldDir, NewDir: String): String;
 begin
   Result := '';
   if UsePD then
     Result := DataDirProblem(PDDir, OldDir, NewDir);
+  if (Result = '') and UsePD then
+    Result := SharedFolderProblem(PDDir);
   if (Result = '') and UsePersonal then
     Result := DataDirProblem(PersonalDir, OldDir, NewDir);
 end;
@@ -358,7 +415,7 @@ end;
 function PDText(): String;
 begin
   Result := 'ITEMS MOVED TO THE PROGRAMDATA FOLDER (' + PDDir + ')' + #13#10 +
-            '- ProgramData is shared by every user of this PC. All users can READ what is moved there, credentials included. Only administrators can change the files setup puts there; a standard user can add new files but not change existing ones.' + #13#10 +
+            '- ProgramData is shared by every user of this PC. All users can READ what is moved there, credentials included. Only administrators can add or change files there. The folder must be new or empty.' + #13#10 +
             '- So GAM run by a standard user cannot save changes to a gam.cfg or oauth2.txt kept there. Keep GAMConfig in the personal folder unless GAM is only run as an administrator.' + #13#10 +
             '- Moved files take the permissions of the new folder, not the old ones.' + #13#10;
 end;
@@ -1081,7 +1138,7 @@ procedure MoveOldFiles();
 var
   Items, MovedNames, MovedDests, UsedDests, Left, Notes, CfgFiles: TStringList;
   I, Status: Integer;
-  AllMoved, AnyMove: Boolean;
+  AllMoved, AnyMove, SharedUsed, SharedLocked: Boolean;
   Name, Folder, Summary: String;
 begin
   if OldInstallDir = '' then
@@ -1102,10 +1159,13 @@ begin
       Exit;
     end;
     AnyMove := False;
+    SharedUsed := False;
     for I := 0 to Items.Count - 1 do
     begin
       if CodeOfItem(Items[I]) > 0 then
         AnyMove := True;
+      if CodeOfItem(Items[I]) = 1 then
+        SharedUsed := True;
     end;
     if not AnyMove then
     begin
@@ -1114,6 +1174,8 @@ begin
     end;
     AddNote(Notes, 'GAM setup moved files out of ' + OldInstallDir + ' on ' + GetDateTimeString('mm/dd/yyyy hh:nn:ss', '-', ':'));
     AddNote(Notes, '');
+    // Lock the shared folder before anything is put in it
+    SharedLocked := SharedUsed and LockSharedFolder(PDDir);
     for I := 0 to Items.Count - 1 do
     begin
       Name := Items[I];
@@ -1128,6 +1190,12 @@ begin
       begin
         Left.Add(Name);
         AddNote(Notes, 'Stays (your choice): ' + Name);
+        Continue;
+      end;
+      if (CodeOfItem(Name) = 1) and not SharedLocked then
+      begin
+        Left.Add(Name);
+        AddNote(Notes, 'Left (' + Folder + ' could not be made safe): ' + Name);
         Continue;
       end;
       if not ForceDirectories(Folder) then
