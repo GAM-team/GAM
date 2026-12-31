@@ -750,7 +750,9 @@ function WasKeptInDriveRoot(): Boolean;
 var
   Value: Cardinal;
 begin
-  Result := RegQueryDWordValue(HKEY_LOCAL_MACHINE, CHOICE_KEY, CHOICE_VALUE, Value) and (Value = 1);
+  // The choice belongs to an install; a value left behind by an uninstalled one is ignored
+  Result := RegKeyExists(HKEY_LOCAL_MACHINE, UNINSTALL_KEY) and
+            RegQueryDWordValue(HKEY_LOCAL_MACHINE, CHOICE_KEY, CHOICE_VALUE, Value) and (Value = 1);
 end;
 
 // An all-users install into the drive root folder is locked down, unless /HARDEN=NO was given
