@@ -158,19 +158,100 @@ const
   UNINSTALL_KEY = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{D86B52B2-EFE9-4F9D-8BA3-9D84B9B2D319}_is1';
   ENVIRONMENT_KEY = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
 
-function PreviousInstallDir(): String;
-begin
-  // Only an all-users install may move or remove the old all-users install
-  if not IsAdminInstallMode() or
-     not RegQueryStringValue(HKEY_LOCAL_MACHINE, UNINSTALL_KEY, 'Inno Setup: App Path', Result) then
-    Result := ''
-  else
-    Result := RemoveBackslashUnlessRoot(Trim(Result));
-end;
-
 function IsOldDefaultDir(Dir: String): Boolean;
 begin
   Result := (Dir <> '') and (CompareText(Dir, ExpandConstant('{sd}\GAM7')) = 0);
+end;
+
+var
+  FoundOldDir: String;
+  SearchedOldDir: Boolean;
+
+// A folder GAM can be moved out of: not a drive root, not under Program Files or Windows
+function IsMovableDir(Dir: String): Boolean;
+var
+  D: String;
+begin
+  D := Lowercase(AddBackslash(Dir));
+  Result := (Length(Dir) > 3) and (Pos(Lowercase(AddBackslash(ExpandConstant('{commonpf32}'))), D) <> 1) and
+            (Pos(Lowercase(AddBackslash(ExpandConstant('{commonpf}'))), D) <> 1) and
+            (Pos(Lowercase(AddBackslash(ExpandConstant('{win}'))), D) <> 1);
+end;
+
+// The first folder on the system Path that holds gam.exe and is named after GAM (a zip or copied install)
+function GamDirOnPath(): String;
+var
+  Rest, Item: String;
+  P: Integer;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'Path', Rest) then
+    Exit;
+  while (Rest <> '') and (Result = '') do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Item := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Item := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    Item := RemoveBackslashUnlessRoot(Trim(Item));
+    if CompareText(ExtractFileName(Item), 'gam.exe') = 0 then
+      Item := ExtractFileDir(Item);
+    // Only a folder named after GAM, because moving or locking a shared tools folder would break other things
+    if (Item <> '') and (Pos('gam', Lowercase(ExtractFileName(Item))) > 0) and IsMovableDir(Item) and
+       FileExists(Item + '\gam.exe') then
+      Result := Item;
+  end;
+end;
+
+// Where gam.exe is now ('' when there is none to move). Worked out once, before anything is uninstalled.
+function PreviousInstallDir(): String;
+var
+  Dir: String;
+begin
+  if not SearchedOldDir then
+  begin
+    SearchedOldDir := True;
+    FoundOldDir := '';
+    // Only an all-users install may move or remove an existing all-users GAM
+    if IsAdminInstallMode() then
+    begin
+      if RegQueryStringValue(HKEY_LOCAL_MACHINE, UNINSTALL_KEY, 'Inno Setup: App Path', Dir) then
+      begin
+        Dir := RemoveBackslashUnlessRoot(Trim(Dir));
+        if IsMovableDir(Dir) and DirExists(Dir) then
+          FoundOldDir := Dir;
+      end;
+      if FoundOldDir = '' then
+        FoundOldDir := GamDirOnPath();
+      if (FoundOldDir = '') and FileExists(ExpandConstant('{sd}\GAM7\gam.exe')) then
+        FoundOldDir := ExpandConstant('{sd}\GAM7');
+    end;
+  end;
+  Result := FoundOldDir;
+end;
+
+function IsOldDir(Dir: String): Boolean;
+begin
+  Result := (Dir <> '') and (CompareText(Dir, PreviousInstallDir()) = 0);
+end;
+
+// A zip or copied install has no uninstaller, so its program files are removed after the new GAM is installed
+procedure RemoveOldProgramFiles(Dir: String);
+begin
+  DeleteFile(Dir + '\gam.exe');
+  DelTree(Dir + '\lib', True, True, True);
+  DeleteFile(Dir + '\LICENSE');
+  DeleteFile(Dir + '\GamCommands.txt');
+  DeleteFile(Dir + '\GamUpdate.txt');
+  DeleteFile(Dir + '\cacerts.pem');
+  DeleteFile(Dir + '\gam-setup.bat');
 end;
 
 // --- 8. FILES YOU KEEP IN THE OLD FOLDER ---
@@ -236,16 +317,10 @@ begin
   Result := (L = 'oauth2.txt') or (L = 'oauth2service.json') or (L = 'client_secrets.json');
 end;
 
-// Everything that belongs to GAM: it is never listed, moved or counted as one of the user's own files
+// Everything the installer did not put there is one of the user's own files and is listed
 function IsProgramItem(Name: String): Boolean;
-var
-  L: String;
 begin
-  L := Lowercase(Name);
-  Result := IsInstalledItem(L) or IsCredentialFile(L) or (L = 'oauth2.txt.lock') or (L = 'gam.cfg') or
-            (L = 'gam.cfg.before-move') or (L = 'gamcache') or (L = 'lastupdatecheck.txt') or (L = 'extra-args.txt') or
-            (L = 'allcache.txt') or (L = 'nocache.txt') or (L = 'nobrowser.txt') or (L = 'noshorturls.txt') or
-            (L = 'notdemail.txt') or (L = 'enabledasa.txt') or (L = 'debug.gam');
+  Result := IsInstalledItem(Name);
 end;
 
 // Put the names of everything in Dir that is not part of GAM itself into List
@@ -330,7 +405,7 @@ var
 begin
   Result := False;
   OldDir := PreviousInstallDir();
-  if not IsOldDefaultDir(OldDir) then
+  if OldDir = '' then
     Exit;
   if CompareText(OldDir, RemoveBackslashUnlessRoot(WizardDirValue())) = 0 then
     Exit;
@@ -680,9 +755,16 @@ end;
 
 // An all-users install into the drive root folder is locked down, unless /HARDEN=NO was given
 function Hardening(): Boolean;
+var
+  Dir, Switch: String;
+  IsDefault: Boolean;
 begin
-  Result := IsAdminInstallMode() and IsOldDefaultDir(RemoveBackslashUnlessRoot(WizardDirValue())) and
-            (CompareText(ExpandConstant('{param:HARDEN|yes}'), 'no') <> 0);
+  Dir := RemoveBackslashUnlessRoot(WizardDirValue());
+  Switch := Lowercase(ExpandConstant('{param:HARDEN|}'));
+  IsDefault := IsOldDefaultDir(Dir);
+  // A silent upgrade of a GAM somewhere else changes its permissions only when /HARDEN=YES asks for it
+  Result := IsAdminInstallMode() and (IsDefault or IsOldDir(Dir)) and (Switch <> 'no') and
+            (IsDefault or (Switch = 'yes') or not WizardSilent());
 end;
 
 // The account that keeps write access to its own files: the person running setup
@@ -764,17 +846,22 @@ end;
 
 procedure CreateKeepPage();
 var
-  Dir: String;
+  Dir, OldDir: String;
 begin
-  KeepPage := CreateInputOptionPage(wpLicense, 'Where GAM lives', 'Choose the folder for the GAM program.',
+  OldDir := PreviousInstallDir();
+  if OldDir = '' then
+    OldDir := ExpandConstant('{sd}\GAM7');
+  KeepPage := CreateInputOptionPage(wpLicense, 'Where GAM lives', 'GAM is now in ' + OldDir + '.',
     'Either way, only administrators will be able to change the GAM program.' + #13#10#13#10 +
-    'Keeping ' + ExpandConstant('{sd}\GAM7') + ' means scripts that use its full path keep working. Your own files and ' +
-    'folders there stay writable by you only. If GAM also keeps oauth2.txt or gam.cfg in that folder, GAM will then ' +
-    'need a Run as administrator window.', True, False);
+    'Keeping ' + OldDir + ' means scripts that use its full path keep working. Your own files and folders there stay ' +
+    'writable by you only. If GAM also keeps oauth2.txt or gam.cfg in that folder, GAM will then need a Run as ' +
+    'administrator window.', True, False);
   KeepPage.Add('Move GAM to Program Files (recommended)');
-  KeepPage.Add('Keep GAM in ' + ExpandConstant('{sd}\GAM7') + ' and harden it');
+  KeepPage.Add('Keep GAM in ' + OldDir + ' and harden it');
   Dir := ExpandConstant('{param:DIR|}');
-  if WasKeptInDriveRoot() or ((Dir <> '') and IsOldDefaultDir(RemoveBackslashUnlessRoot(Dir))) then
+  // A folder somebody chose themselves is kept unless they ask to move it
+  if WasKeptInDriveRoot() or not IsOldDefaultDir(OldDir) or
+     ((Dir <> '') and IsOldDir(RemoveBackslashUnlessRoot(Dir))) then
     KeepPage.SelectedValueIndex := 1
   else
     KeepPage.SelectedValueIndex := 0;
@@ -786,8 +873,13 @@ var
   P, E, Code, I: Integer;
 begin
   // A folder given on the command line with /DIR= is used as it is
-  if (ExpandConstant('{param:DIR|}') = '') and IsOldDefaultDir(PreviousInstallDir()) and not WasKeptInDriveRoot() then
-    WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7');
+  if (ExpandConstant('{param:DIR|}') = '') and (PreviousInstallDir() <> '') then
+  begin
+    if IsOldDefaultDir(PreviousInstallDir()) and not WasKeptInDriveRoot() then
+      WizardForm.DirEdit.Text := ExpandConstant('{autopf}\GAM7')
+    else
+      WizardForm.DirEdit.Text := PreviousInstallDir();
+  end;
   ChoiceNames := TStringList.Create;
   ChoiceCodes := TStringList.Create;
   ShownNames := TStringList.Create;
@@ -859,7 +951,7 @@ function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
   if PageID = KeepPage.ID then
-    Result := not IsOldDefaultDir(PreviousInstallDir());
+    Result := PreviousInstallDir() = '';
   if (PageID = DataPage.ID) or (PageID = SummaryPage.ID) then
     Result := not NeedDataChoice();
 end;
@@ -1008,7 +1100,7 @@ begin
       Item := Copy(Rest, 1, P - 1);
       Rest := Copy(Rest, P + 1, Length(Rest));
     end;
-    if CompareText(RemoveBackslashUnlessRoot(Trim(Item)), Dir) = 0 then
+    if (CompareText(RemoveBackslashUnlessRoot(Trim(Item)), Dir) = 0) or (CompareText(Trim(Item), Dir + '\gam.exe') = 0) then
       Found := True
     else
     begin
@@ -1428,7 +1520,7 @@ begin
   OldInstallDir := '';
   OldDir := PreviousInstallDir();
   NewDir := RemoveBackslashUnlessRoot(WizardDirValue());
-  if IsOldDefaultDir(OldDir) and (CompareText(OldDir, NewDir) <> 0) then
+  if (OldDir <> '') and (CompareText(OldDir, NewDir) <> 0) then
   begin
     // Check the folders for the user's files before anything is changed
     UsePD := False;
@@ -1486,6 +1578,8 @@ begin
     DelTree(ExpandConstant('{app}\lib'), True, True, True);
   if CurStep = ssPostInstall then
   begin
+    if OldInstallDir <> '' then
+      RemoveOldProgramFiles(OldInstallDir);
     MoveOldFiles();
     if Hardening() then
     begin
