@@ -25,7 +25,7 @@ https://github.com/GAM-team/GAM/wiki
 """
 
 __author__ = 'GAM Team <google-apps-manager@googlegroups.com>'
-__version__ = '7.57.01'
+__version__ = '7.57.06'
 __license__ = 'Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)'
 
 # pylint: disable=wrong-import-position
@@ -35,16 +35,19 @@ import collections
 import configparser
 import csv
 from email.charset import add_charset, QP
-from email.generator import Generator
+from email.encoders import encode_base64
+from email.errors import HeaderParseError
+from email.generator import BytesGenerator
 from email.header import decode_header, Header
-from email import message_from_string
+from email import message_from_bytes, message_from_string
 from email.mime.application import MIMEApplication
 from email.mime.audio import MIMEAudio
 from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
+from email.mime.message import MIMEMessage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formatdate
+from email.utils import formataddr, formatdate
 from email.policy import SMTP as policySMTP
 import getpass
 import hashlib
@@ -305,6 +308,9 @@ REFRESH_EXPIRY = '1970-01-01T00:00:01Z'
 REPLACE_GROUP_PATTERN = re.compile(r'\\(\d+)')
 UNKNOWN = 'Unknown'
 
+# A download chunk is retried, with backoff, after a dropped connection, rate limit or server error
+DOWNLOAD_CHUNK_RETRIES = 5
+
 # Queries
 ME_IN_OWNERS = "'me' in owners"
 ME_IN_OWNERS_AND = ME_IN_OWNERS+" and "
@@ -437,7 +443,11 @@ mplock = None
 
 # stdin/stdout/stderr
 def readStdin(prompt):
-  return input(prompt)
+  try:
+    return input(prompt)
+  except EOFError:
+# Nothing to read, for example when run by a task scheduler
+    systemErrorExit(SYSTEM_ERROR_RC, Msg.NO_INPUT_AVAILABLE)
 
 def stdErrorExit(e):
   try:
@@ -770,6 +780,9 @@ def ClientAPIAccessDeniedExit(errMsg=None):
     systemErrorExit(API_ACCESS_DENIED_RC, None)
   else:
     stderrErrorMsg(errMsg)
+# This is an Admin console setting, reauthenticating does not change it
+    if 'disabled external directory sharing' in str(errMsg):
+      systemErrorExit(API_ACCESS_DENIED_RC, None)
     systemErrorExit(API_ACCESS_DENIED_RC, Msg.REAUTHENTICATION_IS_NEEDED)
 
 def SvcAcctAPIAccessDenied():
@@ -870,6 +883,14 @@ def entityIsNotUniqueExit(entityType, entityName, valueType, valueList, i=0, cou
                                                               [Ent.Singular(entityType), entityName, Msg.IS_NOT_UNIQUE.format(Ent.Plural(valueType), ','.join(valueList))],
                                                               currentCountNL(i, count)))
 
+def validTimeFormat(timeFormat):
+# strftime raises ValueError on Windows for a directive it does not know
+  try:
+    arrow.now().strftime(timeFormat)
+    return True
+  except ValueError:
+    return False
+
 def usageErrorExit(message, extraneous=False):
   writeStderr(Cmd.CommandLineWithBadArgumentMarked(extraneous))
   stderrErrorMsg(message)
@@ -925,6 +946,9 @@ def deprecatedCommandExit():
 # Choices is the valid set of choices that was expected
 def formatChoiceList(choices):
   choiceList = [c if c else "''" for c in choices]
+  if isinstance(choices, (set, frozenset)):
+    # A set has no fixed order (it changes from run to run), so list its members sorted
+    choiceList.sort()
   if len(choiceList) <= 5:
     return '|'.join(choiceList)
   return '|'.join(sorted(choiceList))
@@ -1717,20 +1741,9 @@ def makeOrgUnitPathRelative(path):
   return path[:-1]
 
 def encodeOrgUnitPath(path):
-# 6.22.19 - Encoding doesn't work
-# % no longer needs encoding and + is handled incorrectly in API with or without encoding
-  return path
-#  if path.find('+') == -1 and path.find('%') == -1:
-#    return path
-#  encpath = ''
-#  for c in path:
-#    if c == '+':
-#      encpath += '%2B'
-#    elif c == '%':
-#      encpath += '%25'
-#    else:
-#      encpath += c
-#  return encpath
+# The path is put into the URL as is, so '#' cut it short (the parent or a different OU was then used)
+# and '?' started the query string. '%' must be first.
+  return path.replace('%', '%25').replace('#', '%23').replace('?', '%3F').replace('+', '%2B')
 
 def getOrgUnitItem(pathOnly=False, absolutePath=True, cd=None):
   if Cmd.ArgumentsRemaining():
@@ -1867,7 +1880,7 @@ def validateREPatternSubstitution(pattern, replacement):
   try:
     re.sub(pattern, replacement, '')
     return (pattern, replacement)
-  except re.error as e:
+  except (re.error, IndexError) as e:
     Cmd.Backup()
     usageErrorExit(f'{Cmd.OB_RE_SUBSTITUTION} {Msg.ERROR}: {e}')
 
@@ -2003,18 +2016,22 @@ def getDelta(argstr, pattern):
   if sign == '-':
     delta = -delta
   baseTime = todaysDate()
-  if unit in {'h', 'm'}:
-    baseTime = baseTime.shift(hours=GM.Globals[GM.DATETIME_NOW].hour, minutes=GM.Globals[GM.DATETIME_NOW].minute)
-  if unit == 'y':
-    return baseTime.shift(days=delta*365)
-  if unit == 'w':
-    return baseTime.shift(weeks=delta)
-  if unit == 'd':
-    return baseTime.shift(days=delta)
-  if unit == 'h':
-    return baseTime.shift(hours=delta)
-  if unit == 'm':
-    return baseTime.shift(minutes=delta)
+  # A delta far outside the range of dates (for example +99999999999d) is an invalid argument, not a traceback
+  try:
+    if unit in {'h', 'm'}:
+      baseTime = baseTime.shift(hours=GM.Globals[GM.DATETIME_NOW].hour, minutes=GM.Globals[GM.DATETIME_NOW].minute)
+    if unit == 'y':
+      return baseTime.shift(days=delta*365)
+    if unit == 'w':
+      return baseTime.shift(weeks=delta)
+    if unit == 'd':
+      return baseTime.shift(days=delta)
+    if unit == 'h':
+      return baseTime.shift(hours=delta)
+    if unit == 'm':
+      return baseTime.shift(minutes=delta)
+  except (OverflowError, ValueError):
+    return None
   return baseTime
 
 DELTA_DATE_PATTERN = re.compile(r'^([+-])(\d+)([dwy])$')
@@ -2156,14 +2173,15 @@ def getTimeOrDeltaFromNow(returnDateTime=False):
         if not returnDateTime:
           return argstr.replace(' ', 'T')
         return (fullDateTime, fullDateTime.tzinfo, argstr.replace(' ', 'T'))
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError):
+        # arrow.parser.ParserError is a ValueError; so is an out of range value such as hour 25
         pass
       invalidArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
   missingArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
 
 def getRowFilterDateOrDeltaFromNow(argstr):
   argstr = argstr.strip().upper()
-  if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+  if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
     if argstr == 'NOW':
       argstr = 'TODAY'
     deltaDate = getDelta(argstr, DELTA_DATE_PATTERN)
@@ -2181,12 +2199,12 @@ def getRowFilterDateOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, OverflowError):
+  except (ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDD_FORMAT_REQUIRED)
 
 def getRowFilterTimeOrDeltaFromNow(argstr):
   argstr = argstr.strip().upper()
-  if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+  if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
     deltaTime = getDelta(argstr, DELTA_TIME_PATTERN)
     if deltaTime is None:
       return (False, DELTA_TIME_FORMAT_REQUIRED)
@@ -2202,7 +2220,7 @@ def getRowFilterTimeOrDeltaFromNow(argstr):
   try:
     arrow.get(argstr)
     return (True, argstr.replace(' ', 'T'))
-  except (arrow.parser.ParserError, OverflowError):
+  except (ValueError, OverflowError): # an hour of 25 or February 30 is a ValueError
     return (False, YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
 
 def mapQueryRelativeTimes(query, keywords):
@@ -2359,16 +2377,19 @@ def getJSON(deleteFields, allowList=False):
 #    argstr = Cmd.Current().replace(r'\\"', r'\"')
     Cmd.Advance()
     try:
-      if encoding == UTF8:
-        jsonData = json.loads(argstr)
-      else:
-        jsonData = json.loads(argstr.encode(encoding).decode(UTF8))
-    except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
+      if encoding != UTF8:
+        try:
+          argstr = argstr.encode(encoding).decode(UTF8)
+        except UnicodeError:
+# The argument was already decoded correctly, for example it has accented characters; use it as is
+          pass
+      jsonData = json.loads(argstr)
+    except (LookupError, SyntaxError, TypeError, ValueError) as e:
       Cmd.Backup()
-      usageErrorExit(f'{str(e)}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{str(e)}: {argstr}')
     if not _validJSONType(jsonData):
       Cmd.Backup()
-      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr if encoding == UTF8 else argstr.encode(encoding).decode(UTF8)}')
+      usageErrorExit(f'{Msg.FAILED_TO_PARSE_AS_JSON}: {argstr}')
   else:
     fileLocation = Cmd.Location()
     filename = getString(Cmd.OB_FILE_NAME)
@@ -2499,7 +2520,7 @@ def formatLocalTime(dateTimeStr):
     if GM.Globals[GM.CONVERT_TO_LOCAL_TIME]:
       return timestamp.astimezone(GC.Values[GC.TIMEZONE]).strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
     return timestamp.strftime(GC.Values[GC.OUTPUT_TIMEFORMAT])
-  except (arrow.parser.ParserError, OverflowError):
+  except (ValueError, OverflowError):
     return dateTimeStr
 
 def formatLocalSecondsTimestamp(timestamp):
@@ -2696,7 +2717,7 @@ def entityActionFailedWarning(entityValueList, errMessage, i=0, count=0):
 
 def entityModifierItemValueListActionFailedWarning(entityValueList, modifier, infoTypeValueList, errMessage, i=0, count=0):
   setSysExitRC(ACTION_FAILED_RC)
-  writeStdout(formatKeyValueList(Ind.Spaces(),
+  writeStderr(formatKeyValueList(Ind.Spaces(),
                                  Ent.FormatEntityValueList(entityValueList)+[f'{Act.ToPerform()} {modifier}', None]+Ent.FormatEntityValueList(infoTypeValueList)+[Act.Failed(), errMessage],
                                  currentCountNL(i, count)))
 
@@ -2727,7 +2748,8 @@ def entityActionNotPerformedWarning(entityValueList, errMessage, i=0, count=0):
                                  currentCountNL(i, count)))
 
 def entityItemValueListActionNotPerformedWarning(entityValueList, infoTypeValueList, errMessage, i=0, count=0):
-  writeStdout(formatKeyValueList(Ind.Spaces(),
+  setSysExitRC(ACTION_NOT_PERFORMED_RC)
+  writeStderr(formatKeyValueList(Ind.Spaces(),
                                  Ent.FormatEntityValueList(entityValueList)+[Act.NotPerformed(), '']+Ent.FormatEntityValueList(infoTypeValueList)+[errMessage],
                                  currentCountNL(i, count)))
 
@@ -3097,7 +3119,8 @@ def openFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, errors=None, 
             f.seek(0)
       return f
     if 'r' in mode:
-      return StringIOobject(str(sys.stdin.read()))
+# A byte order mark is skipped in files, skip it in piped data too
+      return StringIOobject(str(sys.stdin.read()).lstrip('\ufeff'))
     if 'b' not in mode:
       return sys.stdout
     return os.fdopen(os.dup(sys.stdout.fileno()), 'wb')
@@ -3132,7 +3155,7 @@ def readFile(filename, mode=DEFAULT_FILE_READ_MODE, encoding=None, newline=None,
       kwargs = setEncoding(mode, encoding)
       with open(os.path.expanduser(filename), mode, newline=newline, **kwargs) as f:
         return f.read()
-    return str(sys.stdin.read())
+    return str(sys.stdin.read()).lstrip('\ufeff')
   except (IOError, LookupError, UnicodeDecodeError, UnicodeError) as e:
     if continueOnError:
       if displayError:
@@ -3219,6 +3242,7 @@ def getGDocData(gformat):
   if jcount > 1:
     getGDocSheetDataFailedExit([Ent.USER, user], Msg.MULTIPLE_ENTITIES_FOUND.format(Ent.Plural(Ent.DRIVE_FILE), jcount, ','.join(fileIdEntity['list'])))
   fileId = fileIdEntity['list'][0]
+  f = None
   try:
     result = callGAPI(drive.files(), 'get',
                       throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -3246,7 +3270,7 @@ def getGDocData(gformat):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     f = TemporaryFile(mode='w+', encoding=UTF8)
     fb.seek(0)
     f.write(fb.read().decode(UTF8_SIG))
@@ -3288,6 +3312,7 @@ def getGSheetData():
   if not sheet:
     sys.exit(GM.Globals[GM.SYSEXITRC])
   fileId = fileIdEntity['list'][0]
+  f = None
   try:
     result = callGAPI(drive.files(), 'get',
                       throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -3311,7 +3336,7 @@ def getGSheetData():
 # Check for HTTP error or HTML error message instead of data
       if resp.status == 200 and content[0:15] != b'<!DOCTYPE html>':
         break
-      tg = HTML_TITLE_PATTERN.match(content[0:600].decode('utf-8'))
+      tg = HTML_TITLE_PATTERN.match(content[0:600].decode('utf-8', errors='replace'))
       errMsg = tg.group(1) if tg else f'{resp.status}: {resp.reason}'
       getGDocSheetDataRetryWarning([Ent.USER, user, Ent.SPREADSHEET, result['name'], sheetEntity['sheetType'], sheetEntity['sheetValue']], errMsg, n, triesLimit)
       time.sleep(20)
@@ -3379,7 +3404,7 @@ def getStorageFileData(gcsformat, returnData=True):
     downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     fb.seek(0)
     if returnData:
       data = fb.read().decode(UTF8)
@@ -3395,6 +3420,28 @@ def getStorageFileData(gcsformat, returnData=True):
     getGDocSheetDataFailedExit([Ent.CLOUD_STORAGE_FILE, bucketObject], mg.group(1) if mg else str(e))
 
 # <CSVFileInput>
+class CSVRowReader(csv.DictReader):
+  """DictReader that reports a bad byte or a bad row while reading the rows as a file error.
+
+  The header is read when the reader is created and errors there were already reported, but the rest of the
+  file is decoded as the rows are read, so a character that is not valid in the chosen character set (for example an
+  accented letter saved by Excel as ANSI) in a later row raised UnicodeDecodeError and printed a Python traceback.
+  """
+  filename = ''
+
+  def __next__(self):
+    try:
+      return super().__next__()
+    except (csv.Error, UnicodeError) as e:
+      csvFileErrorExit(self.filename, e)
+
+def csvFileErrorExit(filename, e):
+  errMsg = str(e)
+  if isinstance(e, UnicodeDecodeError):
+# Excel saves "CSV (Comma delimited)" files in the Windows character set, not UTF-8
+    errMsg += '. Use charset <Charset> to specify the character set of the file, such as charset cp1252'
+  systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, errMsg) if filename else errMsg)
+
 def openCSVFileReader(filename, fieldnames=None):
   filenameLower = filename.lower()
   if filenameLower == 'gsheet':
@@ -3434,13 +3481,15 @@ def openCSVFileReader(filename, fieldnames=None):
   if not checkArgumentPresent('endcsv') and checkArgumentPresent('fields'):
     fieldnames = shlexSplitList(getString(Cmd.OB_FIELD_NAME_LIST))
   try:
-    csvFile = csv.DictReader(f, fieldnames=fieldnames,
+# restval: a row with fewer columns than the header gets '' for the missing ones, not None
+    csvFile = CSVRowReader(f, fieldnames=fieldnames, restval='',
                              delimiter=columnDelimiter,
                              escapechar='\\' if not noEscapeChar else None,
                              quotechar=quotechar)
+    csvFile.filename = filename
     return (f, csvFile, csvFile.fieldnames if csvFile.fieldnames is not None else [])
-  except (csv.Error, UnicodeDecodeError, UnicodeError) as e:
-    systemErrorExit(FILE_ERROR_RC, e)
+  except (csv.Error, TypeError, ValueError) as e:
+    csvFileErrorExit(filename, e)
 
 def incrAPICallsRetryData(errMsg, delta):
   GM.Globals[GM.API_CALLS_RETRY_DATA].setdefault(errMsg, [0, 0.0])
@@ -3688,7 +3737,8 @@ def SetGlobalVariables():
       return rowFilters
     if value.startswith('{'):
       try:
-        filterDict = json.loads(value.encode('unicode-escape').decode(UTF8))
+# Double the backslashes of the ASCII text; other characters are valid JSON as they are
+        filterDict = json.loads(re.sub(r'[\x00-\x7f]+', lambda mg: mg.group().encode('unicode-escape').decode(UTF8), value))
       except (IndexError, KeyError, SyntaxError, TypeError, ValueError) as e:
         _printValueError(sectionName, itemName, f'"{value}"', f'{Msg.FAILED_TO_PARSE_AS_JSON}: {str(e)}')
         return rowFilters
@@ -3927,7 +3977,7 @@ def SetGlobalVariables():
       return arrow.now(value).tzinfo
     try:
       return arrow.now(value).tzinfo
-    except (arrow.parser.ParserError, OverflowError, ValueError):
+    except (ValueError, OverflowError):
       _printValueError(sectionName, itemName, value, f'{Msg.EXPECTED}: {TIMEZONE_FORMAT_REQUIRED}')
       GM.Globals[GM.CONVERT_TO_LOCAL_TIME] = False
       return arrow.now('utc').tzinfo
@@ -3953,10 +4003,11 @@ def SetGlobalVariables():
 
   def _readGamCfgFile(config, fileName):
     try:
-      with open(fileName, DEFAULT_FILE_READ_MODE, encoding=GM.Globals[GM.SYS_ENCODING]) as f:
+# setEncoding accepts a UTF-8 BOM, as for the other text files that GAM reads
+      with open(fileName, DEFAULT_FILE_READ_MODE, **setEncoding(DEFAULT_FILE_READ_MODE, None)) as f:
         config.read_file(f)
     except (configparser.DuplicateOptionError, configparser.DuplicateSectionError,
-            configparser.MissingSectionHeaderError, configparser.ParsingError) as e:
+            configparser.MissingSectionHeaderError, configparser.ParsingError, UnicodeDecodeError) as e:
       systemErrorExit(CONFIG_ERROR_RC, formatKeyValueList('',
                                                           [Ent.Singular(Ent.CONFIG_FILE), fileName,
                                                            Msg.INVALID, str(e)],
@@ -3972,6 +4023,7 @@ def SetGlobalVariables():
       printKeyValueList([Ent.Singular(Ent.CONFIG_FILE), fileName, Act.PerformedName(action)])
     except IOError as e:
       stderrErrorMsg(fileErrorMessage('write', fileName, e, Ent.CONFIG_FILE))
+      setSysExitRC(FILE_ERROR_RC)
 
   def _verifyValues(sectionName, inputFilterSectionName, outputFilterSectionName):
     itemNamePattern = getREPattern() if checkArgumentPresent('variables') else None
@@ -4214,7 +4266,30 @@ def SetGlobalVariables():
     if GM.Globals[GM.PARSER].has_option(section, GC.CMDLOG_MAX__BACKUPS):
       GM.Globals[GM.PARSER].set(section, GC.CMDLOG_MAX_BACKUPS, GM.Globals[GM.PARSER].get(section, GC.CMDLOG_MAX__BACKUPS))
       GM.Globals[GM.PARSER].remove_option(section, GC.CMDLOG_MAX__BACKUPS)
+# Values that are not fully checked as they are entered are checked before they are saved,
+# an invalid value in gam.cfg makes every later command fail
+  def _checkChangedItems(secName, itemNames):
+    for itemName in sorted(itemNames):
+      varType = GC.VAR_INFO[itemName][GC.VAR_TYPE]
+      if varType == GC.TYPE_TIMEZONE:
+        _getCfgTimezone(secName, itemName)
+      elif varType == GC.TYPE_HEADERFILTER:
+        _getCfgHeaderFilter(secName, itemName)
+      elif varType == GC.TYPE_STRING:
+        value = _getCfgString(secName, itemName)
+        if itemName in TIME_FORMAT_ITEMS and value and not validTimeFormat(value):
+          _printValueError(secName, itemName, f'"{value}"', f'{Msg.EXPECTED}: <strftime format>')
+      elif varType in {GC.TYPE_STRINGLIST, GC.TYPE_HEADERFORCEREQUIRED, GC.TYPE_HEADERORDER}:
+        _getCfgStringList(secName, itemName)
+      elif varType == GC.TYPE_ROWFILTER:
+# Date and time filters are relative to the current time in the configured timezone
+        GC.Values[GC.TIMEZONE] = _getCfgTimezone(secName, GC.TIMEZONE)
+        GM.Globals[GM.DATETIME_NOW] = arrow.now(GC.Values[GC.TIMEZONE])
+        _getCfgRowFilter(secName, itemName)
+
 # config (<VariableName> [=] <Value>)* [save] [verify [variables <RESearchPattern>]]
+  TIME_FORMAT_ITEMS = [GC.OUTPUT_DATEFORMAT, GC.OUTPUT_TIMEFORMAT, GC.TODRIVE_TIMEFORMAT, GC.TODRIVE_SHEET_TIMEFORMAT]
+
   def _checkTLSCompatibility(secName, tlsMinVer, tlsMaxVer, tlsGroups, tlsNonGoogleGroups):
     if tlsMinVer == 'TLSv1_3' and tlsMaxVer == 'TLSv1_2':
       _printValueError(secName, GC.TLS_MAX_VERSION, f'"{tlsMaxVer}"', Msg.TLS_MAX_LESS_THAN_MIN.format(tlsMinVer))
@@ -4225,6 +4300,7 @@ def SetGlobalVariables():
         _printValueError(secName, GC.TLS_NON_GOOGLE_GROUPS, f'"{tlsNonGoogleGroups}"', Msg.TLS_GROUPS_NON_DEFAULT_TLS_VERSION)
 
   if checkArgumentPresent(Cmd.CONFIG_CMD):
+    changedItems = set()
     while Cmd.ArgumentsRemaining():
       if checkArgumentPresent('save'):
         pMinVer = GC.TLS_CHOICE_MAP.get(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_MIN_VERSION)).lower(), '')
@@ -4232,6 +4308,7 @@ def SetGlobalVariables():
         pGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_GROUPS)))
         pNonGoogleGroups = _normalizeTLSGroups(_stripStringQuotes(GM.Globals[GM.PARSER].get(sectionName, GC.TLS_NON_GOOGLE_GROUPS)))
         _checkTLSCompatibility(sectionName, pMinVer, pMaxVer, pGroups, pNonGoogleGroups)
+        _checkChangedItems(sectionName, changedItems)
         if status['errors']:
           sys.exit(CONFIG_ERROR_RC)
         _writeGamCfgFile(GM.Globals[GM.PARSER], GM.Globals[GM.GAM_CFG_FILE], Act.SAVE)
@@ -4248,6 +4325,11 @@ def SetGlobalVariables():
           value = TRUE if getBoolean(None) else FALSE
         elif varType == GC.TYPE_CHARACTER:
           value = getCharacter()
+# A tab, space or backslash must be escaped/quoted to survive being saved in gam.cfg and read back
+          if value == ' ':
+            value = "' '"
+          elif value == '\\' or value in '\t\r\n\f\v':
+            value = value.encode('unicode-escape').decode(UTF8)
         elif varType == GC.TYPE_CHOICE:
           value = getChoice(itemEntry[GC.VAR_CHOICES])
         elif varType == GC.TYPE_INTEGER:
@@ -4278,6 +4360,7 @@ def SetGlobalVariables():
           else:
             value = _quoteStringIfLeadingTrailingBlanks(rawStr)
         GM.Globals[GM.PARSER].set(sectionName, itemName, value)
+        changedItems.add(itemName)
   prevExtraArgsTxt = GC.Values.get(GC.EXTRA_ARGS, None)
   prevOauth2serviceJson = GC.Values.get(GC.OAUTH2SERVICE_JSON, None)
 # Assign global variables, directories, timezone first as other variables depend on them
@@ -4311,6 +4394,10 @@ def SetGlobalVariables():
       GC.Values[itemName] = _getCfgStringList(sectionName, itemName)
     elif varType == GC.TYPE_FILE:
       GC.Values[itemName] = _getCfgFile(sectionName, itemName)
+# Time formats
+  for itemName in TIME_FORMAT_ITEMS:
+    if GC.Values[itemName] and not validTimeFormat(GC.Values[itemName]):
+      _printValueError(sectionName, itemName, f'"{GC.Values[itemName]}"', f'{Msg.EXPECTED}: <strftime format>')
 # Row filters
   for itemName, itemEntry in sorted(GC.VAR_INFO.items()):
     varType = itemEntry[GC.VAR_TYPE]
@@ -4379,8 +4466,11 @@ def SetGlobalVariables():
     if GC.Values[GC.EXTRA_ARGS]:
       ea_config = configparser.ConfigParser()
       ea_config.optionxform = str
-      ea_config.read(GC.Values[GC.EXTRA_ARGS])
-      GM.Globals[GM.EXTRA_ARGS_LIST].extend(ea_config.items('extra-args'))
+      try:
+        ea_config.read(GC.Values[GC.EXTRA_ARGS])
+        GM.Globals[GM.EXTRA_ARGS_LIST].extend(ea_config.items('extra-args'))
+      except (configparser.Error, UnicodeDecodeError) as e:
+        systemErrorExit(CONFIG_ERROR_RC, fileErrorMessage('read', GC.Values[GC.EXTRA_ARGS], e))
   if prevOauth2serviceJson != GC.Values[GC.OAUTH2SERVICE_JSON]:
     GM.Globals[GM.OAUTH2SERVICE_JSON_DATA] = {}
     GM.Globals[GM.OAUTH2SERVICE_CLIENT_ID] = None
@@ -5655,6 +5745,20 @@ def getAPIService(api, httpObj):
   service._http = httpObj
   return service
 
+class _RefreshCache():
+  """Read nothing from an HTTP cache so that a damaged entry is fetched again and overwritten."""
+  def __init__(self, cache):
+    self.cache = cache
+
+  def get(self, _key):
+    return None
+
+  def set(self, key, value):
+    self.cache.set(key, value)
+
+  def delete(self, key):
+    self.cache.delete(key)
+
 def getService(api, httpObj):
   hasLocalJSON = API.hasLocalJSON(api)
   api, version, v2discovery = API.getVersion(api)
@@ -5665,6 +5769,9 @@ def getService(api, httpObj):
     return service
   if not hasLocalJSON:
     triesLimit = 3
+# An authorized HTTP object holds the HTTP object with the cache
+    cacheHttpObj = getattr(httpObj, 'http', httpObj)
+    httpCache = cacheHttpObj.cache
     for n in range(1, triesLimit+1):
       try:
         if api not in GM.Globals[GM.DEVELOPER_PREVIEW_APIS] or not GC.Values[GC.DEVELOPER_PREVIEW_API_KEY]:
@@ -5679,15 +5786,19 @@ def getService(api, httpObj):
         GM.Globals[GM.CURRENT_API_SERVICES][api][version] = service._rootDesc.copy()
         if GM.Globals[GM.CACHE_DISCOVERY_ONLY]:
           clearServiceCache(service)
+        cacheHttpObj.cache = httpCache
         return service
       except googleapiclient.errors.UnknownApiNameOrVersion as e:
         systemErrorExit(GOOGLE_API_ERROR_RC, Msg.UNKNOWN_API_OR_VERSION.format(str(e), __author__))
       except (googleapiclient.errors.InvalidJsonError, KeyError, ValueError) as e:
         if n != triesLimit:
+# A damaged cached copy would be read again by every retry and by every later command
+          if httpCache is not None:
+            cacheHttpObj.cache = _RefreshCache(httpCache)
           waitOnFailure(n, triesLimit, INVALID_JSON_RC, str(e))
           continue
-        systemErrorExit(INVALID_JSON_RC, str(e))
-      except (http.client.ResponseNotReady, OSError, googleapiclient.errors.HttpError) as e:
+        invalidDiscoveryJsonExit(f'{api}-{version}', str(e))
+      except (http.client.HTTPException, OSError, googleapiclient.errors.HttpError) as e:
         if _isTLSHandshakeConfigError(e):
           handleServerError(e)
         errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -5800,7 +5911,7 @@ def getSvcAcctCredentials(scopesOrAPI, userEmail, softErrors=False, forceOauth=F
   if isinstance(scopesOrAPI, str):
     GM.Globals[GM.CURRENT_SVCACCT_API] = scopesOrAPI
     if scopesOrAPI not in API.JWT_APIS:
-      GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES] = GM.Globals[GM.SVCACCT_SCOPES].get(scopesOrAPI, [])
+      GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES] = list(GM.Globals[GM.SVCACCT_SCOPES].get(scopesOrAPI, [])) # copy, added to below
     else:
       GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES] = API.JWT_APIS[scopesOrAPI]
     if scopesOrAPI != API.CHAT_EVENTS and not GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES]:
@@ -6020,7 +6131,7 @@ def callGData(service, function,
         e = e.args[0]
       handleOAuthTokenError(e, GDATA.SERVICE_NOT_APPLICABLE in throwErrors)
       raise GDATA.ERROR_CODE_EXCEPTION_MAP[GDATA.SERVICE_NOT_APPLICABLE](str(e))
-    except (http.client.ResponseNotReady, OSError) as e:
+    except (http.client.HTTPException, OSError) as e:
       if _isTLSHandshakeConfigError(e):
         handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -6074,7 +6185,7 @@ def callGDataPages(service, function,
       pageItems = 0
     if pageMessage:
       show_message = pageMessage.replace(TOTAL_ITEMS_MARKER, str(totalItems))
-      writeGotMessage(show_message.format(Ent.ChooseGetting(totalItems)))
+      writeGotMessage(show_message.replace('{0}', str(Ent.ChooseGetting(totalItems))))
     if nextLink is None:
       if pageMessage and (pageMessage[-1] != '\n'):
         writeStderr('\r\n')
@@ -6083,6 +6194,10 @@ def callGDataPages(service, function,
     uri = nextLink.href
     if 'url_params' in kwargs:
       kwargs['url_params'].pop('start-index', None)
+
+HTTP_STATUS_RETRY_REASONS = {
+  '429': GAPI.RATE_LIMIT_EXCEEDED, '500': GAPI.BACKEND_ERROR, '502': GAPI.BAD_GATEWAY,
+  '503': GAPI.BACKEND_ERROR, '504': GAPI.GATEWAY_TIMEOUT}
 
 def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True):
   def makeErrorDict(code, reason, message):
@@ -6093,7 +6208,7 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
     if GC.Values[GC.DEBUG_LEVEL] > 0:
       writeStdout(f'{ERROR_PREFIX} JSON: {str(error)}\n')
   except (IndexError, KeyError, SyntaxError, TypeError, ValueError):
-    eContent = e.content.decode(UTF8) if isinstance(e.content, bytes) else e.content
+    eContent = e.content.decode(UTF8, 'replace') if isinstance(e.content, bytes) else e.content
     lContent = eContent.lower()
     if GC.Values[GC.DEBUG_LEVEL] > 0:
       writeStdout(f'{ERROR_PREFIX} HTTP: {str(eContent)}\n')
@@ -6135,6 +6250,11 @@ def checkGAPIError(e, softErrors=False, retryOnHttpError=False, mapNotFound=True
       error = makeErrorDict(404, GAPI.BAD_REQUEST, lContent)
     elif retryOnHttpError:
       return (-1, None, eContent)
+# Still failing after the quick retries: a server or rate limit error without the usual JSON,
+# such as an HTML error page or an empty body, gets the normal reason and backoff
+    elif e.resp['status'] in HTTP_STATUS_RETRY_REASONS:
+      status = e.resp['status']
+      error = makeErrorDict(int(status), HTTP_STATUS_RETRY_REASONS[status], lContent.strip()[:200] or f'HTTP {status}')
     elif softErrors:
       stderrErrorMsg(eContent)
       return (0, None, None)
@@ -6337,7 +6457,7 @@ def callGAPI(service, function,
         e = e.args[0]
       handleOAuthTokenError(e, GAPI.SERVICE_NOT_AVAILABLE in throwReasons)
       raise GAPI.REASON_EXCEPTION_MAP[GAPI.SERVICE_NOT_AVAILABLE](str(e))
-    except (http.client.ResponseNotReady, OSError) as e:
+    except (http.client.HTTPException, OSError) as e:
       if _isTLSHandshakeConfigError(e):
         handleServerError(e)
       errMsg = f'Connection error: {str(e) or repr(e)}'
@@ -6595,7 +6715,7 @@ def buildGAPIServiceObject(api, user, i=0, count=0, displayError=True):
         if isinstance(e, str):
           eContent = e
         else:
-          eContent = e.content.decode(UTF8) if isinstance(e.content, bytes) else e.content
+          eContent = e.content.decode(UTF8, 'replace') if isinstance(e.content, bytes) else e.content
         if eContent[0:15] == '<!DOCTYPE html>':
           if GC.Values[GC.DEBUG_LEVEL] > 0:
             writeStdout(f'{ERROR_PREFIX} HTTP: {str(eContent)}\n')
@@ -6884,7 +7004,8 @@ def _validateDeviceQuery(entityType, query):
   else:
     qfield = ''
     qvalue = query
-  if (qfield and not qvalue) or ('?' in query):
+# A blank query or value could select every device
+  if (not query.strip()) or (qfield and not qvalue.strip()) or ('?' in query):
     Cmd.Backup()
     usageErrorExit(Msg.INVALID_DEVICE_QUERY.format(Ent.Singular(entityType), query))
 
@@ -7098,6 +7219,10 @@ CIGROUP_DYNAMIC_LABEL = 'cloudidentity.googleapis.com/groups.dynamic'
 CIGROUP_SECURITY_LABEL = 'cloudidentity.googleapis.com/groups.security'
 CIGROUP_LOCKED_LABEL = 'cloudidentity.googleapis.com/groups.locked'
 
+# A value inside a quoted string of a Cloud Identity query, an apostrophe already escaped is not escaped again
+def _escapeCIQueryValue(value):
+  return value.replace("\\'", "'").replace("'", "\\'")
+
 def getCIGroupMembershipGraph(ci, member):
   if not ci:
     ci = buildGAPIObject(API.CLOUDIDENTITY_GROUPS)
@@ -7106,7 +7231,7 @@ def getCIGroupMembershipGraph(ci, member):
     result = callGAPI(ci.groups().memberships(), 'getMembershipGraph',
                       throwReasons=GAPI.CIGROUP_LIST_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
                       parent=parent,
-                      query=f"member_key_id == '{member}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels")
+                      query=f"member_key_id == '{_escapeCIQueryValue(member)}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels")
     return (ci, result.get('response', {}))
   except (GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
           GAPI.forbidden, GAPI.badRequest, GAPI.invalid, GAPI.invalidArgument,
@@ -7301,6 +7426,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
         _incrEntityDoesNotExist(Ent.DOMAIN)
         continue
       entityList.extend([user['primaryEmail'] for user in result])
+    entityList = list(dict.fromkeys(entityList)) # A domain listed twice must not process its users twice
   elif entityType in Cmd.GROUP_ENTITY_TYPES or entityType in Cmd.GROUPS_ENTITY_TYPES:
     isArchived, isSuspended = Cmd.GROUPS_QUERY_MAP.get(entityType, (isArchived, isSuspended))
     includeDerivedMembership = entityType in {Cmd.ENTITY_GROUP_INDE, Cmd.ENTITY_GROUPS_INDE}
@@ -7398,7 +7524,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             entitySet.add(email)
             entityList.append(email)
       else:
-        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, groupEmail)
+        _showInvalidEntity(Ent.CLOUD_IDENTITY_GROUP, group)
   elif entityType in {Cmd.ENTITY_CIGROUP_USERS}:
     ci = buildGAPIObject(API.CLOUDIDENTITY_GROUPS)
     groups = convertEntityToList(entity)
@@ -7431,6 +7557,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     qualifier = Msg.DIRECTLY_IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT)) if directlyInOU else Msg.IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT))
     fields = 'nextPageToken,users(primaryEmail,orgUnitPath)' if directlyInOU else 'nextPageToken,users(primaryEmail)'
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       if ou == 'root':
         ou = '/'
       ou = makeOrgUnitPathAbsolute(ou)
@@ -7439,7 +7567,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
           ou = callGAPI(cd.orgunits(), 'get',
                         throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
                         customerId=GC.Values[GC.CUSTOMER_ID],
-                        orgUnitPath=ou, fields='orgUnitPath')['orgUnitPath']
+                        orgUnitPath=encodeOrgUnitPath(ou), fields='orgUnitPath')['orgUnitPath']
         except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError, GAPI.badRequest,
                 GAPI.invalidCustomerId, GAPI.loginRequired):
           checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, ou)
@@ -7473,6 +7601,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
               GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
         checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, ou)
         _incrEntityDoesNotExist(Ent.ORGANIZATIONAL_UNIT)
+    entityList = list(dict.fromkeys(entityList)) # Overlapping OUs must not process a user twice
   elif entityType in {Cmd.ENTITY_QUERY, Cmd.ENTITY_QUERIES}:
     cd = buildGAPIObject(API.DIRECTORY)
     queries = convertEntityToList(entity, shlexSplit=True, nonListEntityType=entityType == Cmd.ENTITY_QUERY)
@@ -7510,7 +7639,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
       elif (productId, sku) not in skusList:
         skusList.append((productId, sku))
     if skusList:
-      entityList = doPrintLicenses(returnFields=['userId'], skus=skusList)
+      entityList = list(dict.fromkeys(doPrintLicenses(returnFields=['userId'], skus=skusList))) # A user with two of the SKUs is listed once
   elif entityType in {Cmd.ENTITY_COURSEPARTICIPANTS, Cmd.ENTITY_TEACHERS, Cmd.ENTITY_STUDENTS}:
     croom = buildGAPIObject(API.CLASSROOM)
     if not noListConversion:
@@ -7626,6 +7755,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     else:
       queries = [None]
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       if ou == 'root':
         ou = '/'
       ou = makeOrgUnitPathAbsolute(ou)
@@ -7657,6 +7788,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
             if deviceId not in entitySet:
               entitySet.add(deviceId)
               entityList.append(deviceId)
+    entityList = list(dict.fromkeys(entityList)) # Overlapping OUs must not process a device twice
     Ent.SetGettingQualifier(Ent.CROS_DEVICE, allQualifier)
     Ent.SetGettingForWhom(','.join(ous))
     printGotEntityItemsForWhom(len(entityList))
@@ -7674,6 +7806,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     allQualifier = Msg.DIRECTLY_IN_THE.format(Ent.Choose(Ent.ORGANIZATIONAL_UNIT, numOus))
     oneQualifier = Msg.DIRECTLY_IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT))
     for ou in ous:
+      if not ou.strip(): # A blank OU would be read as the root OU
+        continue
       ou = makeOrgUnitPathAbsolute(ou)
       printGettingAllEntityItemsForWhom(Ent.CHROME_BROWSER, ou, qualifier=oneQualifier, entityType=Ent.ORGANIZATIONAL_UNIT)
       try:
@@ -7681,7 +7815,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
                               pageMessage=getPageMessageForWhom(),
                               throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-                              parent=parent, filter=f'org_unit_path:{ou}',
+                              parent=parent, filter=f'org_unit_path:"{ou}"',
                               fields='nextPageToken,chromeBrowsers(browserPermanentId)')
         for browsers in feed:
           entityList.extend([browser['browserPermanentId'] for browser in browsers])
@@ -7691,6 +7825,7 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
         continue
       except GAPI.permissionDenied as e:
         entityActionFailedExit([Ent.ORGANIZATIONAL_UNIT, ou], str(e))
+    entityList = list(dict.fromkeys(entityList))
     Ent.SetGettingQualifier(Ent.CHROME_BROWSER, allQualifier)
     Ent.SetGettingForWhom(','.join(ous))
     printGotEntityItemsForWhom(len(entityList))
@@ -7700,6 +7835,8 @@ def getItemsToModify(entityType, entity, memberRoles=None, isSuspended=None, isA
     queries = convertEntityToList(entity, shlexSplit=entityType == Cmd.ENTITY_BROWSER_QUERIES,
                                   nonListEntityType=entityType == Cmd.ENTITY_BROWSER_QUERY)
     for query in queries:
+      if not query.strip(): # A blank query would select every browser
+        continue
       printGettingAllAccountEntities(Ent.CHROME_BROWSER, query)
       try:
         feed = yieldGAPIpages(cm.customers().chromeBrowsers(), 'list', 'chromeBrowsers',
@@ -8214,9 +8351,14 @@ def _addAttachmentsToMessage(message, attachments):
         msg = MIMEAudio(readFile(attachFilename, 'rb'), _subtype=sub_type)
       elif main_type == 'application':
         msg = MIMEApplication(readFile(attachFilename, 'rb'), _subtype=sub_type)
+      elif attachContentType == 'message/rfc822':
+# An attached message is included as a message, its bytes are not to be encoded
+        msg = MIMEMessage(message_from_bytes(readFile(attachFilename, 'rb')))
       else:
+# Video, font and other types must be base64 encoded or binary data is altered in transit
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(attachFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'attachment', filename=os.path.basename(attachFilename))
       message.attach(msg)
     except (IOError, UnicodeDecodeError) as e:
@@ -8236,6 +8378,7 @@ def _addEmbeddedImagesToMessage(message, embeddedImages):
       else:
         msg = MIMEBase(main_type, sub_type)
         msg.set_payload(readFile(imageFilename, 'rb'))
+        encode_base64(msg)
       msg.add_header('Content-Disposition', 'inline', filename=os.path.basename(imageFilename))
       msg.add_header('Content-ID', f'<{embeddedImage[1]}>')
 # Gmail marks its own inline images with these headers; without them, a draft later sent
@@ -8305,6 +8448,9 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
     if match:
       emailName = match.group(1)
       emailAddr = normalizeEmailAddressOrUID(match.group(2), noUid=True, noLower=True)
+# A non-ASCII name must be encoded by itself, otherwise the address is encoded along with it and lost
+      if not emailName.isascii() and emailAddr.isascii():
+        return (formataddr((emailName.strip().strip('"'), emailAddr)), emailAddr)
       return (f'{emailName} <{emailAddr}>', emailAddr)
     emailAddr = normalizeEmailAddressOrUID(emailAddr, noUid=True, noLower=True)
     return (emailAddr, emailAddr)
@@ -8323,6 +8469,8 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
                                            attachments, embeddedImages, charset)
   message['Subject'] = msgSubject
   message['From'], msgFromAddr = cleanAddr(msgFrom)
+  if msgReplyTo is None and msgHeaders:
+    msgReplyTo = msgHeaders.get('Reply-To')
   if msgReplyTo is not None:
     message['Reply-To'], _ = cleanAddr(msgReplyTo)
   if ccRecipients:
@@ -8380,7 +8528,8 @@ def send_email(msgSubject, msgBody, msgTo, i=0, count=0, clientAccess=False, msg
       checkResult(Ent.RECIPIENT, message['To'])
       checkResult(Ent.RECIPIENT_CC, ccRecipients)
       checkResult(Ent.RECIPIENT_BCC, bccRecipients)
-    except smtplib.SMTPException as e:
+# OSError includes SMTPException as well as a server that cannot be reached or fails TLS
+    except OSError as e:
       entityActionFailedWarning([Ent.RECIPIENT, msgTo, Ent.MESSAGE, msgSubject], str(e), i, count)
     if server:
       try:
@@ -8420,6 +8569,18 @@ def CheckInputRowFilterHeaders(titlesList, rowFilter, rowDropFilter):
   if not status:
     sys.exit(USAGE_ERROR_RC)
 
+ZONED_TIME_PATTERN = re.compile(r'^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$', re.IGNORECASE)
+
+# Times with time zones are compared as instants, as text '10:00:00-06:00' sorts before '12:00:00Z'
+# Other values are compared as they are
+def _rowFilterTimeValues(values):
+  if all(ZONED_TIME_PATTERN.match(value) for value in values):
+    try:
+      return [arrow.get(value) for value in values]
+    except (ValueError, OverflowError):
+      pass
+  return values
+
 def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, rowDropFilterModeAll):
   def rowRegexFilterMatch(filterPattern):
     if anyMatch:
@@ -8453,7 +8614,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
     else:
       try:
         rowTime = arrow.get(rowDate)
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError):
         return None
     return ISOformatTimeStamp(arrow.Arrow(rowTime.year, rowTime.month, rowTime.day, tzinfo='UTC'))
 
@@ -8467,17 +8628,18 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
         rowDate = stripTimeFromDateTime(rowDate)
         if not rowDate:
           return False
+      rowDate, value = _rowFilterTimeValues([rowDate, filterDate])
       if op == '<':
-        return rowDate < filterDate
+        return rowDate < value
       if op == '<=':
-        return rowDate <= filterDate
+        return rowDate <= value
       if op == '>':
-        return rowDate > filterDate
+        return rowDate > value
       if op == '>=':
-        return rowDate >= filterDate
+        return rowDate >= value
       if op == '!=':
-        return rowDate != filterDate
-      return rowDate == filterDate
+        return rowDate != value
+      return rowDate == value
 
     if anyMatch:
       for column in columns:
@@ -8499,9 +8661,10 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
         rowDate = stripTimeFromDateTime(rowDate)
         if not rowDate:
           return False
+      rowDate, valueL, valueR = _rowFilterTimeValues([rowDate, filterDateL, filterDateR])
       if op == '!=':
-        return not filterDateL <= rowDate <= filterDateR
-      return filterDateL <= rowDate <= filterDateR
+        return not valueL <= rowDate <= valueR
+      return valueL <= rowDate <= valueR
 
     if anyMatch:
       for column in columns:
@@ -8518,7 +8681,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
       return None
     try:
       rowTime = arrow.get(rowDate)
-    except (arrow.parser.ParserError, OverflowError):
+    except (ValueError, OverflowError):
       return None
     return f'{rowTime.hour:02d}:{rowTime.minute:02d}'
 
@@ -8743,7 +8906,7 @@ def RowFilterMatch(row, titlesList, rowFilter, rowFilterModeAll, rowDropFilter, 
       if rowDateTimeFilterMatch(filterVal[2] == 'date', filterVal[3], filterVal[4]):
         return True
     elif filterVal[2] in {'daterange', 'timerange'}:
-      if rowDateTimeRangeFilterMatch(filterVal[2] == 'date', filterVal[3], filterVal[4], filterVal[5]):
+      if rowDateTimeRangeFilterMatch(filterVal[2] == 'daterange', filterVal[3], filterVal[4], filterVal[5]):
         return True
     elif filterVal[2] == 'timeofdayrange':
       if rowTimeOfDayRangeFilterMatch(filterVal[3], filterVal[4], filterVal[5]):
@@ -8858,6 +9021,14 @@ def getItemFieldsFromFieldsList(item, fieldsList, returnItemIfNoneList=False):
   if not returnItemIfNoneList:
     return None
   return f'nextPageToken,{item}'
+
+# A column can hold empty, numeric/boolean and string values; keep them comparable when sorting
+def csvSortKey(value):
+  if value is None or value == '':
+    return (0, 0, '')
+  if isinstance(value, (int, float)):
+    return (1, value, '')
+  return (2, 0, str(value))
 
 class CSVPrintFile():
 
@@ -9153,12 +9324,18 @@ class CSVPrintFile():
         self.todrive['timestamp'] = getBoolean()
       elif myarg == 'tdtimeformat':
         self.todrive['timeformat'] = getString(Cmd.OB_STRING, minLen=0)
+        if not validTimeFormat(self.todrive['timeformat']):
+          Cmd.Backup()
+          invalidArgumentExit('strftime format')
       elif myarg == 'tdsheettitle':
         self.todrive['sheettitle'] = getString(Cmd.OB_STRING, minLen=0)
       elif myarg == 'tdsheettimestamp':
         self.todrive['sheettimestamp'] = getBoolean()
       elif myarg == 'tdsheettimeformat':
         self.todrive['sheettimeformat'] = getString(Cmd.OB_STRING, minLen=0)
+        if not validTimeFormat(self.todrive['sheettimeformat']):
+          Cmd.Backup()
+          invalidArgumentExit('strftime format')
       elif myarg == 'tddaysoffset':
         self.todrive['daysoffset'] = getInteger(minVal=0)
       elif myarg == 'tdhoursoffset':
@@ -9235,7 +9412,7 @@ class CSVPrintFile():
           invalidTodriveFileIdExit([], Msg.NOT_AN_ENTITY.format(Ent.Singular(Ent.DRIVE_FILE)), tdfileidLocation)
         if not result['capabilities']['canEdit']:
           invalidTodriveFileIdExit([], Msg.NOT_WRITABLE, tdfileidLocation)
-        if self.todrive['sheetEntity']:
+        if any(self.todrive[sheetEntity] for sheetEntity in self.TDSHEET_ENTITY_MAP.values()):
           if result['mimeType'] != MIMETYPE_GA_SPREADSHEET:
             invalidTodriveFileIdExit([], f'{Msg.NOT_A} {Ent.Singular(Ent.SPREADSHEET)}', tdfileidLocation)
           if not GC.Values[GC.TODRIVE_CLIENTACCESS]:
@@ -9253,10 +9430,11 @@ class CSVPrintFile():
               if self.todrive[sheetEntity]:
                 sheetId = getSheetIdFromSheetEntity(spreadsheet, self.todrive[sheetEntity])
                 if sheetId is None:
-                  if not self.todrive['addsheet'] and ((sheetEntity != 'sheetEntity') or (self.todrive[sheetEntity]['sheetType'] == Ent.SHEET_ID)):
+                  # A backup/copy sheet must exist, otherwise the copy goes to sheet ID 0
+                  if (sheetEntity != 'sheetEntity') or (not self.todrive['addsheet'] and self.todrive[sheetEntity]['sheetType'] == Ent.SHEET_ID):
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.NOT_FOUND, tdsheetLocation[sheetEntity])
                 else:
-                  if self.todrive['addsheet']:
+                  if self.todrive['addsheet'] and sheetEntity != 'copySheetEntity':
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.ALREADY_EXISTS, tdsheetLocation[sheetEntity])
                   if protectedSheetId(spreadsheet, sheetId):
                     invalidTodriveFileIdExit([self.todrive[sheetEntity]['sheetType'], self.todrive[sheetEntity]['sheetValue']], Msg.NOT_WRITABLE, tdsheetLocation[sheetEntity])
@@ -9290,11 +9468,15 @@ class CSVPrintFile():
           invalidTodriveParentExit(Ent.DRIVE_FOLDER_ID, Msg.NOT_WRITABLE)
         self.todrive['parentId'] = result['id']
       else:
+        name = self.todrive['parent']
+# tdparent is escaped when it is read; todrive_parent from gam.cfg is not, unless the user did it
+        if not localParent and "\\'" not in name:
+          name = escapeDriveFileName(name)
         try:
           results = callGAPIpages(drive.files(), 'list', 'files',
                                   throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.INVALID_QUERY],
                                   retryReasons=[GAPI.UNKNOWN_ERROR],
-                                  q=f"name = '{self.todrive['parent']}'",
+                                  q=f"name = '{name}'",
                                   fields='nextPageToken,files(id,mimeType,capabilities(canEdit))',
                                   pageSize=1, supportsAllDrives=True)
         except GAPI.invalidQuery:
@@ -9331,7 +9513,7 @@ class CSVPrintFile():
 
   def SortIndexedTitles(self, titlesList):
     for field in self.indexedTitles:
-      fieldDotN = re.compile(fr'({field}){GC.Values[GC.CSV_OUTPUT_SUBFIELD_DELIMITER]}(\d+)(.*)')
+      fieldDotN = re.compile(fr'({field}){re.escape(GC.Values[GC.CSV_OUTPUT_SUBFIELD_DELIMITER])}(\d+)(.*)')
       indexes = []
       subtitles = []
       for i, v in enumerate(titlesList):
@@ -9490,11 +9672,11 @@ class CSVPrintFile():
 
   def SortRows(self, title, reverse):
     if title in self.titlesSet:
-      self.rows.sort(key=lambda k: k[title], reverse=reverse)
+      self.rows.sort(key=lambda k: csvSortKey(k.get(title, '')), reverse=reverse)
 
   def SortRowsTwoTitles(self, title1, title2, reverse):
     if title1 in self.titlesSet and title2 in self.titlesSet:
-      self.rows.sort(key=lambda k: (k[title1], k[title2]), reverse=reverse)
+      self.rows.sort(key=lambda k: (csvSortKey(k.get(title1, '')), csvSortKey(k.get(title2, ''))), reverse=reverse)
 
   def SetRowFilter(self, rowFilter, rowFilterMode):
     self.rowFilter = rowFilter
@@ -9640,10 +9822,10 @@ class CSVPrintFile():
       if len(items) == 1:
         item = items[0]
         def g(obj):
-          return obj.get(item, '')
+          return csvSortKey(obj.get(item, ''))
       else:
         def g(obj):
-          return tuple(obj.get(item, '') for item in items)
+          return tuple(csvSortKey(obj.get(item, '')) for item in items)
       return g
 
     def writeCSVData(writer):
@@ -9661,6 +9843,7 @@ class CSVPrintFile():
         return True
       except IOError as e:
         stderrErrorMsg(e)
+        setSysExitRC(FILE_ERROR_RC)
         return False
 
     def setDialect(lineterminator, noEscapeChar):
@@ -9673,6 +9856,11 @@ class CSVPrintFile():
         'quoting': csv.QUOTE_MINIMAL,
         'skipinitialspace': False,
         'strict': False}
+      try:
+        csv.writer(io.StringIO(), **writerDialect)
+      except (TypeError, ValueError) as e:
+# for example, the quote character is the same as the column delimiter
+        usageErrorExit(f'{str(e)}: delimiter "{self.columnDelimiter}", quotechar "{self.quoteChar}"')
       return writerDialect
 
     def normalizeSortHeaders():
@@ -9944,7 +10132,7 @@ class CSVPrintFile():
                           GAPI.fileOrganizerOnNonTeamDriveNotSupported,
                           GAPI.cannotModifyInheritedPermission,
                           GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility,
-                          GAPI.invalidSharingRequest, GAPI.fileNeverWritable, GAPI.abusiveContentRestriction) as e:
+                          GAPI.invalidSharingRequest, GAPI.fileNeverWritable, GAPI.abusiveContentRestriction, GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers, GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
                     entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, title,
                                                Ent.TARGET_USER, share['emailAddress'], Ent.ROLE, share['role']],
                                               str(e))
@@ -9998,7 +10186,10 @@ class CSVPrintFile():
             webbrowser.open(file_url)
         except (GAPI.forbidden, GAPI.insufficientPermissions):
           printWarningMessage(INSUFFICIENT_PERMISSIONS_RC, Msg.INSUFFICIENT_PERMISSIONS_TO_PERFORM_TASK)
-        except (GAPI.fileNotFound, GAPI.unknownError, GAPI.internalError, GAPI.storageQuotaExceeded) as e:
+        except (GAPI.fileNotFound, GAPI.unknownError, GAPI.internalError, GAPI.storageQuotaExceeded,
+                GAPI.notFound, GAPI.permissionDenied, GAPI.badRequest, GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition,
+                GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
+                GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep) as e:
           if not self.todrive['fileId']:
             entityActionFailedWarning([Ent.DRIVE_FOLDER, self.todrive['parentId']], str(e))
           else:
@@ -10291,6 +10482,7 @@ def showJSON(showName, showValue, skipObjects=None, timeObjects=None,
 class FormatJSONQuoteChar():
 
   def __init__(self, csvPF=None, formatJSONOnly=False):
+    self.addJSONTitle = False
     self.SetCsvPF(csvPF)
     self.SetFormatJSON(False)
     self.SetQuoteChar(GM.Globals.get(GM.CSV_OUTPUT_QUOTE_CHAR, GC.Values.get(GC.CSV_OUTPUT_QUOTE_CHAR, '"')))
@@ -10300,11 +10492,16 @@ class FormatJSONQuoteChar():
       myarg = getArgument()
       if myarg == 'formatjson':
         self.SetFormatJSON(True)
-        return
+        continue
       unknownArgumentExit()
 
   def SetCsvPF(self, csvPF):
     self.csvPF = csvPF
+# formatjson may have been given before the option that creates the CSV file
+    if csvPF and getattr(self, 'formatJSON', False):
+      csvPF.SetFormatJSON(True)
+      if self.addJSONTitle:
+        csvPF.AddJSONTitles('JSON')
 
   def SetFormatJSON(self, formatJSON):
     self.formatJSON = formatJSON
@@ -10331,6 +10528,7 @@ class FormatJSONQuoteChar():
   def GetFormatJSONQuoteChar(self, myarg, addTitle=False, noExit=False):
     if myarg == 'formatjson':
       self.SetFormatJSON(True)
+      self.addJSONTitle = addTitle
       if self.csvPF and addTitle:
         self.csvPF.AddJSONTitles('JSON')
       return True
@@ -11368,11 +11566,11 @@ def doBatch(threadBatch=False):
           continue
         cmd = argv[0].strip().lower()
         if cmd == Cmd.DATETIME_CMD:
-          if len(argv) == 2:
+          if len(argv) == 2 and validTimeFormat(argv[1]):
             kwValues['datetime'] = todaysTime().strftime(argv[1])
           else:
             writeStderr(f'Command: >>>{Cmd.QuotedArgumentList([argv[0]])}<<< {Cmd.QuotedArgumentList(argv[1:])}\n')
-            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>)>\n')
+            writeStderr(f'{ERROR_PREFIX}{Cmd.ARGUMENT_ERROR_NAMES[Cmd.ARGUMENT_INVALID][1]}: {Msg.EXPECTED} <{Cmd.DATETIME_CMD} DateTimeFormat>\n')
             errors += 1
           continue
         if cmd == Cmd.SET_CMD:
@@ -11476,7 +11674,7 @@ def getSubFields(initial_argv, fieldNames):
           try:
             re.sub(rematch.group(2), rematch.group(3), '')
             subFields[GAM_argvI].append((RE_TYPE, fieldName, submatch.start(), submatch.end(), rematch.group(2), rematch.group(3)))
-          except re.error as e:
+          except (re.error, IndexError) as e:
             usageErrorExit(f'{Cmd.OB_RE_PATTERN} {Msg.ERROR}: {e}')
         pos = submatch.end()
       GAM_argv.append(myarg)
@@ -11887,7 +12085,7 @@ Continue to authorization by entering a 'c'
           if selection == 's':
             i = 0
             for a_scope in scopesList:
-              selectedScopes[i] = ' ' if a_scope.get('offByDefault', False) else '*'
+              selectedScopes[i] = ' ' if a_scope.get('offByDefault', False) else 'R' if a_scope.get('roByDefault', False) else '*'
               i += 1
           elif selection == 'u':
             for i in range(numScopes):
@@ -12329,8 +12527,8 @@ def doOAuthCreate():
           for scope in scopesList:
             subScopes = scope.get('subscopes', [])
             if ((uscope == scope['scope']) or
-                (uscope.endswith('.action') and 'actiononly' in subScopes) or
-                (uscope.endswith('.readonly') and 'readonly' in subScopes)):
+                (uscope == f"{scope['scope']}.action" and 'actiononly' in subScopes) or
+                (uscope == f"{scope['scope']}.readonly" and 'readonly' in subScopes)):
               scopes.append(uscope)
               break
           else:
@@ -12657,21 +12855,34 @@ def _waitForSvcAcctCompletion(i):
   time.sleep(sleep_time)
 
 def _grantRotateRights(iam, projectId, service_account, account_type='serviceAccount'):
-  body = {'policy': {'bindings': [{'role': 'roles/iam.serviceAccountKeyAdmin',
-                                   'members': [f'{account_type}:{service_account}']}]}}
+  role = 'roles/iam.serviceAccountKeyAdmin'
+  member = f'{account_type}:{service_account}'
+  resource = f'projects/{projectId}/serviceAccounts/{service_account}'
   maxRetries = 10
   kvList = [Ent.PROJECT, projectId, Ent.SVCACCT, service_account]
   printEntityMessage(kvList, Msg.GRANTING_RIGHTS_TO_ROTATE_ITS_OWN_PRIVATE_KEY.format('Granting'))
   for retry in range(1, maxRetries+1):
     try:
+# setIamPolicy replaces the whole policy, so add to the current one to keep other grants
+      policy = callGAPI(iam.projects().serviceAccounts(), 'getIamPolicy',
+                        throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.NOT_FOUND],
+                        resource=resource, options_requestedPolicyVersion=3)
+      bindings = policy.setdefault('bindings', [])
+      for binding in bindings:
+        if binding['role'] == role and 'condition' not in binding:
+          if member not in binding['members']:
+            binding['members'].append(member)
+          break
+      else:
+        bindings.append({'role': role, 'members': [member]})
       callGAPI(iam.projects().serviceAccounts(), 'setIamPolicy',
-               throwReasons=[GAPI.INVALID_ARGUMENT],
-               resource=f'projects/{projectId}/serviceAccounts/{service_account}', body=body)
+               throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.NOT_FOUND],
+               resource=resource, body={'policy': policy})
       printEntityMessage(kvList, Msg.GRANTING_RIGHTS_TO_ROTATE_ITS_OWN_PRIVATE_KEY.format('Granted'))
       return True
-    except GAPI.invalidArgument as e:
+    except (GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning(kvList, str(e))
-      if 'does not exist' not in str(e) or retry == maxRetries:
+      if (isinstance(e, GAPI.invalidArgument) and 'does not exist' not in str(e)) or retry == maxRetries:
         return False
       _waitForSvcAcctCompletion(retry)
     except Exception as e:
@@ -12808,7 +13019,7 @@ def convertGCPFolderNameToID(parent, crm):
     j = 0
     for folder in folders:
       j += 1
-      printKeyValueListWithCount(['Name', folder['name'], 'ID', folder['displayName']], j, jcount)
+      printKeyValueListWithCount(['Name', folder['displayName'], 'ID', folder['name']], j, jcount)
     Ind.Decrement()
     systemErrorExit(MULTIPLE_PROJECT_FOLDERS_FOUND_RC, None)
   return folders[0]['name']
@@ -13494,9 +13705,9 @@ def checkServiceAccount(users):
 
   printPassFail = _printCheckStatus
 
-  def authorizeScopes(message):
+  def authorizeScopes(message, extraScopes=()):
     long_url = ('https://admin.google.com/ac/owl/domainwidedelegation'
-                f'?clientScopeToAdd={",".join(sorted(checkScopes))}'
+                f'?clientScopeToAdd={",".join(sorted(set(checkScopes).union(extraScopes)))}'
                 f'&clientIdToAdd={service_account}&overwriteClientId=true')
     if GC.Values[GC.DOMAIN]:
       long_url += f'&dn={GC.Values[GC.DOMAIN]}'
@@ -13707,9 +13918,8 @@ def checkServiceAccount(users):
         authorizeScopes(Msg.SCOPE_AUTHORIZATION_UPDATE_PASSED)
     else:
       # Tack on email scope for more accurate checking
-      checkScopes.append(API.USERINFO_EMAIL_SCOPE)
       setSysExitRC(SCOPES_NOT_AUTHORIZED_RC)
-      authorizeScopes(Msg.SCOPE_AUTHORIZATION_FAILED)
+      authorizeScopes(Msg.SCOPE_AUTHORIZATION_FAILED, [API.USERINFO_EMAIL_SCOPE])
     printBlankLine()
 
 # gam check svcacct <UserTypeEntity> (scope|scopes <APIScopeURLList>)*
@@ -14596,7 +14806,7 @@ def getUserOrgUnits(cd, orgUnit, orgUnitId):
     if orgUnit == orgUnitId:
       orgUnit = callGAPI(cd.orgunits(), 'get',
                          throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                         customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=orgUnit, fields='orgUnitPath')['orgUnitPath']
+                         customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(orgUnit), fields='orgUnitPath')['orgUnitPath']
     printGettingAllEntityItemsForWhom(Ent.USER, orgUnit, qualifier=Msg.IN_THE.format(Ent.Singular(Ent.ORGANIZATIONAL_UNIT)),
                                       entityType=Ent.ORGANIZATIONAL_UNIT)
     result = callGAPIpages(cd.users(), 'list', 'users',
@@ -14613,6 +14823,7 @@ def getUserOrgUnits(cd, orgUnit, orgUnitId):
   except (GAPI.badRequest, GAPI.invalidInput, GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError,
           GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
     checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, orgUnit)
+    return {}
 
 # Convert report mb item to gb
 def convertReportMBtoGB(name, item):
@@ -14647,7 +14858,7 @@ def doReportUsage():
     return selectorChoices
 
   def validateYYYYMMDD(argstr):
-    if argstr in TODAY_NOW or argstr[0] in PLUS_MINUS:
+    if argstr in TODAY_NOW or (argstr and argstr[0] in PLUS_MINUS):
       if argstr == 'NOW':
         argstr = 'TODAY'
       deltaDate = getDelta(argstr, DELTA_DATE_PATTERN)
@@ -14728,9 +14939,12 @@ def doReportUsage():
             skipDates.add(skipStartDate)
             skipStartDate = skipStartDate.shift(days=1)
     elif myarg == 'skipdaysofweek':
-      skipdaynames = getString(Cmd.OB_STRING).lower().split(',')
+      skipdaynames = getString(Cmd.OB_STRING).lower().replace(',', ' ').split()
       dow = [d.lower() for d in DAYS_OF_WEEK]
-      skipDayNumbers = [dow.index(d) for d in skipdaynames if d in dow]
+      for skipdayname in skipdaynames:
+        if skipdayname not in dow:
+          invalidChoiceExit(skipdayname, dow, True)
+      skipDayNumbers = [dow.index(d) for d in skipdaynames]
     elif userReports and myarg == 'user':
       userKey = getString(Cmd.OB_EMAIL_ADDRESS)
       orgUnit = orgUnitId = None
@@ -14892,6 +15106,7 @@ REPORT_CHOICE_MAP = {
   'calendar': 'calendar',
   'chat': 'chat',
   'chrome': 'chrome',
+  'chromesync': 'chrome_sync',
   'classroom': 'classroom',
   'cloudsearch': 'cloud_search',
   'contacts': 'contacts',
@@ -14903,6 +15118,7 @@ REPORT_CHOICE_MAP = {
   'drive': 'drive',
   'gcp': 'gcp',
   'geminiinworkspaceapps': 'gemini_in_workspace_apps',
+  'gemininotebook': 'gemini_notebook',
   'gmail': 'gmail',
   'gplus': 'gplus',
   'graduation':'graduation',
@@ -14926,6 +15142,7 @@ REPORT_CHOICE_MAP = {
   'user': 'user',
   'useraccounts': 'user_accounts',
   'vault': 'vault',
+  'workspacestudio': 'workspace_studio',
   }
 
 REPORT_ACTIVITIES_UPPERCASE_EVENTS = {
@@ -15152,14 +15369,10 @@ def doReport():
                     myvalue = value
                   if mycount and myvalue:
                     values.append(f'{myvalue}:{mycount}')
-                value = ' '.join(values)
               elif 'version_number' in subitem and 'num_devices' in subitem:
                 values.append(f'{subitem["version_number"]}:{subitem["num_devices"]}')
-              else:
-                continue
-              value = ' '.join(sorted(values, reverse=True))
             csvPF.AddTitles(name)
-            row['name'] = value
+            row[name] = ' '.join(sorted(values, reverse=True))
     csvPF.WriteRow(row)
     return (True, lastDate)
 
@@ -15477,6 +15690,8 @@ def doReport():
     csvPF.SetSortAllTitles()
     i = 0
     count = len(users)
+    # The CSV title needs a date even when the selected group or OU has no users
+    tryDate = startEndTime.startDateTime.strftime(YYYYMMDD_FORMAT)
     for user in users:
       i += 1
       if normalizeUsers:
@@ -15557,7 +15772,7 @@ def doReport():
       if exitUserLoop:
         break
       if user != 'all' and lastDate is None and GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
-        csvPF.WriteRowNoFilter({'date': prevTryDate, 'email': user})
+        csvPF.WriteRowNoFilter({'date': prevTryDate, 'email': user, **addCSVData})
     if aggregateByDate:
       for usageDate, events in eventCounts.items():
         row = {'date': usageDate}
@@ -15744,7 +15959,7 @@ def doReport():
                 if eventTime != UNKNOWN:
                   try:
                     eventTime = arrow.get(eventTime)
-                  except (arrow.parser.ParserError, OverflowError):
+                  except (ValueError, OverflowError):
                     eventTime = UNKNOWN
                 if eventTime != UNKNOWN:
                   eventDate = eventTime.strftime(YYYYMMDD_FORMAT)
@@ -16185,7 +16400,7 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
                            userKey=user, projection='custom', customFieldMask=tagReplacements['customFieldMask'], fields=tagReplacements['fields'])
       except (GAPI.userNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.badRequest, GAPI.backendError, GAPI.systemError):
         entityUnknownWarning(Ent.USER, user, i, count)
-        return
+        return False
     else:
       results = {'primaryEmail': user}
   userName, domain = splitEmailAddress(user)
@@ -16236,7 +16451,6 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
           if not tag['matchfield']:
             if items:
               data = items[0]
-              data['buildingName'] = GM.Globals[GM.MAP_BUILDING_ID_TO_NAME].get(data.get('buildingId', ''), '')
             else:
               data = {}
           else:
@@ -16245,6 +16459,8 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
                 break
             else:
               data = {}
+          if field == 'locations' and data:
+            data['buildingName'] = GM.Globals[GM.MAP_BUILDING_ID_TO_NAME].get(data.get('buildingId', ''), '')
         elif field == 'thumbnailPhotoUrl':
           data = results
         else:
@@ -16257,6 +16473,7 @@ def _getTagReplacementFieldValues(user, i, count, tagReplacements, results=None)
     trregex = tag.get('trregex', None)
     if trregex is not None:
       tag['value'] = re.sub(trregex[0], trregex[1], tag['value'])
+  return True
 
 RTL_PATTERN = re.compile(r'(?s){RTL}.*?{/RTL}')
 RT_PATTERN = re.compile(r'(?s){RT}.*?{/RT}')
@@ -16306,10 +16523,13 @@ def _processTagReplacements(tagReplacements, message):
       start, end = match.span()
       for skipArea in skipAreas:
         if start >= skipArea[0] and end <= skipArea[1]:
+          pos = end
           break
       else:
-        message = message[:start]+caseFunc(message[start+4:end-5])+message[end:]
-      pos = end
+        newText = caseFunc(message[start+4:end-5])
+        message = message[:start]+newText+message[end:]
+# The message is now shorter, continue the search after the new text
+        pos = start+len(newText)
 
 # Identify areas of message to avoid replacements
   skipAreas = []
@@ -16448,7 +16668,8 @@ def _processTagReplacements(tagReplacements, message):
     elif tag not in RT_MARKERS:
       if tag not in skipTags:
         message = message.replace(match.group(0), tagSubs[tag])
-        pos = start+1
+# After an empty value the next tag may begin right here
+        pos = start+1 if tagSubs[tag] else start
       else:
         pos = end
     else:
@@ -17027,6 +17248,8 @@ def doUpdateResoldSubscription():
           unknownArgumentExit()
     else:
       unknownArgumentExit()
+  if function is None:
+    missingArgumentExit('activate|suspend|startpaidservice|renewal|seats|plan')
   try:
     subscription = callGAPI(res.subscriptions(), function,
                             throwReasons=GAPI.RESELLER_THROW_REASONS,
@@ -17712,7 +17935,7 @@ def doPrintShowDomainAliases():
         _showDomainAlias(domainAlias, FJQC, aliasSkipObjects, i, count)
       elif not FJQC.formatJSON:
         _printDomain(domainAlias, csvPF)
-      else:
+      elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(domainAlias, timeObjects=DOMAIN_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'domainAliasName': domainAlias['domainAliasName'],
                                 'JSON': json.dumps(cleanJSON(domainAlias, timeObjects=DOMAIN_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
@@ -18087,7 +18310,7 @@ def doPrintShowDomains():
         domainAlias['type'] = 'alias'
         domainAlias['domainName'] = domainAlias.pop('domainAliasName')
         _printDomain(domainAlias, csvPF)
-    else:
+    elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(domain, timeObjects=DOMAIN_TIME_OBJECTS)):
       csvPF.WriteRowNoFilter({'domainName': domain['domainName'],
                               'JSON': json.dumps(cleanJSON(domain, timeObjects=DOMAIN_TIME_OBJECTS),
                                                  ensure_ascii=False, sort_keys=True)})
@@ -18210,22 +18433,27 @@ def doCreateUpdateAdminRoles():
   allPrivileges = {}
   ouPrivileges = {}
   childPrivileges = {}
+# The same privilegeName (APP_ADMIN) exists for many services, so all|all_ou need (privilegeName, serviceId) pairs
+  allPrivilegePairs = []
+  ouPrivilegePairs = []
   csvPF = None
   FJQC = FormatJSONQuoteChar(None)
   addCSVData = {}
   for privilege in _listPrivileges(cd):
     allPrivileges[privilege['privilegeName']] = privilege['serviceId']
+    allPrivilegePairs.append((privilege['privilegeName'], privilege['serviceId']))
     if privilege['isOuScopable']:
       ouPrivileges[privilege['privilegeName']] = privilege['serviceId']
+      ouPrivilegePairs.append((privilege['privilegeName'], privilege['serviceId']))
     expandChildPrivileges(privilege)
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'privileges':
       privs = getString(Cmd.OB_PRIVILEGE_LIST).upper()
       if privs == 'ALL':
-        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in allPrivileges.items()]
+        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in allPrivilegePairs]
       elif privs == 'ALL_OU':
-        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in ouPrivileges.items()]
+        body['rolePrivileges'] = [{'privilegeName': p, 'serviceId': v} for p, v in ouPrivilegePairs]
       elif privs == 'JSON':
         body['rolePrivileges'] = getJSON(['roleId', 'roleName', 'isAdminRole', 'isSystemRole']).get('rolePrivileges', [])
       else:
@@ -18242,7 +18470,7 @@ def doCreateUpdateAdminRoles():
           elif p in childPrivileges:
             body['rolePrivileges'].append({'privilegeName': p, 'serviceId': childPrivileges[p]})
           elif ':' in p:
-            priv, serv = p.split(':')
+            priv, serv = p.split(':', 1)
             body['rolePrivileges'].append({'privilegeName': priv, 'serviceId': serv.lower()})
           elif p == 'SUPPORT':
             pass
@@ -18303,7 +18531,8 @@ def doCreateUpdateAdminRoles():
         row['JSON'] = json.dumps(cleanJSON(result), ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(row)
   except (GAPI.duplicate, GAPI.invalid, GAPI.required) as e:
-    entityActionFailedWarning([Ent.ADMIN_ROLE, f"{body['roleName']}"], str(e))
+# update adminrole without name has no roleName in the body; identify the role by its ID
+    entityActionFailedWarning([Ent.ADMIN_ROLE, body['roleName'] if 'roleName' in body else roleId], str(e))
   except (GAPI.notFound, GAPI.failedPrecondition, GAPI.conflict) as e:
     entityActionFailedWarning([Ent.ADMIN_ROLE, roleId], str(e))
   except (GAPI.badRequest, GAPI.customerNotFound):
@@ -18511,9 +18740,7 @@ def doCreateAdmin():
     if 'expirationDetails' in result:
       msg += f", expirationDetails.expireTime {formatLocalTime(result['expirationDetails'].get('expireTime', NEVER_TIME))}"
     entityActionPerformedMessage([Ent.ADMIN_ROLE_ASSIGNMENT, result['roleAssignmentId']], msg)
-  except GAPI.internalError:
-    pass
-  except (GAPI.customerExceededRoleAssignmentsLimit, GAPI.serviceNotAvailable, GAPI.conditionNotMet, GAPI.unknownError) as e:
+  except (GAPI.internalError, GAPI.customerExceededRoleAssignmentsLimit, GAPI.serviceNotAvailable, GAPI.conditionNotMet, GAPI.unknownError) as e:
     entityActionFailedWarning([Ent.ADMINISTRATOR, user, Ent.ADMIN_ROLE, role], str(e))
   except GAPI.invalidOrgunit:
     entityActionFailedWarning([Ent.ADMINISTRATOR, user], Msg.INVALID_ORGUNIT)
@@ -18891,8 +19118,8 @@ def doCreateDataTransfer():
       result = callGAPI(dt.transfers(), 'get',
                         throwReasons=[GAPI.NOT_FOUND],
                         dataTransferId=dtId, fields='overallTransferStatusCode')
-      if result['overallTransferStatusCode'] == 'completed':
-        status = result['overallTransferStatusCode']
+      status = result.get('overallTransferStatusCode', status)
+      if status in {'completed', 'failed'}:
         break
       retry += 1
       if retry >= waitRetries:
@@ -18901,6 +19128,8 @@ def doCreateDataTransfer():
       entityActionFailedWarning([Ent.TRANSFER_ID, dtId], Msg.DOES_NOT_EXIST)
       break
   printEntity([Ent.TRANSFER_ID, dtId, Ent.STATUS, status])
+  if status == 'failed':
+    setSysExitRC(ACTION_FAILED_RC)
 
 def _showTransfer(apps, transfer, i, count):
   printEntity([Ent.TRANSFER_ID, transfer['id']], i, count)
@@ -19093,7 +19322,7 @@ def doCreateOrg():
     try:
       parentPath = callGAPI(cd.orgunits(), 'get',
                             throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                            customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=parent, fields='orgUnitPath')['orgUnitPath']
+                            customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(parent), fields='orgUnitPath')['orgUnitPath']
     except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError):
       pass
     except (GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
@@ -19660,7 +19889,7 @@ def _getOrgUnits(cd, orgUnitPath, fieldsList, listType, showParent, batchSubOrgs
       try:
         result = callGAPI(cd.orgunits(), 'get',
                           throwReasons=GAPI.ORGUNIT_GET_THROW_REASONS,
-                          customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=missing_parent, fields=fields)
+                          customerId=GC.Values[GC.CUSTOMER_ID], orgUnitPath=encodeOrgUnitPath(missing_parent), fields=fields)
         orgUnits.append(result)
       except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.backendError,
               GAPI.badRequest, GAPI.invalidCustomerId, GAPI.loginRequired):
@@ -19671,7 +19900,8 @@ def _getOrgUnits(cd, orgUnitPath, fieldsList, listType, showParent, batchSubOrgs
     printGotEntityItemsForWhom(len(orgUnits))
   if childSelector is not None:
     for orgUnit in orgUnits:
-      orgUnit[ORG_UNIT_SELECTOR_FIELD] = childSelector if orgUnit['orgUnitPath'] != orgUnitPath else parentSelector
+      isParent = orgUnit['orgUnitPath'].lower() == orgUnitPath.lower() or orgUnit.get('orgUnitId') == orgUnitPath
+      orgUnit[ORG_UNIT_SELECTOR_FIELD] = parentSelector if isParent else childSelector
   if deleteOrgUnitId or deleteParentOrgUnitId:
     for orgUnit in orgUnits:
       if deleteOrgUnitId:
@@ -19942,7 +20172,7 @@ def doCheckOrgUnit():
       f.write(f'{Cmd.COMMIT_BATCH_CMD}\n')
     else:
       commitBatch = True
-    f.write(f'{Cmd.PRINT_CMD} Move {field} from {orgUnitPath} to {moveToOrgUnitPath}\n')
+    f.write(f'{Cmd.PRINT_CMD} {Cmd.QuotedArgumentList([f"Move {field} from {orgUnitPath} to {moveToOrgUnitPath}"])}\n')
 
   cd = buildGAPIObject(API.DIRECTORY)
   csvPF = CSVPrintFile(['orgUnitPath', 'orgUnitId', 'empty'])
@@ -19985,7 +20215,7 @@ def doCheckOrgUnit():
     Cmd.SetLocation(movetoouLocation)
     if orgUnitPathLower == moveToOrgUnitPathLower:
       usageErrorExit(Msg.OU_AND_MOVETOOU_CANNOT_BE_IDENTICAL.format(orgUnitPath, moveToOrgUnitPath))
-    if 'subous' in fieldsList and moveToOrgUnitPathLower.startswith(orgUnitPathLower):
+    if 'subous' in fieldsList and moveToOrgUnitPathLower.startswith(orgUnitPathLower.rstrip('/')+'/'):
       usageErrorExit(Msg.OU_SUBOUS_CANNOT_BE_MOVED_TO_MOVETOOU.format(orgUnitPath, moveToOrgUnitPath))
     fileName = setFilePath(fileName, GC.DRIVE_DIR)
     f = openFile(fileName, DEFAULT_FILE_WRITE_MODE)
@@ -20004,13 +20234,13 @@ def doCheckOrgUnit():
                             pageMessage=getPageMessage(), messageAttribute='browserPermanentId',
                             throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                             retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-                            parent=parent, filter=f'org_unit_path:{orgUnitPath}',
+                            parent=parent, filter=f'org_unit_path:"{orgUnitPath}"',
                             fields='nextPageToken,chromeBrowsers(browserPermanentId)')
       for browsers in feed:
         orgUnitItemCounts['browsers'] += len(browsers)
       if f is not None and orgUnitItemCounts['browsers'] > 0:
         writeCommandInfo('browsers')
-        f.write(f'gam move browsers ou {moveToOrgUnitPath} browserou {orgUnitPath}\n')
+        f.write(f'gam move browsers ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} browserou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
     except (GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedExit([Ent.ORGANIZATIONAL_UNIT, orgUnitPath], str(e))
   if 'devices' in fieldsList:
@@ -20037,7 +20267,7 @@ def doCheckOrgUnit():
           printGotAccountEntities(totalItems)
           if f is not None and orgUnitItemCounts['devices'] > 0:
             writeCommandInfo('devices')
-            f.write(f'gam update  ou {moveToOrgUnitPath} add cros_ou {orgUnitPath}\n')
+            f.write(f'gam update ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} add cros_ou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
           break
       except GAPI.invalidInput as e:
         message = str(e)
@@ -20070,14 +20300,14 @@ def doCheckOrgUnit():
       writeCommandInfo('Shared Drives')
       for sd in sds:
         name = sd['name'].split(';')[1]
-        f.write(f'gam update shareddrive {name} ou {moveToOrgUnitPath}\n')
+        f.write(f'gam update shareddrive {name} ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])}\n')
   if 'subous' in fieldsList:
     subOus = _getOrgUnits(cd, orgUnitPath, ['orgUnitPath'], 'children', False, False, None, None)
     orgUnitItemCounts['subOus'] = len(subOus)
     if f is not None and orgUnitItemCounts['subOus'] > 0:
       writeCommandInfo('Sub OrgUnit')
       for ou in subOus:
-        f.write(f'gam update ou {ou["orgUnitPath"]} parent {moveToOrgUnitPath}\n')
+        f.write(f'gam update ou {Cmd.QuotedArgumentList([ou["orgUnitPath"]])} parent {Cmd.QuotedArgumentList([moveToOrgUnitPath])}\n')
   if 'users' in fieldsList:
     printGettingAllEntityItemsForWhom(Ent.USER, orgUnitPath, entityType=Ent.ORGANIZATIONAL_UNIT)
     pageMessage = getPageMessageForWhom()
@@ -20095,7 +20325,7 @@ def doCheckOrgUnit():
             orgUnitItemCounts['users'] += 1
       if f is not None and orgUnitItemCounts['users'] > 0:
         writeCommandInfo('users')
-        f.write(f'gam update ou {moveToOrgUnitPath} add ou {orgUnitPath}\n')
+        f.write(f'gam update ou {Cmd.QuotedArgumentList([moveToOrgUnitPath])} add ou {Cmd.QuotedArgumentList([orgUnitPath])}\n')
     except (GAPI.invalidOrgunit, GAPI.orgunitNotFound, GAPI.invalidInput, GAPI.badRequest, GAPI.backendError,
             GAPI.invalidCustomerId, GAPI.loginRequired, GAPI.resourceNotFound, GAPI.forbidden):
       checkEntityDNEorAccessErrorExit(cd, Ent.ORGANIZATIONAL_UNIT, orgUnitPath)
@@ -20146,23 +20376,21 @@ def doCreateUpdateAliases():
       return None
 
   def deleteAliasOnUpdate():
+# The alias being moved may be a user alias or a group alias, whatever the new target is
 # User alias
-    if targetType != 'group':
-      try:
-        callGAPI(cd.users().aliases(), 'delete',
-                 throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
-                               GAPI.CONDITION_NOT_MET],
-                 userKey=aliasEmail, alias=aliasEmail)
-        printEntityKVList([Ent.USER_ALIAS, aliasEmail], [Act.PerformedName(Act.DELETE)], i, count)
-        time.sleep(waitAfterDelete)
-        return True
-      except GAPI.conditionNotMet as e:
-        entityActionFailedWarning([Ent.USER_ALIAS, aliasEmail], str(e), i, count)
-        return False
-      except (GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.invalidResource):
-        if targetType == 'user':
-          entityUnknownWarning(Ent.USER_ALIAS, aliasEmail, i, count)
-          return False
+    try:
+      callGAPI(cd.users().aliases(), 'delete',
+               throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.INVALID, GAPI.FORBIDDEN, GAPI.INVALID_RESOURCE,
+                             GAPI.CONDITION_NOT_MET],
+               userKey=aliasEmail, alias=aliasEmail)
+      printEntityKVList([Ent.USER_ALIAS, aliasEmail], [Act.PerformedName(Act.DELETE)], i, count)
+      time.sleep(waitAfterDelete)
+      return True
+    except GAPI.conditionNotMet as e:
+      entityActionFailedWarning([Ent.USER_ALIAS, aliasEmail], str(e), i, count)
+      return False
+    except (GAPI.userNotFound, GAPI.badRequest, GAPI.invalid, GAPI.forbidden, GAPI.invalidResource):
+      pass
 # Group alias
     try:
       callGAPI(cd.groups().aliases(), 'delete',
@@ -20185,7 +20413,7 @@ def doCreateUpdateAliases():
   ci = None
   updateCmd = Act.Get() == Act.UPDATE
   aliasList = getEntityList(Cmd.OB_EMAIL_ADDRESS_ENTITY)
-  targetType = getChoice(ALIAS_TARGET_TYPES)
+  requestedType = getChoice(ALIAS_TARGET_TYPES)
   targetEmails = getEntityList(Cmd.OB_GROUP_ENTITY)
   entityLists = targetEmails if isinstance(targetEmails, dict) else None
   verifyNotInvitable = False
@@ -20201,10 +20429,14 @@ def doCreateUpdateAliases():
       waitAfterDelete = getInteger(minVal=2, maxVal=10)
     else:
       unknownArgumentExit()
+# Google can report Duplicate for a while after an alias is deleted; wait it out rather than lose the alias
+  insertRetryReasons = [GAPI.DUPLICATE] if updateCmd else []
+  insertTriesLimit = 7 if updateCmd else 0
   i = 0
   count = len(aliasList)
   for aliasEmail in aliasList:
     i += 1
+    targetType = requestedType
     if entityLists:
       targetEmails = entityLists[aliasEmail]
     aliasEmail = normalizeEmailAddressOrUID(aliasEmail, noUid=True, noLower=True)
@@ -20232,6 +20464,7 @@ def doCreateUpdateAliases():
                    throwReasons=[GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST,
                                  GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.FORBIDDEN, GAPI.DUPLICATE,
                                  GAPI.CONDITION_NOT_MET, GAPI.LIMIT_EXCEEDED],
+                   retryReasons=insertRetryReasons, triesLimit=insertTriesLimit,
                    userKey=targetEmail, body=body, fields='')
           entityActionPerformed([Ent.USER_ALIAS, aliasEmail, Ent.USER, targetEmail], i, count)
           continue
@@ -20254,6 +20487,7 @@ def doCreateUpdateAliases():
                  throwReasons=[GAPI.GROUP_NOT_FOUND, GAPI.USER_NOT_FOUND, GAPI.BAD_REQUEST,
                                GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.FORBIDDEN, GAPI.DUPLICATE,
                                GAPI.CONDITION_NOT_MET, GAPI.LIMIT_EXCEEDED],
+                 retryReasons=insertRetryReasons, triesLimit=insertTriesLimit,
                  groupKey=targetEmail, body=body, fields='')
         entityActionPerformed([Ent.GROUP_ALIAS, aliasEmail, Ent.GROUP, targetEmail], i, count)
       except (GAPI.conditionNotMet, GAPI.limitExceeded) as e:
@@ -20538,14 +20772,16 @@ def userFilters(kwargs, query, orgUnitPath):
   if kwargs.get('domain'):
     queryTitle += f'domain={kwargs["domain"]}, '
   if orgUnitPath is not None:
+# An apostrophe in an OU name must be escaped in a search query
+    quotedPath = orgUnitPath.replace("'", "\\'")
     if query is not None and query.find(orgUnitPath) == -1:
-      query += f" orgUnitPath='{orgUnitPath}'"
+      query += f" orgUnitPath='{quotedPath}'"
     else:
       if query is None:
         query = ''
       else:
         query += ' '
-      query += f"orgUnitPath='{orgUnitPath}'"
+      query += f"orgUnitPath='{quotedPath}'"
   if query is not None:
     queryTitle += f'query="{query}", '
   if queryTitle:
@@ -22761,10 +22997,10 @@ class PeopleManager():
 
     def PrimaryNotPrimary(pnp, entry):
       if pnp == 'notprimary':
-        entry['metadata']['primary'] = 'false'
+        entry['metadata']['primary'] = False
         return True
       if pnp == 'primary':
-        entry['metadata']['primary'] = 'true'
+        entry['metadata']['primary'] = True
         locations['primary'] = Cmd.Location()
         return True
       return False
@@ -22779,7 +23015,7 @@ class PeopleManager():
       person.setdefault(fieldName, [])
       if checkBlankField is None or entry[checkBlankField]:
         if entry.get('metadata', {}).get('primary', False):
-          for centry in person[fieldName][1:]:
+          for centry in person[fieldName]:
             if centry.get('metadata', {}).get('primary', False):
               Cmd.SetLocation(locations['primary']-1)
               usageErrorExit(Msg.MULTIPLE_ITEMS_MARKED_PRIMARY.format(fieldName))
@@ -23291,6 +23527,9 @@ def getPeopleContactGroupsInfo(people, entityType, entityName, i, count):
     ClientAPIAccessDeniedExit(str(e))
   except GAPI.forbidden:
     userPeopleServiceNotEnabledWarning(entityName, i, count)
+    return (contactGroupIDs, False)
+  except GAPI.failedPrecondition as e:
+    entityActionFailedWarning([entityType, entityName], str(e), i, count)
     return (contactGroupIDs, False)
   except GAPI.serviceNotAvailable:
     entityUnknownWarning(entityType, entityName, i, count)
@@ -24812,6 +25051,8 @@ def createUserPeopleContactGroup(users):
       userPeopleServiceNotEnabledWarning(user, i, count)
     except GAPI.serviceNotAvailable:
       entityUnknownWarning(entityType, user, i, count)
+    except GAPI.failedPrecondition as e:
+      entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), i, count)
   if csvPF:
     csvPF.writeCSVfile('People Contact Groups')
 
@@ -24868,6 +25109,8 @@ def updateUserPeopleContactGroup(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 # gam <UserTypeEntity> delete contactgroups <ContactGroupEntity>
@@ -24913,6 +25156,8 @@ def deleteUserPeopleContactGroups(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 PEOPLE_GROUP_TIME_OBJECTS = {'updateTime'}
@@ -25014,6 +25259,8 @@ def infoUserPeopleContactGroups(users):
       except GAPI.serviceNotAvailable:
         entityUnknownWarning(entityType, user, i, count)
         break
+      except GAPI.failedPrecondition as e:
+        entityActionFailedWarning([entityType, user, Ent.CONTACT_GROUP, contactGroup], str(e), j, jcount)
     Ind.Decrement()
 
 # gam <UserTypeEntity> print contactgroups [todrive <ToDriveAttribute>*]
@@ -25059,6 +25306,9 @@ def printShowUserPeopleContactGroups(users):
                                  groupFields=fields, fields='nextPageToken,contactGroups')
     except (GAPI.serviceNotAvailable, GAPI.forbidden, GAPI.permissionDenied) as e:
       ClientAPIAccessDeniedExit(str(e))
+    except GAPI.failedPrecondition as e:
+      entityActionFailedWarning([entityType, user], str(e), i, count)
+      continue
     _printPersonEntityList(Ent.PEOPLE_CONTACT_GROUP, entityList, entityType, user, i, count, csvPF, FJQC, parameters, None)
   if csvPF:
     csvPF.writeCSVfile('People Contact Groups')
@@ -25302,7 +25552,7 @@ def updateCrOSDevices(entityList):
       maxToDeprovision = getMaxToProcess()
     else:
       unknownArgumentExit()
-  if action_body and update_body:
+  if action_body and (update_body or orgUnitPath):
     Cmd.SetLocation(actionLocation-1)
     usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('action', '<CrOSAttribute>'))
   if orgUnitPath:
@@ -25398,20 +25648,23 @@ CROS_COMMAND_TIME_OBJECTS = {'executeTime', 'issueTime', 'commandExpireTime'}
 def displayCrOSCommandResult(cd, deviceId, commandId, checkResultRetries, i, count, csvPF, addCSVData):
   Ind.Increment()
   try:
-    for _ in range(0, checkResultRetries):
+    for retry in range(1, checkResultRetries+1):
       time.sleep(2)
       result = callGAPI(cd.customer().devices().chromeos().commands(), 'get',
                         throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
                         customerId=GC.Values[GC.CUSTOMER_ID], deviceId=deviceId, commandId=commandId)
+      final = result.get('state') in CROS_COMMAND_FINAL_STATES
       if csvPF:
+# One row per command: the final state, or the last state seen
+        if not final and retry < checkResultRetries:
+          continue
         result['deviceId'] = deviceId
         if addCSVData:
           result.update(addCSVData)
         csvPF.WriteRowTitles(flattenJSON(result, timeObjects=CROS_COMMAND_TIME_OBJECTS))
         break
       showJSON(None, result, timeObjects=CROS_COMMAND_TIME_OBJECTS)
-      state = result.get('state')
-      if state in CROS_COMMAND_FINAL_STATES:
+      if final:
         break
   except (GAPI.invalidArgument, GAPI.badRequest, GAPI.notFound, GAPI.forbidden) as e:
     entityActionFailedWarning([Ent.CROS_DEVICE, deviceId, Ent.COMMAND_ID, commandId], str(e), i, count)
@@ -25880,7 +26133,7 @@ def infoCrOSDevices(entityList):
   if fieldsList:
     fieldsList.append('deviceId')
     if downloadfile:
-      fieldsList.append('deviceFiles.downloadUrl')
+      fieldsList.extend(['deviceFiles.type', 'deviceFiles.createTime', 'deviceFiles.downloadUrl'])
   fields = getFieldsFromFieldsList(fieldsList)
   i, count, entityList = getEntityArgument(entityList)
   for deviceId in entityList:
@@ -25903,7 +26156,7 @@ def infoCrOSDevices(entityList):
     if 'orgUnitId' in cros:
       cros['orgUnitId'] = f"id:{cros['orgUnitId']}"
     if FJQC.formatJSON:
-      printLine(json.dumps(cleanJSON(cros, timeObjects=CROS_TIME_OBJECTS), ensure_ascii=False, sort_keys=True))
+      printLine(json.dumps(cleanJSON(cros, listLimit=listLimit, timeObjects=CROS_TIME_OBJECTS), ensure_ascii=False, sort_keys=True))
       continue
     printEntity([Ent.CROS_DEVICE, deviceId], i, count)
     Ind.Increment()
@@ -26003,7 +26256,7 @@ def infoCrOSDevices(entityList):
             printKeyValueList(['cpuUtilizationPercentageInfo', cpuStatusReport['cpuUtilizationPercentageInfo']])
           Ind.Decrement()
         Ind.Decrement()
-      backlightInfo = _filterBasicList(cros, 'backLightInfo', True, listLimit)
+      backlightInfo = _filterBasicList(cros, 'backlightInfo', True, listLimit)
       if backlightInfo:
         showJSON('backlightInfo', backlightInfo, dictObjectsKey={'backlightInfo': 'path'})
       bluetoothAdapterInfo = _filterBasicList(cros, 'bluetoothAdapterInfo', True, listLimit)
@@ -26093,7 +26346,7 @@ def getDeviceFilesEntity():
         try:
           timestamp = arrow.get(timeItem)
           deviceFilesEntity['list'].append(ISOformatTimeStamp(timestamp.astimezone(GC.Values[GC.TIMEZONE])))
-        except (arrow.parser.ParserError, OverflowError):
+        except (ValueError, OverflowError):
           Cmd.Backup()
           invalidArgumentExit(YYYYMMDDTHHMMSS_FORMAT_REQUIRED)
   return deviceFilesEntity
@@ -26102,6 +26355,8 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
   numDeviceFiles = len(deviceFiles)
   if numDeviceFiles == 0:
     return deviceFiles
+# Times are compared as times, the formatted value depends on timezone and output_timeformat
+  createTimes = [arrow.get(deviceFile['createTime']) for deviceFile in deviceFiles]
   for deviceFile in deviceFiles:
     deviceFile['createTime'] = formatLocalTime(deviceFile['createTime'])
   if deviceFilesEntity['count']:
@@ -26119,15 +26374,13 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
     dateTime = deviceFilesEntity['time'][1]
     count = 0
     if deviceFilesEntity['time'][0] == 'before':
-      for deviceFile in deviceFiles:
-        createTime = arrow.get(deviceFile['createTime'])
+      for createTime in createTimes:
         if createTime >= dateTime:
           break
         count += 1
       return deviceFiles[:count]
 #   if deviceFilesEntity['time'][0] == 'after':
-    for deviceFile in deviceFiles:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes:
       if createTime >= dateTime:
         break
       count += 1
@@ -26135,15 +26388,13 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
   if deviceFilesEntity['range']:
     dateTime = deviceFilesEntity['range'][1]
     spos = 0
-    for deviceFile in deviceFiles:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes:
       if createTime >= dateTime:
         break
       spos += 1
     dateTime = deviceFilesEntity['range'][2]
     epos = spos
-    for deviceFile in deviceFiles[spos:]:
-      createTime = arrow.get(deviceFile['createTime'])
+    for createTime in createTimes[spos:]:
       if createTime >= dateTime:
         break
       epos += 1
@@ -26153,7 +26404,10 @@ def _selectDeviceFiles(deviceId, deviceFiles, deviceFilesEntity):
     deviceFileCreateTimes = deviceFilesEntity['dict'][deviceId]
   else:
     deviceFileCreateTimes = deviceFilesEntity['list']
-  return [deviceFile for deviceFile in deviceFiles if deviceFile['createTime'] in deviceFileCreateTimes]
+# Times typed on the command line are stored in ISO format, times read from GAM output are as shown
+  return [deviceFile for deviceFile, createTime in zip(deviceFiles, createTimes)
+          if deviceFile['createTime'] in deviceFileCreateTimes or
+          ISOformatTimeStamp(createTime.astimezone(GC.Values[GC.TIMEZONE])) in deviceFileCreateTimes]
 
 # gam <CrOSTypeEntity> get devicefile [select <DeviceFileEntity>] [targetfolder <FilePath>]
 def getCrOSDeviceFiles(entityList):
@@ -26224,7 +26478,6 @@ CROS_ORDERBY_CHOICE_MAP = {
   'notes': 'notes',
   'serialnumber': 'serialNumber',
   'status': 'status',
-  'supportenddate': 'supportEndDate',
   'user': 'annotatedUser',
   }
 
@@ -26383,7 +26636,16 @@ def doPrintCrOSDevices(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
@@ -26629,7 +26891,7 @@ def doPrintCrOSActivity(entityList=None):
     if FJQC.formatJSON:
       if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(cros, listLimit=listLimit, timeObjects=CROS_ACTIVITY_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'deviceId': cros['deviceId'],
-                                'JSON': json.dumps(cleanJSON(cros, timeObjects=CROS_ACTIVITY_TIME_OBJECTS),
+                                'JSON': json.dumps(cleanJSON(cros, listLimit=listLimit, timeObjects=CROS_ACTIVITY_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
       return
     for attrib in cros:
@@ -26663,7 +26925,16 @@ def doPrintCrOSActivity(entityList=None):
       _printCrOS(response)
     else:
       http_status, reason, message = checkGAPIError(exception)
-      if reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
+      if reason in GAPI.DEFAULT_RETRY_REASONS:
+# A rate limited device in a batch is retried by itself, otherwise it is missing from the CSV file
+        waitOnFailure(1, 10, reason, message)
+        try:
+          _printCrOS(callGAPI(cd.chromeosdevices(), 'get',
+                              throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                              **dict(svcargs, deviceId=ri[RI_ITEM])))
+        except (GAPI.badRequest, GAPI.resourceNotFound, GAPI.forbidden):
+          checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
+      elif reason in [GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN]:
         checkEntityAFDNEorAccessErrorExit(cd, Ent.CROS_DEVICE, ri[RI_ITEM], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         errMsg = getHTTPError({}, http_status, reason, message)
@@ -26991,6 +27262,10 @@ def doInfoPrintShowChromeTelemetry():
     for field in CROS_TELEMETRY_SCALAR_FIELDS:
       if field in device:
         baserow[field] = device[field]
+# A device without any list items still gets its row; do not drop it from the CSV
+    if maxLen == 0:
+      csvPF.WriteRowTitles(baserow)
+      return
     for i in range(maxLen):
       row = baserow.copy()
       for field, fieldLen in listLens.items():
@@ -27121,7 +27396,8 @@ def doInfoPrintShowChromeTelemetry():
         _printDevice(device)
     else:
       jcount = len(devices)
-      performActionNumItems(jcount, Ent.CROS_DEVICE)
+      if not FJQC.formatJSON:
+        performActionNumItems(jcount, Ent.CROS_DEVICE)
       j = 0
       for device in devices:
         j += 1
@@ -27248,11 +27524,11 @@ def _getChromeBrowserFieldOptions(myarg, fieldsList, parameters):
 def _getChromeBrowerFieldsList(fieldsList, parameters):
   if not fieldsList:
     if parameters['projection'] == 'BASIC':
-      fieldsList = BROWSER_BASIC_FIELDS
+      fieldsList = BROWSER_BASIC_FIELDS[:]
       if parameters['annotated']:
         fieldsList.extend(BROWSER_ANNOTATED_FIELDS_LIST)
     elif parameters['projection'] == 'ANNOTATED':
-      fieldsList = BROWSER_ANNOTATED_FIELDS_LIST
+      fieldsList = BROWSER_ANNOTATED_FIELDS_LIST[:]
   elif parameters['annotated']:
     fieldsList.extend(BROWSER_ANNOTATED_FIELDS_LIST)
   return fieldsList
@@ -27344,12 +27620,13 @@ def doMoveChromeBrowsers():
                mapNotFound=False,
                throwReasons=[GAPI.RESOURCE_NOT_FOUND,GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                parent=parent, body=body)
-      for deviceId in deviceIds:
+      for deviceId in body['resource_ids']:
         j += 1
         entityActionPerformed([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.CHROME_BROWSER, deviceId], j, jcount)
       bcount += kcount
     except (GAPI.resourceNotFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.ORGANIZATIONAL_UNIT, orgUnitPath, Ent.CHROME_BROWSER, f'IDs: {deviceIds[bcount]} - {deviceIds[bcount+kcount-1]}'], str(e))
+      j += kcount
       bcount += kcount
 
 UPDATE_BROWSER_ARGUMENT_TO_PROPERTY_MAP = {
@@ -27428,6 +27705,9 @@ BROWSER_ORDERBY_CHOICE_MAP = {
   'policycount': 'policyCount',
   }
 
+# A query that names its own OU is not restricted again
+CHROME_BROWSER_OU_QUERY_PATTERN = re.compile(r'org_?unit_?(path|id)\s*[:=]', re.IGNORECASE)
+
 # gam show browsers
 #	([ou|org|orgunit|browserou <OrgUnitPath>] [(query <QueryBrowser)|(queries <QueryBrowserList>))|(select <BrowserEntity>))
 #	[querytime<String> <Time>]
@@ -27496,10 +27776,10 @@ def doPrintShowChromeBrowsers():
       fieldsList.append('orgUnitId')
     for i, query in enumerate(queries):
       if query is not None:
-        if not 'org' in query:
-          queries[i] = query+f' AND org_unit_path:{orgUnitPath}'
+        if not CHROME_BROWSER_OU_QUERY_PATTERN.search(query):
+          queries[i] = query+f' AND org_unit_path:"{orgUnitPath}"'
       else:
-        queries[i] = f'org_unit_path:{orgUnitPath}'
+        queries[i] = f'org_unit_path:"{orgUnitPath}"'
   substituteQueryTimes(queries, queryTimes)
   if entityList is None:
     if not parameters['rawFields']:
@@ -28127,6 +28407,7 @@ def doPrintShowChromeBrowserTokens():
   fieldsList = []
   orgUnitPath = None
   queries = [None]
+  queryTimes = {}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
@@ -28135,18 +28416,23 @@ def doPrintShowChromeBrowserTokens():
       orgUnitPath = getOrgUnitItem(pathOnly=True, absolutePath=True, cd=cd)
     elif myarg in {'query', 'queries', 'filter', 'filters'}:
       queries = getDeviceQueries(myarg, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
+    elif myarg.startswith('querytime'):
+      queryTimes[myarg] = getTimeOrDeltaFromNow()[0:19]
     elif getFieldsList(myarg, BROWSER_TOKEN_FIELDS_CHOICE_MAP, fieldsList, initialField='token'):
       pass
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
   if orgUnitPath:
-    fieldsList.append('orgUnitId')
+# Only add to a list of requested fields, with no list all fields are returned
+    if fieldsList:
+      fieldsList.append('orgUnitId')
     for i, query in enumerate(queries):
       if query is not None:
-        if not 'org' in query:
-          queries[i] = query+f' AND org_unit_path:{orgUnitPath}'
+        if not CHROME_BROWSER_OU_QUERY_PATTERN.search(query):
+          queries[i] = query+f' AND org_unit_path:"{orgUnitPath}"'
       else:
-        queries[i] = f'org_unit_path:{orgUnitPath}'
+        queries[i] = f'org_unit_path:"{orgUnitPath}"'
+  substituteQueryTimes(queries, queryTimes)
   fields = getItemFieldsFromFieldsList('enrollmentTokens', fieldsList)
   for cbfilter in queries:
     printGettingAllAccountEntities(Ent.CHROME_BROWSER_ENROLLMENT_TOKEN, cbfilter)
@@ -28158,7 +28444,8 @@ def doPrintShowChromeBrowserTokens():
                              parent=parent, filter=cbfilter, fields=fields)
       if not csvPF:
         jcount = len(tokens)
-        performActionNumItems(jcount, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
+        if not FJQC.formatJSON:
+          performActionNumItems(jcount, Ent.CHROME_BROWSER_ENROLLMENT_TOKEN)
         Ind.Increment()
         j = 0
         for token in tokens:
@@ -28650,16 +28937,16 @@ def createUpdateChatSection(users):
       returnIdOnly = True
     else:
       FJQC.GetFormatJSON(myarg)
-    if updateCmd:
-      if not name:
-        missingArgumentExit('<ChatSection>')
-      if 'sortOrder' in posbody and 'relativePosition' in posbody:
-        Cmd.SetLocation(posloc-1)
-        usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'position'))
-    else:
-      if 'displayName' not in body:
-        missingArgumentExit('displayname')
-      body['type'] = 'CUSTOM_SECTION'
+  if updateCmd:
+    if not name:
+      missingArgumentExit('<ChatSection>')
+    if 'sortOrder' in posbody and 'relativePosition' in posbody:
+      Cmd.SetLocation(posloc-1)
+      usageErrorExit(Msg.ARE_MUTUALLY_EXCLUSIVE.format('sortorder', 'position'))
+  else:
+    if 'displayName' not in body:
+      missingArgumentExit('displayname')
+    body['type'] = 'CUSTOM_SECTION'
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
@@ -28829,7 +29116,6 @@ def moveShowChatSectionItem(users):
       ptarget = target
       if not ptarget.startswith('users/'):
         ptarget = f'users/{user}/{target}'
-      kvList[-1] = ptarget
       callGAPI(chat.users().sections().items(), 'move',
                          bailOnInternalError=True,
                          throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.INTERNAL_ERROR,
@@ -28907,7 +29193,8 @@ def printShowChatSectionItems(users):
                                   parent=sectionItem['space'], fields='memberships(member)')
           for member in members:
             _getChatMemberEmail(cd, member)
-          sectionItem['spaceDetails']['members'] = ' '.join([member['member']['email'] for member in members])
+# Only human members have an email address, a direct message with an app has a BOT member
+          sectionItem['spaceDetails']['members'] = ' '.join([member['member'].get('email', member['member']['name']) for member in members])
         elif 'displayName' in space:
           sectionItem['spaceDetails']['displayName'] = space['displayName']
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.internalError, GAPI.permissionDenied) as e:
@@ -29035,7 +29322,7 @@ def createChatSpace(users):
   csvPF = None
   FJQC = FormatJSONQuoteChar(csvPF)
   addCSVData = {}
-  body = {'space': {'spaceType': CHAT_SPACE_TYPE_MAP['space'], 'displayName': ''}, 'requestId': str(uuid.uuid4())}
+  body = {'space': {'spaceType': CHAT_SPACE_TYPE_MAP['space'], 'displayName': ''}}
   members = []
   tbody = {}
   returnIdOnly = False
@@ -29107,6 +29394,8 @@ def createChatSpace(users):
                                                 [Ent.CHAT_SPACE, body['space'].get('displayName', spaceType)])
     if not chat:
       continue
+# A request ID may not be reused by a different user, so each user needs their own
+    body['requestId'] = str(uuid.uuid4())
     try:
       space = callGAPI(chat.spaces(), 'setup',
                        throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
@@ -29232,9 +29521,17 @@ def updateChatSpace(users):
     if not chat:
       continue
     try:
+      patchBody = body
+      if 'spaceDetails' in updateMask and len(body['spaceDetails']) < 2:
+# The mask replaces all of spaceDetails, so send the part that is not changing too
+        current = callGAPI(chat.spaces(), 'get',
+                           throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
+                           name=name, fields='spaceDetails', **kwargsUAA)
+        patchBody = dict(body)
+        patchBody['spaceDetails'] = {**current.get('spaceDetails', {}), **body['spaceDetails']}
       space = callGAPI(chat.spaces(), 'patch',
                        throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
-                       name=name, updateMask=','.join(updateMask), body=body, **kwargsUAA)
+                       name=name, updateMask=','.join(updateMask), body=patchBody, **kwargsUAA)
       if not FJQC.formatJSON:
         entityActionPerformed(kvList, i, count)
       Ind.Increment()
@@ -29595,7 +29892,9 @@ def getGroupMemberID(cd, group, groupList):
 def createChatMember(users):
   def addMembers(members, field, entityType, i, count):
     jcount = len(members)
-    entityPerformActionNumItems(kvList, jcount, entityType, i, count)
+    # returnidonly and formatjson write only the member IDs or JSON to stdout, so the action line is not shown
+    if not returnIdOnly and not FJQC.formatJSON:
+      entityPerformActionNumItems(kvList, jcount, entityType, i, count)
     if jcount == 0:
       return
     kvList.extend([entityType, ''])
@@ -29630,7 +29929,8 @@ def createChatMember(users):
         entityActionFailedWarning(kvList, str(e))
       except GAPI.failedPrecondition:
         userChatServiceNotEnabledWarning(user, i, count)
-  Ind.Decrement()
+    Ind.Decrement()
+    del kvList[-2:]
 
   cd = buildGAPIObject(API.DIRECTORY)
   FJQC = FormatJSONQuoteChar()
@@ -29683,12 +29983,10 @@ def createChatMember(users):
     user, chat, kvList = buildChatServiceObject(api, user, i, count, [Ent.CHAT_SPACE, parent], useAdminAccess)
     if not chat:
       continue
-    Ind.Increment()
     if userMembers:
       addMembers(userMembers, 'member', userEntityType, i, count)
     if groupMembers:
       addMembers(groupMembers, 'groupMember', Ent.CHAT_MEMBER_GROUP, i, count)
-    Ind.Decrement()
 
 def _deleteChatMembers(chat, kvList, jcount, memberNames, i, count, kwargsUAA):
   j = 0
@@ -30092,14 +30390,14 @@ def printShowChatMembers(users):
   pfilter = ''
   kwargs = {}
   kwargsCS = {}
-  parentList = []
+  argParentList = []
   addCSVData = {}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if csvPF and myarg == 'todrive':
       csvPF.GetTodriveParameters()
     elif myarg == 'space' or myarg.startswith('spaces/') or myarg.startswith('space/'):
-      parentList.append({'name': getSpaceName(myarg), 'displayName': ''})
+      argParentList.append({'name': getSpaceName(myarg), 'displayName': ''})
     elif getFieldsList(myarg, CHAT_MEMBERS_FIELDS_CHOICE_MAP, fieldsList, initialField='name', onlyFieldsArg=True):
       pass
     elif myarg == 'showinvited':
@@ -30116,14 +30414,17 @@ def printShowChatMembers(users):
       getAddCSVData(addCSVData)
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
+  if csvPF and FJQC.formatJSON and addCSVData:
+    csvPF.AddJSONTitles(sorted(addCSVData.keys()))
+    csvPF.MoveJSONTitlesToEnd(['JSON'])
   if useAdminAccess:
-    if not parentList:
+    if not argParentList:
       kwargsCS['orderBy'] = OBY.orderBy
       substituteQueryTimes(queries, queryTimes)
       kwargsCS['query'] = queries[0]
       kwargsCS['useAdminAccess'] = True
   else:
-    if not parentList and not kwargsCS:
+    if not argParentList and not kwargsCS:
       kwargsCS['filter'] = 'spaceType = "SPACE" OR spaceType = "GROUP_CHAT" OR spaceType = "DIRECT_MESSAGE"'
   if pfilter:
     if 'member.type' not in pfilter:
@@ -30150,6 +30451,8 @@ def printShowChatMembers(users):
       _, chatsp, _ = buildChatServiceObject(API.CHAT_SPACES, user, i, count, None, useAdminAccess)
     if not chatsp:
       continue
+# Start every user from the spaces named on the command line; spaces found by the search/list below belong to this user only
+    parentList = [parent.copy() for parent in argParentList]
     if kwargsCS:
       if useAdminAccess:
         try:
@@ -30467,7 +30770,8 @@ def infoChatMessage(users):
       message = callGAPI(chat.spaces().messages(), 'get',
                          throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
                          name=name, fields=fields)
-      _getChatSenderEmail(cd, message['sender'], chatSenders)
+      if 'sender' in message:
+        _getChatSenderEmail(cd, message['sender'], chatSenders)
       if not FJQC.formatJSON:
         entityPerformAction(kvList, i, count)
       Ind.Increment()
@@ -30692,10 +30996,10 @@ def printShowChatSearchMessages(users):
     elif myarg == 'usermentions':
       userMentionConjunction = getChoice(AND_OR_CONJUNCTION_MAP, mapChoice=True, defaultChoice='OR')
       userMentionList.extend(getNormalizedEmailAddressEntity(noUid=False))
-    elif myarg in {'start', 'starttime', 'end', 'endtime`', 'range'}:
+    elif myarg in {'start', 'starttime', 'end', 'endtime', 'range'}:
       startEndTime.Get(myarg)
     elif myarg == 'hasattachment':
-      hasAttachment = True
+      hasAttachment = getBoolean()
     elif myarg == 'orderby':
       orderBy = getChoice(CHAT_SEARCHMESSAGES_ORDERBY_CHOICE_MAP, mapChoice=True)
     elif myarg in CHAT_SEARCHMESSAGES_VIEW_CHOICE_MAP:
@@ -30717,7 +31021,7 @@ def printShowChatSearchMessages(users):
   if displayNameList:
     body['filter'] += ' AND ('
     for displayName in displayNameList:
-      body['filter'] += f'space.display_name:{displayName}" {displayNameConjunction} '
+      body['filter'] += f'space.display_name:"{displayName}" {displayNameConjunction} '
     body['filter'] = body['filter'][:-(len(displayNameConjunction)+2)] + ')'
   if senderList:
     body['filter'] += ' AND ('
@@ -30983,7 +31287,8 @@ def _getMeetSpaceParameters(myarg, body):
     body['config'].setdefault('moderationRestrictions', {})
     body['config']['moderationRestrictions'][option] = getChoice(MEET_SPACE_RESTRICTIONS_CHOICES_MAP, mapChoice=True)
   elif option == 'defaultJoinAsViewerType':
-    body['config'][option] = 'ON' if getBoolean() else 'OFF'
+    body['config'].setdefault('moderationRestrictions', {})
+    body['config']['moderationRestrictions'][option] = 'ON' if getBoolean() else 'OFF'
 #  elif option == 'firstJoinerType':
 #    body['config'][option] = getChoice(MEET_SPACE_FIRSTJOINERTYPE_CHOICES_MAP, mapChoice=True)
   elif option in {'recordingConfig', 'transcriptionConfig', 'smartNotesConfig'}:
@@ -31032,7 +31337,7 @@ def createMeetSpace(users):
       else:
         writeStdout(f'{space["name"]}\n')
     except (GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_SPACE, None], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> update meetspace <MeetSpaceName>
 #	<MeetSpaceOptions>*
@@ -31067,7 +31372,7 @@ def updateMeetSpace(users):
       _showMeetItem(space, FJQC)
       Ind.Decrement()
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_SPACE, name], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> info meetspace <MeetSpaceName>
 #	[formatjson]
@@ -31098,7 +31403,7 @@ def infoMeetSpace(users):
       _showMeetItem(space, FJQC)
       Ind.Decrement()
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 # gam <UserTypeEntity> end meetconference <MeetSpaceName>
 def endMeetConference(users):
@@ -31123,7 +31428,7 @@ def endMeetConference(users):
                name=name)
       entityActionPerformed(kvList, i,count)
     except (GAPI.failedPrecondition, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit([Ent.MEET_CONFERENCE, name], str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
 
 def _getMeetPageMessage(entityType, user, i, count, pfilter):
   printGettingAllEntityItemsForWhom(entityType, user, i, count, pfilter)
@@ -31204,7 +31509,7 @@ def printShowMeetConferences(users):
                                throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                                pageSize=100, **kwargs)
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
       continue
     jcount = len(confRecs)
     if jcount == 0:
@@ -31292,7 +31597,7 @@ def _printShowMeetItems(users, entityType):
                                throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                                parent=parent, pageSize=pageSize, **kwargs)
     except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
-      entityActionFailedExit(kvList, str(e))
+      entityActionFailedWarning(kvList, str(e), i, count)
       continue
     jcount = len(confRecs)
     if jcount == 0:
@@ -31796,8 +32101,11 @@ def doUpdateChromePolicy():
     if vtype == 'count':
       return value
     #if vtype == timeOfDay:
-    hours, minutes = value.split(':')
-    return {vtype: {'hours': int(hours), 'minutes': int(minutes)}}
+    try:
+      hours, minutes = value.split(':')
+      return {vtype: {'hours': int(hours), 'minutes': int(minutes)}}
+    except (AttributeError, ValueError):
+      invalidArgumentExit(f'HH:MM for {vtype}: {value}')
 
   cp = buildGAPIObject(API.CHROMEPOLICY)
   cd = buildGAPIObject(API.DIRECTORY)
@@ -31849,6 +32157,9 @@ def doUpdateChromePolicy():
           for field in jsonData.get('fields', []):
             casedField = field['name']
             lowerField = casedField.lower()
+            if 'value' not in field:
+              Cmd.Backup()
+              invalidArgumentExit(f'JSON with a value for {casedField}')
             # Handle fields with durations, values, counts and timeOfDay as special cases
             tmschema = CHROME_SCHEMA_SPECIAL_CASES.get(schemaName, {}).get(lowerField)
             if tmschema:
@@ -31858,15 +32169,20 @@ def doUpdateChromePolicy():
             vtype = schema['settings'].get(lowerField, {}).get('type')
             value = field['value']
             if vtype in ['TYPE_INT64', 'TYPE_INT32', 'TYPE_UINT64']:
-              value = int(value)
+              try:
+                value = int(value)
+              except (TypeError, ValueError):
+                Cmd.Backup()
+                invalidArgumentExit(f'{integerLimits(None, None)} for {casedField}')
             elif vtype == 'TYPE_BOOL':
               pass
             elif vtype == 'TYPE_ENUM':
               prefix = schema['settings'][lowerField]['enum_prefix']
-              if not value.startswith(prefix):
+              if isinstance(value, str) and not value.startswith(prefix):
                 value = f"{prefix}{value}"
             elif vtype == 'TYPE_LIST':
-              value = value.split(',') if value else []
+              if not isinstance(value, list):
+                value = value.split(',') if value else []
             if myarg == 'chrome.users.chromebrowserupdates' and casedField == 'targetVersionPrefixSetting':
               mg = CHROME_TARGET_VERSION_CHANNEL_MINUS_PATTERN.match(value)
               if mg:
@@ -32555,7 +32871,7 @@ def doCreateCIAllowlistedDomains():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.UNIMPLEMENTED_ERROR,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         body={'domain': domainName})
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           pname = result['response'].get('name', domainName)
           entityActionPerformed([Ent.CLOUD_IDENTITY_ALD, pname, Ent.DOMAIN, domainName], i, count)
@@ -32584,7 +32900,7 @@ def doDeleteCIAllowlistedDomains():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=pname)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.CLOUD_IDENTITY_ALD, pname], i, count)
         else:
@@ -32692,6 +33008,8 @@ def getUpdateDeleteCIDeviceOptions(entityType, count, action, doit, actionChoice
     myarg = getArgument()
     if not action and myarg == 'action':
       action = getChoice(actionChoices)
+      if action == 'cancelwipe':
+        action = 'cancelWipe' # The API method name
     elif action == 'wipe' and myarg == 'removeresetlock':
       kwargs = {'body': {'removeResetLock': True}}
     elif myarg == 'doit':
@@ -32855,7 +33173,7 @@ def _performCIDeviceAction(action):
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, **kwargs)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE, name], i, count)
         else:
@@ -32920,7 +33238,9 @@ def doSyncCIDevices():
     elif myarg.startswith('querytime'):
       queryTimes[myarg] = getTimeOrDeltaFromNow()[0:19]
     elif myarg in {'csv', 'csvfile'}:
+      # Open here so that gsheet|gdoc|gcsdoc and charset arguments that follow are consumed
       filename = getString(Cmd.OB_STRING)
+      f, csvFile, fieldnames = openCSVFileReader(filename)
     elif myarg == 'serialnumbercolumn':
       serialNumberColumn = getString(Cmd.OB_STRING)
     elif myarg == 'devicetypecolumn':
@@ -32940,7 +33260,6 @@ def doSyncCIDevices():
       unknownArgumentExit()
   if not filename:
     missingArgumentExit('csvfile')
-  f, csvFile, fieldnames = openCSVFileReader(filename)
   if serialNumberColumn not in fieldnames:
     csvFieldErrorExit(serialNumberColumn, fieldnames)
   if not staticDeviceType and deviceTypeColumn not in fieldnames:
@@ -33054,7 +33373,7 @@ def doSyncCIDevices():
                           name=name, **kwargs)
       else:
         result = {'done': True}
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.COMPANY_DEVICE, deviceId], i, count)
         else:
@@ -33329,16 +33648,19 @@ def doPrintCIDevices():
                                  throwReasons=throwReasons,
                                  retryReasons=retryReasons,
                                  customer=customer, filter=query, parent='devices/-/deviceUsers/-')
+# Index the device users by name once; scanning the whole list for every client state is quadratic on large fleets
+          deviceUsersByName = {}
+          for deviceUser in deviceUsers:
+            deviceUsersByName.setdefault(deviceUser['name'], deviceUser)
           for state in states:
             mg = DEVICE_USERNAME_CLIENT_STATE_PATTERN.match(state['name'])
             if mg:
               du = mg.group(1)
               state_name = mg.group(2)
-              for deviceUser in deviceUsers:
-                if deviceUser['name'] == du:
-                  deviceUser.setdefault('clientstates', {})
-                  deviceUser['clientstates'][state_name] = state
-                  break
+              deviceUser = deviceUsersByName.get(du)
+              if deviceUser is not None:
+                deviceUser.setdefault('clientstates', {})
+                deviceUser['clientstates'][state_name] = state
         for deviceUser in deviceUsers:
           mg = DEVICE_USERNAME_PATTERN.match(deviceUser['name'])
           if mg:
@@ -33395,7 +33717,7 @@ def _performCIDeviceUserAction(action):
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, **kwargs)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE_USER, name], i, count)
         else:
@@ -33662,7 +33984,7 @@ def doUpdateCIDeviceUserState():
                         throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                       GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         name=name, customer=customer, updateMask=','.join(body.keys()), body=body)
-      if result['done']:
+      if result.get('done'):
         if 'error' not in result:
           entityActionPerformed([Ent.DEVICE_USER_CLIENT_STATE, name], i, count)
           result = result['response']
@@ -34406,7 +34728,7 @@ def doPrintShowChromeAues():
     if not FJQC.formatJSON:
       csvPF.WriteRow(row)
     elif csvPF.CheckRowTitles(row):
-      csvPF.WriteRowNoFilter({'model': aue['model'], 'count': aue['count'],
+      csvPF.WriteRowNoFilter({'model': aue.get('model', UNKNOWN), 'count': aue['count'],
                               'JSON': json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True)})
 
   def _showAue(aue, i=0, count=0):
@@ -34415,7 +34737,7 @@ def doPrintShowChromeAues():
     if FJQC.formatJSON:
       printLine(json.dumps(cleanJSON(aue), ensure_ascii=False, sort_keys=True))
       return
-    printEntity([Ent.CHROME_MODEL, aue['model']], i, count)
+    printEntity([Ent.CHROME_MODEL, aue.get('model', UNKNOWN)], i, count)
     Ind.Increment()
     showJSON(None, aue)
     Ind.Decrement()
@@ -34495,12 +34817,12 @@ def doPrintShowChromeAues():
         j = 0
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
           j += 1
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _showAue(aue, j, jcount)
         Ind.Decrement()
       else:
         for aue in sorted(aues, key=lambda k: k.get('model', UNKNOWN)):
-          aue['count'] = int(aue['count'])
+          aue['count'] = int(aue.get('count', 0))
           _printAue(aue)
   if csvPF:
     csvPF.writeCSVfile('Chrome AUEs')
@@ -35415,9 +35737,17 @@ def doPrintMobileDevices():
 
   def _printMobile(mobile):
     if FJQC.formatJSON:
-      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(mobile, listLimit=listLimit, timeObjects=MOBILE_TIME_OBJECTS)):
+# listlimit applies to these fields and appslimit to applications, as in the CSV columns; other lists are complete
+      for attrib, limit in [('name', listLimit), ('email', listLimit), ('otherAccountsInfo', listLimit),
+                            ('applications', appsLimit)]:
+        if attrib in mobile:
+          if limit > 0:
+            mobile[attrib] = mobile[attrib][0:limit]
+          elif limit < 0:
+            del mobile[attrib]
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(mobile, timeObjects=MOBILE_TIME_OBJECTS)):
         csvPF.WriteRowNoFilter({'resourceId': mobile['resourceId'],
-                                'JSON': json.dumps(cleanJSON(mobile, listLimit=listLimit, timeObjects=MOBILE_TIME_OBJECTS),
+                                'JSON': json.dumps(cleanJSON(mobile, timeObjects=MOBILE_TIME_OBJECTS),
                                                    ensure_ascii=False, sort_keys=True)})
       return
     row = {}
@@ -35678,7 +36008,7 @@ GROUP_MERGED_TO_COMPONENT_MAP = {
   }
 GROUP_ATTRIBUTES_SET = set(list(GROUP_BASIC_ATTRIBUTES)+list(GROUP_SETTINGS_ATTRIBUTES)+list(GROUP_ALIAS_ATTRIBUTES)+
                            list(GROUP_ASSIST_CONTENT_ATTRIBUTES)+list(GROUP_MODERATE_CONTENT_ATTRIBUTES)+list(GROUP_MODERATE_MEMBERS_ATTRIBUTES)+
-                           list(GROUP_MERGED_ATTRIBUTES)+list(GROUP_DEPRECATED_ATTRIBUTES))
+                           list(GROUP_MERGED_ATTRIBUTES)+list(GROUP_DISCOVER_ATTRIBUTES)+list(GROUP_DEPRECATED_ATTRIBUTES))
 GROUP_FIELDS_WITH_CRS_NLS = {'customFooterText', 'defaultMessageDenyNotificationText', 'description'}
 
 def getGroupAttrProperties(myarg):
@@ -35950,7 +36280,8 @@ def doCreateGroup(ciGroupsAPI=False):
 #      entityActionFailedWarning([entityType, groupEmail], Msg.DOES_NOT_EXIST)
     except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.backendError,
             GAPI.invalid, GAPI.invalidArgument, GAPI.invalidAttributeValue, GAPI.invalidInput, GAPI.invalidArgument, GAPI.failedPrecondition,
-            GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+            GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError,
+            GAPI.notFound, GAPI.invalidParameter) as e:
       entityActionFailedWarning([entityType, groupEmail], str(e))
       break
     except GAPI.required:
@@ -36131,7 +36462,8 @@ def doUpdateGroups():
     except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
       entityUnknownWarning(entityType, group, i, count)
     except (GAPI.duplicate, GAPI.memberNotFound, GAPI.resourceNotFound,
-            GAPI.invalidMember, GAPI.cyclicMembershipsNotAllowed, GAPI.conditionNotMet, GAPI.serviceNotAvailable) as e:
+            GAPI.invalidMember, GAPI.cyclicMembershipsNotAllowed, GAPI.conditionNotMet, GAPI.serviceNotAvailable,
+            GAPI.permissionDenied) as e:
       _showFailure(group, member, role, str(e), j, jcount)
     except GAPI.conflict:
       _showSuccess(group, member, role, delivery_settings, j, jcount, Msg.ACTION_MAY_BE_DELAYED)
@@ -36242,7 +36574,8 @@ def doUpdateGroups():
       _showSuccess(group, member, role, DELIVERY_SETTINGS_UNDEFINED, j, jcount)
     except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
       entityUnknownWarning(entityType, group, i, count)
-    except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.resourceNotFound, GAPI.conditionNotMet, GAPI.serviceNotAvailable) as e:
+    except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.resourceNotFound, GAPI.conditionNotMet, GAPI.serviceNotAvailable,
+            GAPI.permissionDenied) as e:
       _showFailure(group, member, role, str(e), j, jcount)
     except GAPI.conflict:
       _showSuccess(group, member, role, DELIVERY_SETTINGS_UNDEFINED, j, jcount, Msg.ACTION_MAY_BE_DELAYED)
@@ -36323,7 +36656,7 @@ def doUpdateGroups():
       body['role'] = role
     else:
       if delivery_settings == DELIVERY_SETTINGS_UNDEFINED:
-        # Backwards compatability; if neither role or delivery is specified, role = MEMBER
+        # Backwards compatibility; if neither role or delivery is specified, role = MEMBER
         role = Ent.ROLE_MEMBER
         body['role'] = role
     if delivery_settings != DELIVERY_SETTINGS_UNDEFINED:
@@ -36347,7 +36680,7 @@ def doUpdateGroups():
         Act.Set(Act.UPDATE)
       else:
         _showFailure(group, member, role, str(e), j, jcount)
-    except (GAPI.invalidMember, GAPI.resourceNotFound, GAPI.serviceNotAvailable) as e:
+    except (GAPI.invalidMember, GAPI.resourceNotFound, GAPI.serviceNotAvailable, GAPI.permissionDenied) as e:
       _showFailure(group, member, role, str(e), j, jcount)
 
   def _callbackUpdateGroupMembers(request_id, _, exception):
@@ -36455,6 +36788,8 @@ def doUpdateGroups():
     if gs_body:
       gs = buildGAPIObject(API.GROUPSSETTINGS)
       gs_body = getSettingsFromGroup(cd, ','.join(entityList), gs, gs_body)
+      if gs_body is None: # copyfrom failed, it has been reported
+        return
       if ci_body:
         for k, v in GROUP_CIGROUP_FIELDS_MAP.items():
           if k in gs_body:
@@ -36509,16 +36844,17 @@ def doUpdateGroups():
           continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden,
                 GAPI.backendError, GAPI.invalid, GAPI.invalidInput, GAPI.badRequest, GAPI.permissionDenied,
-                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError, GAPI.invalidParameter) as e:
           entityActionFailedWarning([entityType, origGroup], str(e), i, count)
           continue
       if body:
         try:
           group = callGAPI(cd.groups(), 'update',
-                           throwReasons=GAPI.GROUP_UPDATE_THROW_REASONS, retryReasons=GAPI.GROUP_GET_RETRY_REASONS,
+                           throwReasons=GAPI.GROUP_UPDATE_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.SYSTEM_ERROR, GAPI.PERMISSION_DENIED, GAPI.FAILED_PRECONDITION],
+                           retryReasons=GAPI.GROUP_GET_RETRY_REASONS,
                            groupKey=group, body=body, fields='email')['email']
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.backendError, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput,
-                GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.forbidden) as e:
+                GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.forbidden, GAPI.domainCannotUseApis) as e:
           entityActionFailedWarning([entityType, origGroup], str(e), i, count)
           continue
       if gs_body and not GroupIsAbuseOrPostmaster(group):
@@ -36542,10 +36878,23 @@ def doUpdateGroups():
         _, name, groupEmail = convertGroupEmailToCloudID(ci, group, i, count)
         if not name or not groupEmail:
           continue
+# Each group's current labels are merged into the request, so work on a copy
+        group_body = ci_body.copy()
+        if 'labels' in group_body:
+          try:
+            cigInfo = callGAPI(ci.groups(), 'get',
+                               throwReasons=GAPI.CIGROUP_GET_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
+                               name=name, fields='labels')
+          except (GAPI.notFound, GAPI.groupNotFound, GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.backendError,
+                  GAPI.invalid, GAPI.invalidArgument, GAPI.invalidMember, GAPI.invalidParameter, GAPI.invalidInput, GAPI.forbidden,
+                  GAPI.badRequest, GAPI.permissionDenied, GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable) as e:
+            entityActionFailedWarning([Ent.CLOUD_IDENTITY_GROUP, groupEmail], str(e), i, count)
+            continue
+          group_body['labels'] = {**group_body['labels'], **cigInfo.get('labels', {})}
         try:
           callGAPI(ci.groups(), 'patch',
                    throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                   name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
+                   name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
         except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
                 GAPI.forbidden, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput, GAPI.invalidArgument,
                 GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.serviceNotAvailable) as e:
@@ -36665,7 +37014,8 @@ def doUpdateGroups():
         else:
           roleList = groupMemberLists[origGroup]
         for role in roleList:
-          role = role.upper()
+# A CSV role may be plural (owners), the sets are keyed by the normalized role (OWNER)
+          role = GROUP_ROLES_MAP.get(role.lower(), role.upper())
           syncMembersSets[role] = set()
           syncMembersMaps[role] = {}
       rolesSet = set()
@@ -37328,6 +37678,11 @@ def infoGroups(entityList):
               (not checkShowCategory or _checkMemberCategory(member, memberDisplayOptions))):
             members.append(member)
       if FJQC.formatJSON:
+        if settings and not showDeprecatedAttributes:
+          for attributes in [GROUP_DISCOVER_ATTRIBUTES, GROUP_ASSIST_CONTENT_ATTRIBUTES, GROUP_MODERATE_CONTENT_ATTRIBUTES,
+                             GROUP_MODERATE_MEMBERS_ATTRIBUTES, GROUP_DEPRECATED_ATTRIBUTES]:
+            for attr in attributes.values():
+              settings.pop(attr[0], None)
         basic_info.update(settings)
         if cigInfo:
           basic_info['cloudIdentity'] = cigInfo
@@ -37459,9 +37814,11 @@ def getGroupFilters(myarg, kwargsDict, showOwnedBy):
   if getUserGroupDomainQueryFilters(myarg, kwargsDict):
     pass
   elif myarg in {'member', 'showownedby'}:
-    emailAddressOrUID = getEmailAddress()
+    emailAddressOrUID = getEmailAddress().replace("\\'", "'")
     if emailAddressOrUID != GC.Values[GC.CUSTOMER_ID].lower():
-      kwargsDict['queries'] = [f'memberKey={emailAddressOrUID}']
+# An apostrophe is valid in an email address, it must be escaped in the query
+      quotedEmailAddressOrUID = emailAddressOrUID.replace("'", "\\'")
+      kwargsDict['queries'] = [f'memberKey={quotedEmailAddressOrUID}']
       key = 'email' if emailAddressOrUID.find('@') != -1 else 'id'
     else:
       kwargsDict['queries'] = [f'memberKey={GC.Values[GC.CUSTOMER_ID]}']
@@ -38158,9 +38515,11 @@ def doPrintGroups():
       _printGroupRow(groupEntity, None, None)
       continue
     if getCloudIdentity:
-      _, name, groupEmail = convertGroupEmailToCloudID(ci, groupEmail, i, count)
+      _, name, ciGroupEmail = convertGroupEmailToCloudID(ci, groupEmail, i, count)
       printGettingEntityItemForWhom(Ent.CLOUD_IDENTITY_GROUP, groupEmail, i, count)
-      if name and groupEmail:
+# A failed lookup returns no name/email; keep groupEmail for the member and settings requests below
+      if name and ciGroupEmail:
+        groupEmail = ciGroupEmail
         try:
           ciGroup = callGAPI(cib.groups(), 'get',
                              throwReasons=GAPI.CIGROUP_GET_THROW_REASONS, retryReasons=GAPI.CIGROUP_RETRY_REASONS,
@@ -38540,6 +38899,7 @@ def doPrintGroupMembers():
   memberNames = {}
   unknownName = UNKNOWN
   addCSVData = {}
+  includeCSVDataInJSON = False
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'todrive':
@@ -38610,6 +38970,8 @@ def doPrintGroupMembers():
       verifyAllowExternal = getBoolean()
     elif myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
+    elif myarg == 'includecsvdatainjson':
+      includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
   if not typesSet:
@@ -38730,6 +39092,8 @@ def doPrintGroupMembers():
                 row['name'] = memberNames[memberId]
               mbinfo = memberInfo.get(memberId, {})
             if not FJQC.formatJSON:
+              if allowExternalMembers is not None:
+                row['allowExternalMembers'] = allowExternalMembers
               if addCSVData:
                 row.update(addCSVData)
               csvPF.WriteRowTitles(flattenJSON(mbinfo, flattened=row))
@@ -38738,8 +39102,12 @@ def doPrintGroupMembers():
               fjrow = {}
               if groupColumn:
                 fjrow['group'] = groupEmail
+              if allowExternalMembers is not None:
+                fjrow['allowExternalMembers'] = allowExternalMembers
               if addCSVData:
                 fjrow.update(addCSVData)
+              if addCSVData and includeCSVDataInJSON:
+                row.update(addCSVData)
               fjrow['JSON'] = json.dumps(cleanJSON(row, skipObjects=USER_SKIP_OBJECTS, timeObjects=USER_TIME_OBJECTS),
                                          ensure_ascii=False, sort_keys=True)
               csvPF.WriteRowNoFilter(fjrow)
@@ -38800,6 +39168,8 @@ def doPrintGroupMembers():
           fjrow['allowExternalMembers'] = allowExternalMembers
         if addCSVData:
           fjrow.update(addCSVData)
+        if addCSVData and includeCSVDataInJSON:
+          row.update(addCSVData)
         fjrow['JSON'] = json.dumps(cleanJSON(row, skipObjects=USER_SKIP_OBJECTS, timeObjects=USER_TIME_OBJECTS),
                                    ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(fjrow)
@@ -39241,7 +39611,8 @@ def doUpdateCIGroups():
                  throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.FAILED_PRECONDITION],
                  name=member['name'])
         _showSuccess(group, memberEmail, role, None, j, jcount)
-      except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.failedPrecondition, GAPI.permissionDenied) as e:
+      except (GAPI.memberNotFound, GAPI.invalidMember, GAPI.failedPrecondition, GAPI.permissionDenied,
+              GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.invalid) as e:
         _showFailure(group, memberEmail, role, str(e), j, jcount)
     Ind.Decrement()
 
@@ -39305,6 +39676,8 @@ def doUpdateCIGroups():
     if gs_body:
       gs = buildGAPIObject(API.GROUPSSETTINGS)
       gs_body = getSettingsFromGroup(cd, ','.join(entityList), gs, gs_body)
+      if gs_body is None: # copyfrom failed, it has been reported
+        return
       for k, v in GROUP_CIGROUP_FIELDS_MAP.items():
         if k in gs_body:
           ci_body[v] = gs_body.pop(k)
@@ -39351,7 +39724,7 @@ def doUpdateCIGroups():
           continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden,
                 GAPI.backendError, GAPI.invalid, GAPI.invalidInput, GAPI.badRequest, GAPI.permissionDenied,
-                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError) as e:
+                GAPI.systemError, GAPI.serviceLimit, GAPI.serviceNotAvailable, GAPI.authError, GAPI.invalidParameter) as e:
           entityActionFailedWarning([entityType, group], str(e), i, count)
           continue
       if gs_body and not GroupIsAbuseOrPostmaster(group):
@@ -39376,7 +39749,11 @@ def doUpdateCIGroups():
         if not name or not groupEmail:
           continue
         twoUpdates = False
-        if 'labels' in ci_body or lockGroup is not None:
+# Each group's current labels are merged into the request, so work on a copy
+        group_body = ci_body.copy()
+        if 'labels' in group_body:
+          group_body['labels'] = group_body['labels'].copy()
+        if 'labels' in group_body or lockGroup is not None:
           try:
             cigInfo = callGAPI(ci.groups(), 'get',
                                throwReasons=GAPI.CIGROUP_GET_THROW_REASONS,
@@ -39389,33 +39766,33 @@ def doUpdateCIGroups():
             continue
           # If a group currently isn't a security group or locked, and we want to add security and locked,
           # we have to do two commands to meet a beta requirement
-          ci_body.setdefault('labels', {})
+          group_body.setdefault('labels', {})
           if ((CIGROUP_SECURITY_LABEL not in cigInfo['labels']) and
               (CIGROUP_LOCKED_LABEL not in cigInfo['labels']) and
-              ((CIGROUP_SECURITY_LABEL in ci_body['labels']) and
-               ((CIGROUP_LOCKED_LABEL in ci_body['labels']) or lockGroup))):
+              ((CIGROUP_SECURITY_LABEL in group_body['labels']) and
+               ((CIGROUP_LOCKED_LABEL in group_body['labels']) or lockGroup))):
             twoUpdates = True
-          ci_body['labels'].update(cigInfo['labels'])
+          group_body['labels'].update(cigInfo['labels'])
           if lockGroup is not None:
             if lockGroup:
-              if CIGROUP_LOCKED_LABEL not in ci_body['labels']:
-                ci_body['labels'][CIGROUP_LOCKED_LABEL] = ''
+              if CIGROUP_LOCKED_LABEL not in group_body['labels']:
+                group_body['labels'][CIGROUP_LOCKED_LABEL] = ''
             else:
-              if CIGROUP_LOCKED_LABEL in ci_body['labels']:
-                ci_body['labels'].pop(CIGROUP_LOCKED_LABEL)
-        if ci_body:
+              if CIGROUP_LOCKED_LABEL in group_body['labels']:
+                group_body['labels'].pop(CIGROUP_LOCKED_LABEL)
+        if group_body:
           try:
             if twoUpdates:
-              ci_body['labels'].pop(CIGROUP_LOCKED_LABEL)
+              group_body['labels'].pop(CIGROUP_LOCKED_LABEL)
               callGAPI(cib.groups(), 'patch',
                        throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS,
                        retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                       name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
-              ci_body['labels'][CIGROUP_LOCKED_LABEL] = ''
+                       name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
+              group_body['labels'][CIGROUP_LOCKED_LABEL] = ''
             callGAPI(cib.groups(), 'patch',
                      throwReasons=GAPI.CIGROUP_UPDATE_THROW_REASONS,
                      retryReasons=GAPI.CIGROUP_RETRY_REASONS,
-                     name=name, body=ci_body, updateMask=','.join(list(ci_body.keys())))
+                     name=name, body=group_body, updateMask=','.join(list(group_body.keys())))
           except (GAPI.notFound, GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis,
                   GAPI.forbidden, GAPI.badRequest, GAPI.invalid, GAPI.invalidInput, GAPI.invalidArgument,
                   GAPI.systemError, GAPI.permissionDenied, GAPI.failedPrecondition, GAPI.serviceNotAvailable) as e:
@@ -39559,7 +39936,8 @@ def doUpdateCIGroups():
         else:
           roleList = groupMemberLists[origGroup]
         for role in roleList:
-          role = role.upper()
+# A CSV role may be plural (owners), the sets are keyed by the normalized role (OWNER)
+          role = GROUP_ROLES_MAP.get(role.lower(), role.upper())
           syncMembersSets[role] = set()
           syncMembersMaps[role] = {}
       rolesSet = set()
@@ -39823,22 +40201,29 @@ def doDeleteCIGroups():
 
 CIGROUP_MEMBER_TYPES_MAP = {
   'cbcmbrowser': Ent.TYPE_CBCM_BROWSER,
-  'chromeosdevice': Ent.TYPE_OTHER,
+  'chromeosdevice': Ent.TYPE_CHROME_OS_DEVICE,
+  'coworkeragent': Ent.TYPE_COWORKER_AGENT,
   'customer': Ent.TYPE_CUSTOMER,
   'group': Ent.TYPE_GROUP,
   'other': Ent.TYPE_OTHER,
+  'personalagent': Ent.TYPE_PERSONAL_AGENT,
   'serviceaccount': Ent.TYPE_SERVICE_ACCOUNT,
+  'shareddrive': Ent.TYPE_SHARED_DRIVE,
   'user': Ent.TYPE_USER,
   }
 ALL_CIGROUP_MEMBER_TYPES = {
   Ent.TYPE_CBCM_BROWSER, Ent.TYPE_CUSTOMER, Ent.TYPE_GROUP,
-  Ent.TYPE_OTHER, Ent.TYPE_SERVICE_ACCOUNT, Ent.TYPE_USER}
+  Ent.TYPE_OTHER, Ent.TYPE_SERVICE_ACCOUNT, Ent.TYPE_USER,
+  Ent.TYPE_CHROME_OS_DEVICE, Ent.TYPE_COWORKER_AGENT, Ent.TYPE_PERSONAL_AGENT, Ent.TYPE_SHARED_DRIVE}
 
 def getCIGroupMemberTypes(myarg, typesSet):
   if myarg in {'type', 'types'}:
     for gtype in getString(Cmd.OB_GROUP_TYPE_LIST).lower().replace('_', '').replace(',', ' ').split():
       if gtype in CIGROUP_MEMBER_TYPES_MAP:
         typesSet.add(CIGROUP_MEMBER_TYPES_MAP[gtype])
+        if gtype == 'chromeosdevice':
+          # ChromeOS devices were formerly reported as OTHER
+          typesSet.add(Ent.TYPE_OTHER)
       else:
         invalidChoiceExit(gtype, CIGROUP_MEMBER_TYPES_MAP, True)
   else:
@@ -40085,14 +40470,15 @@ def _cleanPolicy(policy, add_warnings, no_appnames, no_idmapping,
                  cd, groups_ci):
   # convert any wordlists into spaced strings to reduce output complexity
   if policy['setting']['type'] == 'settings/detector.word_list':
-    wordList = ''
+    words = []
     for word in policy['setting']['value']['wordList']['words']:
-      wordList += "'"
-      wordList += word.replace("'", r"\'")
-      wordList += "',"
-    if wordList:
-      wordList = wordList[:-1]
-    policy['setting']['value']['wordList'] = wordList
+      if "'" not in word:
+        words.append(f"'{word}'")
+      else:
+# A single quote can not be escaped inside single quotes, use double quotes
+        word = word.replace('\\', '\\\\').replace('"', '\\"')
+        words.append(f'"{word}"')
+    policy['setting']['value']['wordList'] = ','.join(words)
   # get application name for application id
   if policy['setting']['type'] == 'settings/workspace_marketplace.apps_allowlist' and not no_appnames:
     httpObj = getHttpObj(timeout=10)
@@ -40182,10 +40568,10 @@ def doCreateUpdateCIPolicy():
       policy['setting']['value'].pop('createTime', None)
       policy['setting']['value'].pop('deleteTime', None)
       policy['setting']['value'].pop('updateTime', None)
-      if policy['setting']['type'] == 'settings/detector.word_list':
-        if isinstance(policy['setting']['value']['wordList'], str):
+      if policy['setting'].get('type') == 'settings/detector.word_list':
+        if isinstance(policy['setting']['value'].get('wordList'), str):
           wordList = policy['setting']['value'].pop('wordList')
-          policy['setting']['value']['wordList']['words'] = shlexSplitList(wordList, dataDelimiter=',')
+          policy['setting']['value']['wordList'] = {'words': shlexSplitList(wordList, dataDelimiter=',')}
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg in {'ou', 'org', 'orgunit'}:
@@ -40234,7 +40620,7 @@ def doCreateUpdateCIPolicy():
                         throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.UNIMPLEMENTED_ERROR,
                                       GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                         body=policy)
-    if result['done']:
+    if result.get('done'):
       if 'error' not in result:
         if not updateCmd:
           pname = result['response'].get('name', pname)
@@ -40242,7 +40628,7 @@ def doCreateUpdateCIPolicy():
       else:
         entityActionFailedWarning([Ent.POLICY, pname], result['error']['message'])
     else:
-      entityActionPerformedMessage([Ent.POLICY, pname], Msg.ACTION_IN_PROGRESS.format('delete'))
+      entityActionPerformedMessage([Ent.POLICY, pname], Msg.ACTION_IN_PROGRESS.format('update' if updateCmd else 'create'))
   except (GAPI.invalid, GAPI.invalidArgument, GAPI.unimplementedError,
           GAPI.notFound, GAPI.permissionDenied, GAPI.internalError) as e:
     entityActionFailedWarning([Ent.POLICY, pname], str(e))
@@ -40286,7 +40672,7 @@ def doDeleteCIPolicies():
                           throwReasons=[GAPI.INVALID, GAPI.INVALID_ARGUMENT,
                                         GAPI.NOT_FOUND, GAPI.PERMISSION_DENIED, GAPI.INTERNAL_ERROR],
                           name=pname)
-        if result['done']:
+        if result.get('done'):
           if 'error' not in result:
             entityActionPerformed([Ent.POLICY, pname], j, jcount)
           else:
@@ -40446,7 +40832,8 @@ def doPrintCIGroups():
       row['JSON'] = json.dumps(cleanJSON(groupEntity, timeObjects=CIGROUP_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)
       if rolesSet and groupMembers is not None:
         row['JSON-members'] = json.dumps(groupMembers, ensure_ascii=False, sort_keys=True)
-      csvPF.WriteRowNoFilter(row)
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(groupEntity, flattened={k: v for k, v in row.items() if not k.startswith('JSON')}, timeObjects=CIGROUP_TIME_OBJECTS)):
+        csvPF.WriteRowNoFilter(row)
       return
     mapCIGroupFieldNames(groupEntity)
     for k, v in groupEntity.pop('labels', {}).items():
@@ -40493,7 +40880,7 @@ def doPrintCIGroups():
       showOwnedBy = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user'])
     elif myarg in {'cimember', 'enterprisemember', 'ciowner'}:
       emailAddress = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user', 'group'])
-      memberQuery = f"member_key_id == '{emailAddress}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels && parent == '{parent}'"
+      memberQuery = f"member_key_id == '{_escapeCIQueryValue(emailAddress)}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels && parent == '{parent}'"
       entitySelection = None
       if myarg == 'ciowner':
         showOwnedBy = emailAddress
@@ -40614,7 +41001,7 @@ def doPrintCIGroups():
     getFullFields = ','.join(getFullFieldsList)
     if query:
       method = 'search'
-      if 'parent' not in query:
+      if not re.search(r'\bparent\s*==', query):
         query += f" && parent == '{parent}'"
       kwargs = {'query': query}
     else:
@@ -40951,6 +41338,7 @@ def doPrintCIGroupMembers():
   matchPatterns = {}
   listView = 'full'
   addCSVData = {}
+  includeCSVDataInJSON = False
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'todrive':
@@ -40959,7 +41347,7 @@ def doPrintCIGroupMembers():
       showOwnedBy = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user'])
     elif myarg in {'cimember', 'enterprisemember', 'ciowner'}:
       emailAddress = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user', 'group'])
-      query = f"member_key_id == '{emailAddress}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels && parent == '{parent}'"
+      query = f"member_key_id == '{_escapeCIQueryValue(emailAddress)}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels && parent == '{parent}'"
       entityList = None
       if myarg == 'ciowner':
         showOwnedBy = emailAddress
@@ -40997,6 +41385,8 @@ def doPrintCIGroupMembers():
       verifyAllowExternal = getBoolean()
     elif myarg == 'addcsvdata':
       getAddCSVData(addCSVData)
+    elif myarg == 'includecsvdatainjson':
+      includeCSVDataInJSON = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, False)
   if listView == 'minimal' and memberOptions[MEMBEROPTION_RECURSIVE]:
@@ -41107,6 +41497,8 @@ def doPrintCIGroupMembers():
             fjrow['allowExternalMembers'] = allowExternalMembers
         if addCSVData:
           fjrow.update(addCSVData)
+        if addCSVData and includeCSVDataInJSON:
+          row.update(addCSVData)
         fjrow['JSON'] = json.dumps(cleanJSON(row, timeObjects=CIGROUPMEMBERS_TIME_OBJECTS),
                                    ensure_ascii=False, sort_keys=True)
         csvPF.WriteRowNoFilter(fjrow)
@@ -41213,7 +41605,7 @@ def doShowCIGroupMembers():
       showOwnedBy = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user'])
     elif myarg in {'cimember', 'enterprisemember', 'ciowner'}:
       emailAddress = convertUIDtoEmailAddress(getEmailAddress(), emailTypes=['user', 'group'])
-      query = f"member_key_id == '{emailAddress}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels parent == '{parent}'"
+      query = f"member_key_id == '{_escapeCIQueryValue(emailAddress)}' && '{CIGROUP_DISCUSSION_FORUM_LABEL}' in labels && parent == '{parent}'"
       entityList = None
       if myarg == 'ciowner':
         showOwnedBy = emailAddress
@@ -41450,6 +41842,7 @@ def buildGAPIAlertCenterServiceObject():
 # gam undelete alert <AlertID>
 def doDeleteOrUndeleteAlert():
   alertId = getString(Cmd.OB_ALERT_ID)
+  checkForExtraneousArguments()
   customerId = _getCustomerIdNoC()
   if Act.Get() == Act.DELETE:
     action = 'delete'
@@ -41619,6 +42012,7 @@ def doCreateAlertFeedback():
   ac = buildGAPIAlertCenterServiceObject()
   alertId = getString(Cmd.OB_ALERT_ID)
   body = {'type': getChoice(ALERT_TYPE_MAP, mapChoice=True)}
+  checkForExtraneousArguments()
   try:
     result = callGAPI(ac.alerts().feedback(), 'create',
                       throwReasons=[GAPI.NOT_FOUND],
@@ -41797,6 +42191,12 @@ def _getBuildingAttributes(body):
       unknownArgumentExit()
   return body
 
+# Without this, coordinates sent with a postal address are replaced by ones derived from the address
+def _buildingCoordinatesSource(body):
+  if {'latitude', 'longitude'}.issubset(body.get('coordinates', {})):
+    return 'CLIENT_SPECIFIED'
+  return None
+
 # gam create building <Name> <BuildingAttribute>*
 def doCreateBuilding():
   cd = buildGAPIObject(API.DIRECTORY)
@@ -41806,7 +42206,7 @@ def doCreateBuilding():
   try:
     callGAPI(cd.resources().buildings(), 'insert',
              throwReasons=[GAPI.DUPLICATE, GAPI.INVALID_INPUT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
-             customer=GC.Values[GC.CUSTOMER_ID], body=body)
+             customer=GC.Values[GC.CUSTOMER_ID], body=body, coordinatesSource=_buildingCoordinatesSource(body))
     entityActionPerformed([Ent.BUILDING_ID, body['buildingId'], Ent.BUILDING, body['buildingName']])
   except GAPI.duplicate:
     entityDuplicateWarning([Ent.BUILDING_ID, body['buildingId'], Ent.BUILDING, body['buildingName']])
@@ -41887,7 +42287,7 @@ def doUpdateBuilding():
   try:
     callGAPI(cd.resources().buildings(), 'patch',
              throwReasons=[GAPI.DUPLICATE, GAPI.RESOURCE_NOT_FOUND, GAPI.INVALID_INPUT, GAPI.BAD_REQUEST, GAPI.NOT_FOUND, GAPI.FORBIDDEN],
-             customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body)
+             customer=GC.Values[GC.CUSTOMER_ID], buildingId=buildingId, body=body, coordinatesSource=_buildingCoordinatesSource(body))
     entityActionPerformed([Ent.BUILDING_ID, buildingId])
   except GAPI.duplicate:
     entityDuplicateWarning([Ent.BUILDING, body.get('buildingName', buildingId)])
@@ -42020,7 +42420,8 @@ def doPrintShowBuildings():
     accessErrorExit(cd)
   if not csvPF:
     jcount = len(buildings)
-    performActionNumItems(jcount, Ent.BUILDING)
+    if not FJQC.formatJSON:
+      performActionNumItems(jcount, Ent.BUILDING)
     Ind.Increment()
     j = 0
     for building in buildings:
@@ -42147,6 +42548,7 @@ def doPrintShowFeatures():
     for feature in features:
       j += 1
       printEntity([Ent.FEATURE, feature['name']], j, jcount)
+    Ind.Decrement()
   else:
     for feature in features:
       csvPF.WriteRowTitles(flattenJSON(feature))
@@ -42259,6 +42661,8 @@ def _doUpdateResourceCalendars(entityList):
   body, autoAcceptInvitations, featureChanges = _getResourceCalendarAttributes(cd, {}, True)
   if autoAcceptInvitations is not None:
     cal = buildGAPIObject(API.CALENDAR)
+  # body is reused for every resource; keep the features given on the command line so one resource's features are not added to the next
+  baseFeatureInstances = list(body.get('featureInstances', []))
   i = 0
   count = len(entityList)
   for resourceId in entityList:
@@ -42269,30 +42673,32 @@ def _doUpdateResourceCalendars(entityList):
                           throwReasons=[GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.SERVICE_NOT_AVAILABLE, GAPI.FORBIDDEN],
                           retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                           customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, fields='resourceEmail,featureInstances(feature(name))')
-        bodyFeatures = body.pop('featureInstances', [])
-        body['featureInstances'] = []
-        featureSet = set()
-        for feature in bodyFeatures:
-          featureName = feature['feature']['name']
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        for feature in result.get('featureInstances', []):
-          featureName = feature['feature']['name']
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        for featureName in featureChanges['add']:
-          if featureName not in featureChanges['remove'] and featureName not in featureSet:
-            body['featureInstances'].append({'feature': {'name': featureName}})
-            featureSet.add(featureName)
-        if not body['featureInstances']:
-          body['featureInstances'] = [{}]
-      callGAPI(cd.resources().calendars(), 'patch',
-               throwReasons=[GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.SERVICE_NOT_AVAILABLE, GAPI.REQUIRED,
-                             GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
-               retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
-               customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, body=body, fields='')
+        if featureChanges['add'] or featureChanges['remove']:
+          bodyFeatures = baseFeatureInstances
+          body['featureInstances'] = []
+          featureSet = set()
+          for feature in bodyFeatures:
+            featureName = feature['feature']['name']
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          for feature in result.get('featureInstances', []):
+            featureName = feature['feature']['name']
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          for featureName in featureChanges['add']:
+            if featureName not in featureChanges['remove'] and featureName not in featureSet:
+              body['featureInstances'].append({'feature': {'name': featureName}})
+              featureSet.add(featureName)
+          if not body['featureInstances']:
+            body['featureInstances'] = [{}]
+      if body or autoAcceptInvitations is None:
+        callGAPI(cd.resources().calendars(), 'patch',
+                 throwReasons=[GAPI.INVALID, GAPI.INVALID_INPUT, GAPI.SERVICE_NOT_AVAILABLE, GAPI.REQUIRED,
+                               GAPI.BAD_REQUEST, GAPI.RESOURCE_NOT_FOUND, GAPI.FORBIDDEN],
+                 retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
+                 customer=GC.Values[GC.CUSTOMER_ID], calendarResourceId=resourceId, body=body, fields='')
       entityActionPerformed([Ent.RESOURCE_CALENDAR, resourceId], i, count)
       if autoAcceptInvitations is not None:
         updateAutoAcceptInvitations(cal, result['resourceEmail'], autoAcceptInvitations, i, count)
@@ -42386,7 +42792,8 @@ def _showResource(cd, resource, i, count, FJQC, acls=None, noSelfOwner=False):
     resource['buildingId'] = f'id:{resource["buildingId"]}'
   if FJQC.formatJSON:
     if acls:
-      resource['acls'] = [{'id': rule['id'], 'role': rule['role']} for rule in acls]
+      resource['acls'] = [{'id': rule['id'], 'role': rule['role']} for rule in acls
+                          if not (noSelfOwner and rule['role'] == 'owner' and rule['scope']['value'] == resource['resourceEmail'])]
     printLine(json.dumps(cleanJSON(resource), ensure_ascii=False, sort_keys=True))
     return
   printEntity([Ent.RESOURCE_ID, resource['resourceId']], i, count)
@@ -42621,7 +43028,8 @@ def doPrintShowResourceCalendars():
         row = {'resourceId': resource['resourceId'], 'JSON': json.dumps(cleanJSON(resource), ensure_ascii=False, sort_keys=True)}
         if 'resourceName' in resource:
           row['resourceName'] = resource['resourceName']
-        csvPF.WriteRow(row)
+        if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(resource)):
+          csvPF.WriteRowNoFilter(row)
   if csvPF:
     csvPF.writeCSVfile('Resources')
 
@@ -42961,7 +43369,7 @@ def _printShowCalendarACLs(cal, user, entityType, calId, i, count, csvPF, FJQC, 
               row.update(addCSVData)
             csvPF.WriteRowNoFilter(row)
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT] and user:
-        csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user})
+        csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, **addCSVData})
     else: # Ent.RESOURCE_CALENDAR
       for rule in acls:
         if noSelfOwner and rule['role'] == 'owner' and rule['scope']['value'] == calId:
@@ -43247,7 +43655,7 @@ CALENDAR_EVENT_STATUS_CHOICES = ['confirmed', 'tentative', 'cancelled']
 CALENDAR_EVENT_TRANSPARENCY_CHOICES = ['opaque', 'transparent']
 CALENDAR_EVENT_VISIBILITY_CHOICES = ['default', 'public', 'private', 'confedential']
 
-EVENT_JSON_CLEAR_FIELDS = ['created', 'creator', 'endTimeUpspecified', 'hangoutLink', 'htmlLink', 'eventType',
+EVENT_JSON_CLEAR_FIELDS = ['created', 'creator', 'endTimeUnspecified', 'hangoutLink', 'htmlLink', 'eventType',
                            'privateCopy', 'locked', 'recurringEventId', 'updated']
 EVENT_JSON_INSERT_CLEAR_FIELDS = ['iCalUID', 'id', 'organizer']
 EVENT_JSON_UPDATE_CLEAR_FIELDS = ['iCalUID', 'id', 'organizer']
@@ -43274,7 +43682,7 @@ def _getCalendarEventAttribute(myarg, body, parameters, function):
               item.pop(subfield, None)
         else:
           for subfield in subfields:
-            body.pop(subfield, None)
+            body[field].pop(subfield, None)
 
   cd = None
   if function == 'insert' and myarg in {'id', 'eventid'}:
@@ -43294,7 +43702,7 @@ def _getCalendarEventAttribute(myarg, body, parameters, function):
   elif myarg in  {'start', 'starttime'}:
     body['start'] = getEventTime()
   elif myarg in {'originalstart', 'originalstarttime'}:
-    body['originalStart'] = getEventTime()
+    body['originalStartTime'] = getEventTime()
   elif myarg in {'end', 'endtime'}:
     body['end'] = getEventTime()
   elif myarg == 'allday':
@@ -43719,7 +44127,14 @@ def _getCalendarCreateImportUpdateEventOptions(function, entityType):
 def _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
   if ('recurrence' in body) and (('start' in body) or ('end' in body)):
     timeZone = parameters.get('timeZone')
+    keys = [key for key in ['start', 'end'] if key in body]
     if not timeZone:
+# A time zone already in the event (JSON input) is kept, the calendar's time zone is for those without one
+# body is shared by all of the calendars, so remember which ones came with a time zone
+      given = parameters.setdefault('eventTimeZoneGiven', [key for key in keys if body[key].get('timeZone')])
+      keys = [key for key in keys if key not in given]
+      if not keys:
+        return True
       try:
         timeZone = callGAPI(cal.calendars(), 'get',
                             throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.FORBIDDEN, GAPI.INVALID],
@@ -43730,10 +44145,8 @@ def _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
       except GAPI.notACalendarUser:
         userCalServiceNotEnabledWarning(calId, i, count)
         return False
-    if 'start' in body:
-      body['start']['timeZone'] = timeZone
-    if 'end' in body:
-      body['end']['timeZone'] = timeZone
+    for key in keys:
+      body[key]['timeZone'] = timeZone
   return True
 
 def _getEventDaysOfWeek(event):
@@ -43749,12 +44162,12 @@ def _getEventDaysOfWeek(event):
         try:
           dateTime = arrow.get(event[attr]['dateTime'])
           event[attr]['dayOfWeek'] = DAYS_OF_WEEK[dateTime.weekday()]
-        except (arrow.parser.ParserError, OverflowError):
+        except (ValueError, OverflowError):
           pass
 
 def _createCalendarEvents(user, origCal, function, calIds, count, body, parameters):
   if parameters['attendees']:
-    body['attendees'] = parameters.pop('attendees')
+    body['attendees'] = parameters['attendees'][:]
   fields = 'id' if parameters['csvPF'] is None else '*'
   i = 0
   for calId in calIds:
@@ -43798,7 +44211,6 @@ def _createCalendarEvents(user, origCal, function, calIds, count, body, paramete
       entityActionFailedWarning([Ent.CALENDAR, calId, Ent.EVENT, event['id']], str(e), i, count)
     except GAPI.forbidden as e:
       entityActionFailedWarning([Ent.CALENDAR, calId], str(e), i, count)
-      break
     except GAPI.notACalendarUser:
       userCalServiceNotEnabledWarning(calId, i, count)
       break
@@ -43831,14 +44243,17 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
   updateFields = ','.join(updateFieldList)
   if 'attendees' not in updateFieldList:
     if parameters['attendees']:
-      body['attendees'] = parameters.pop('attendees')
+      body['attendees'] = parameters['attendees'][:]
     elif parameters['clearAttendees']:
       body['attendees'] = []
   pfields = '' if parameters['csvPF'] is None else '*'
+  # body is reused for every event; remember its description so an event without one does not inherit the previous event's text
+  bodyDescription = body.get('description')
   i = 0
   for calId in calIds:
     i += 1
-    calId, cal, calEventIds, jcount = _validateCalendarGetEventIDs(origUser, user, origCal, calId, i, count, calendarEventEntity)
+    calId, cal, calEventIds, jcount = _validateCalendarGetEventIDs(origUser, user, origCal, calId, i, count, calendarEventEntity,
+                                                                   showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     if not _setEventRecurrenceTimeZone(cal, calId, body, parameters, i, count):
@@ -43853,17 +44268,22 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
                            throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.DELETED, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR],
                            retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS+[GAPI.BACKEND_ERROR],
                            calendarId=calId, eventId=eventId, fields=updateFields)
-          if 'description' in updateFieldList and 'description' in event:
-            body['description'] = event['description']
-            for replacement in parameters['replaceDescription']:
-              body['description'] = re.sub(replacement[0], replacement[1], body['description'])
+          if 'description' in updateFieldList:
+            if 'description' in event:
+              body['description'] = event['description']
+              for replacement in parameters['replaceDescription']:
+                body['description'] = re.sub(replacement[0], replacement[1], body['description'])
+            elif bodyDescription is not None:
+              body['description'] = bodyDescription
+            else:
+              body.pop('description', None)
           if 'attendees' in updateFieldList:
             if not parameters['clearAttendees']:
               if 'attendees' in event:
                 body['attendees'] = event['attendees']
                 for addAttendee in parameters['attendees']:
                   for attendee in body['attendees']:
-                    if attendee['email'].lower() == addAttendee['email']:
+                    if attendee.get('email', '').lower() == addAttendee['email']:
                       attendee.update(addAttendee)
                       break
                   else:
@@ -43877,14 +44297,14 @@ def _updateCalendarEvents(origUser, user, origCal, calIds, count, calendarEventE
             else:
               body['attendees'] = []
             if parameters['removeAttendees']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if attendee['email'].lower() not in parameters['removeAttendees']]
+              body['attendees'] = [attendee for attendee in body['attendees'] if attendee.get('email', '').lower() not in parameters['removeAttendees']]
             if parameters['mapAttendeeDomains']:
               for attendee in body['attendees']:
-                email, domain = attendee['email'].lower().split('@', 1)
+                email, _, domain = attendee.get('email', '').lower().partition('@')
                 if domain in parameters['mapAttendeeDomains']:
                   attendee['email'] = f"{email}@{parameters['mapAttendeeDomains'][domain]}"
             if parameters['clearResources']:
-              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee['email'].lower().endswith('@resource.calendar.google.com')]
+              body['attendees'] = [attendee for attendee in body['attendees'] if not attendee.get('email', '').lower().endswith('@resource.calendar.google.com')]
         event = callGAPI(cal.events(), 'patch',
                          throwReasons=GAPI.CALENDAR_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.DELETED, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR,
                                                                    GAPI.INVALID, GAPI.REQUIRED, GAPI.TIME_RANGE_EMPTY, GAPI.EVENT_DURATION_EXCEEDS_LIMIT,
@@ -44093,6 +44513,8 @@ def doCalendarsMoveEvents(calIds):
 def doCalendarsMoveEventsOld(calIds):
   calendarEventEntity = initCalendarEventEntity()
   parameters, newCalId = _getCalendarMoveEventsOptions(calendarEventEntity)
+  if newCalId is None:
+    missingChoiceExit(['destination'])
   if not checkCalendarExists(None, newCalId, 0, 0, True):
     return
   _moveCalendarEvents(None, None, None, calIds, len(calIds), calendarEventEntity, newCalId, parameters)
@@ -44245,7 +44667,7 @@ def _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesLi
     row.update(addCSVData)
   if attendeesList:
     attendees = event.pop('attendees', [])
-    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees])
+    row['attendeesList'] = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER].join([attendee['email'] for attendee in attendees if 'email' in attendee])
   flattenJSON(event, flattened=row, timeObjects=EVENT_TIME_OBJECTS)
   if not FJQC.formatJSON:
     csvPF.WriteRowTitles(row)
@@ -44255,6 +44677,8 @@ def _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesLi
                               ensure_ascii=False, sort_keys=False)}
     if user:
       row['primaryEmail'] = user
+    if addCSVData:
+      row.update(addCSVData)
     csvPF.WriteRowNoFilter(row)
 
 def _printShowCalendarEvents(origUser, user, origCal, calIds, count, calendarEventEntity,
@@ -44286,7 +44710,7 @@ def _printShowCalendarEvents(origUser, user, origCal, calIds, count, calendarEve
               _getEventDaysOfWeek(event)
             _printCalendarEvent(user, calId, event, csvPF, FJQC, addCSVData, attendeesList)
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT] and user:
-          csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, 'id': ''})
+          csvPF.WriteRowNoFilter({'calendarId': calId, 'primaryEmail': user, 'id': '', **addCSVData})
       else:
         if calendarEventEntity['eventRowFilter']:
           jcount = 0
@@ -44326,6 +44750,7 @@ EVENT_FIELDS_CHOICE_MAP = {
   'endtimeunspecified': 'endTimeUnspecified',
   'eventlabelid': 'eventLabelId',
   'extendedproperties': 'extendedProperties',
+  'focustime': 'focusTimeProperties',
   'focustimeproperties': 'focusTimeProperties',
   'gadget': 'gadget',
   'guestscaninviteothers': 'guestsCanInviteOthers',
@@ -44342,6 +44767,7 @@ EVENT_FIELDS_CHOICE_MAP = {
   'organiser': 'organizer',
   'originalstart': 'originalStartTime',
   'originalstarttime': 'originalStartTime',
+  'outofoffice': 'outOfOfficeProperties',
   'outofofficeproperties': 'outOfOfficeProperties',
   'privatecopy': 'privateCopy',
   'recurrence': 'recurrence',
@@ -44426,9 +44852,11 @@ EVENT_SUBFIELDS_CHOICE_MAP = {
   'attendees': EVENT_ATTENDEES_SUBFIELDS_CHOICE_MAP,
   'conferencedata': EVENT_CONFERENCEDATA_SUBFIELDS_CHOICE_MAP,
   'creator': EVENT_CREATOR_SUBFIELDS_CHOICE_MAP,
+  'focustime': EVENT_FOCUSTIME_SUBFIELDS_CHOICE_MAP,
   'focustimeproperties': EVENT_FOCUSTIME_SUBFIELDS_CHOICE_MAP,
   'organizer': EVENT_ORGANIZER_SUBFIELDS_CHOICE_MAP,
   'organiser': EVENT_ORGANIZER_SUBFIELDS_CHOICE_MAP,
+  'outofoffice': EVENT_OUTOFOFFICE_SUBFIELDS_CHOICE_MAP,
   'outofofficeproperties': EVENT_OUTOFOFFICE_SUBFIELDS_CHOICE_MAP,
   'workinglocationproperties': EVENT_WORKINGLOCATION_SUBFIELDS_CHOICE_MAP,
 }
@@ -44573,6 +45001,9 @@ def _getCalendarPrintShowEventOptions(calendarEventEntity, entityType):
     else:
       if addCSVData:
         csvPF.InsertTitles(addCSVDataLoc, sorted(addCSVData.keys()))
+        if FJQC.formatJSON:
+          csvPF.AddJSONTitles(sorted(addCSVData.keys()))
+          csvPF.MoveJSONTitlesToEnd(['JSON'])
       if not FJQC.formatJSON and not fieldsList:
         csvPF.AddTitles(EVENT_PRINT_ORDER)
       csvPF.SetSortAllTitles()
@@ -45095,7 +45526,7 @@ def _copyStorageObjects(objects, target_bucket, target_prefix):
         return
       if reason in GAPI.REASON_EXCEPTION_MAP:
         raise GAPI.REASON_EXCEPTION_MAP[reason](message)
-      raise exception(message)
+      systemErrorExit(GOOGLE_API_ERROR_RC, formatHTTPError(http_status, reason, message))
     source_displayname = files_to_copy[fileIndex]['source_displayname']
     target_displayname = files_to_copy[fileIndex]['target_displayname']
     if response.get('done'):
@@ -45179,6 +45610,14 @@ def md5MatchesFile(filename, expected_md5, j=0, jcount=0):
   except IOError as e:
     systemErrorExit(FILE_ERROR_RC, fileErrorMessage('read', filename, e))
 
+# A partial download left under the real name would be taken for a complete one
+def _removePartialDownload(f, filename):
+  closeFile(f)
+  try:
+    os.remove(filename)
+  except OSError:
+    pass
+
 def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None, zipToStdout=False, j=0, jcount=0):
   if not zipToStdout:
     localFilename = cleanFilepath(localFilename)
@@ -45202,7 +45641,7 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      status, done = downloader.next_chunk()
+      status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       if not zipToStdout and status.progress() < 1.0:
         entityActionPerformedMessage([Ent.CLOUD_STORAGE_FILE, s_object], f'{status.progress():>7.2%}', j, jcount)
     if not zipToStdout:
@@ -45210,7 +45649,9 @@ def _getCloudStorageObject(s, bucket, s_object, localFilename, expectedMd5=None,
       closeFile(f, True)
     if expectedMd5 and not md5MatchesFile(localFilename, expectedMd5):
       systemErrorExit(FILE_ERROR_RC, fileErrorMessage('write', localFilename, Msg.CORRUPT_FILE))
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    if not zipToStdout:
+      _removePartialDownload(f, localFilename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityModifierNewValueActionFailedWarning([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, localFilename, mg.group(1) if mg else str(e), j, jcount)
 
@@ -45337,10 +45778,11 @@ def doDownloadCloudStorageFile():
     downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
     done = False
     while not done:
-      _, done = downloader.next_chunk()
+      _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
     entityModifierNewValueActionPerformed([Ent.CLOUD_STORAGE_FILE, s_object], Act.MODIFIER_TO, filename)
     closeFile(f, True)
-  except googleapiclient.http.HttpError as e:
+  except (googleapiclient.http.HttpError, IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
+    _removePartialDownload(f, filename)
     mg = HTTP_ERROR_PATTERN.match(str(e))
     entityActionFailedWarning([Ent.CLOUD_STORAGE_FILE, bucketObject], mg.group(1) if mg else str(e))
 
@@ -45599,7 +46041,7 @@ VAULT_CORPUS_QUERY_MAP = {
 VAULT_QUERY_ARGS = [
   'corpus', 'scope', 'terms', 'start', 'starttime', 'end', 'endtime', 'timezone',
 # calendar
-  'locationquery', 'peoplequery', 'minuswords', 'responsestatuses', 'caldendarversiondate',
+  'locationquery', 'peoplequery', 'minuswords', 'responsestatuses', 'calendarversiondate',
 # drive
   'driveclientsideencryption', 'driveversiondate', 'includeshareddrives', 'includeteamdrives', 'shareddrivesoption',
 # hangoutsChat
@@ -46912,7 +47354,7 @@ def doCreateCopyVaultQuery(copyCmd):
   else:
     _validateVaultQuery(body, VAULT_CORPUS_ARGUMENT_MAP)
     if not body['displayName']:
-      body['displayName'] = 'GAM {body["query"]["corpus"]} Query - {ISOformatTimeStamp(todaysTime())}'
+      body['displayName'] = f'GAM {body["query"]["corpus"]} Query - {ISOformatTimeStamp(todaysTime())}'
     resultId = matterId
     resultNameId = matterNameId
   try:
@@ -47538,6 +47980,9 @@ def doPrintVaultCounts():
     except GAPI.notFound as e:
       entityActionFailedExit([Ent.VAULT_OPERATION, operation['name']], str(e))
     doWait = True
+# A failed operation has no response; without this every account would be reported with a count of 0
+  if 'error' in operation:
+    entityActionFailedExit([Ent.VAULT_OPERATION, operation['name']], operation['error'].get('message', str(operation['error'])))
   response = operation.get('response', {})
   query = operation['metadata']['query']
   search_method = query.get('method')
@@ -47614,6 +48059,9 @@ def _getGroupOrgUnitMap():
   f, csvFile, fieldnames = openCSVFileReader(filename)
   keyField = getKeyFieldInfo('keyfield', 'Group')
   dataField = getKeyFieldInfo('datafield', 'OrgUnit')
+  for fieldName in [keyField, dataField]:
+    if fieldName not in fieldnames:
+      csvFieldErrorExit(fieldName, fieldnames)
   groupOrgUnitMap = {}
   for row in csvFile:
     group = row[keyField].strip().lower()
@@ -47980,6 +48428,8 @@ def getUserAttributes(cd, updateCmd, noUid=False):
     if (itemName in body) and (body[itemName] is None):
       del body[itemName]
     body.setdefault(itemName, [])
+    if checkBlankField is not None and checkBlankField not in itemValue:
+      missingArgumentExit(checkBlankField)
     if checkBlankField is None or itemValue[checkBlankField]:
 # Throw an error if multiple items are marked primary
       if itemValue.get('primary', False):
@@ -48058,7 +48508,9 @@ def getUserAttributes(cd, updateCmd, noUid=False):
     elif updateCmd and myarg == 'setchangepasswordoncreate':
       parameters['setChangePasswordOnCreate'] = getBoolean()
     elif updateCmd and myarg in {'immutableous', 'immutableorgs', 'immutableorgunitpaths'}:
-      parameters['immutableOUs'] = set(getEntityList(Cmd.OB_ORGUNIT_ENTITY, shlexSplit=True))
+# OU paths are not case sensitive and may be given without the leading /
+      parameters['immutableOUs'] = {makeOrgUnitPathAbsolute(ou).lower()
+                                    for ou in getEntityList(Cmd.OB_ORGUNIT_ENTITY, shlexSplit=True) if ou.strip()}
     elif not updateCmd and myarg == 'addnumericsuffixonduplicate':
       parameters['addNumericSuffixOnDuplicate'] = getInteger(minVal=0, default=0)
     elif not updateCmd and myarg in {'license', 'licence', 'licenses', 'licences'}:
@@ -48189,7 +48641,7 @@ def getUserAttributes(cd, updateCmd, noUid=False):
         getKeywordAttribute(typeKeywords, entry)
         getChoice([UProp.IM_PROTOCOLS[UProp.PTKW_CL_TYPE_KEYWORD]])
         getKeywordAttribute(UProp.IM_PROTOCOLS, entry)
-        # Backwards compatability: notprimary|primary on either side of IM address
+        # Backwards compatibility: notprimary|primary on either side of IM address
         getPrimaryNotPrimaryChoice(entry, False)
         entry['im'] = getString(Cmd.OB_STRING, minLen=0)
         getPrimaryNotPrimaryChoice(entry, entry.get('primary', False))
@@ -48586,7 +49038,8 @@ def updateUsers(entityList):
     updatePrimaryEmail, notFoundBody, groupOrgUnitMap, \
     parameters, resolveConflictAccount = getUserAttributes(cd, True)
   vfe = 'primaryEmail' in body and body['primaryEmail'][:4].lower() == 'vfe@'
-  if body.get('orgUnitPath', '') and parameters['immutableOUs']:
+# The OU comes from the command line or, with updateoufromgroup, from the user's group
+  if (body.get('orgUnitPath', '') or groupOrgUnitMap) and parameters['immutableOUs']:
     ubody = body.copy()
     checkImmutableOUs = True
   else:
@@ -48645,10 +49098,14 @@ def updateUsers(entityList):
           result = callGAPI(cd.users(), 'get',
                             throwReasons=GAPI.USER_GET_THROW_REASONS,
                             userKey=userKey, fields='orgUnitPath')
-          if result['orgUnitPath'] in parameters['immutableOUs']:
+          if result['orgUnitPath'].lower() in parameters['immutableOUs']:
             body.pop('orgUnitPath')
-        except Exception:
-          pass
+        except GAPI.userNotFound:
+          pass # The update will report it
+        except (GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.badRequest,
+                GAPI.backendError, GAPI.systemError) as e:
+# The user might be in an immutable OU, so don't move them
+          entityActionNotPerformedWarning([Ent.USER, user, Ent.ORGANIZATIONAL_UNIT, body.pop('orgUnitPath')], str(e), i, count)
       if body:
         if 'primaryEmail' in body and parameters['verifyNotInvitable']:
           isInvitableUser, ci = _getIsInvitableUser(ci, body['primaryEmail'])
@@ -48830,6 +49287,7 @@ def undeleteUsers(entityList):
         Ind.Increment()
         j = 0
         for matching_user in matching_users:
+          j += 1
           printEntity([Ent.UNIQUE_ID, matching_user['id']], j, jcount)
           Ind.Increment()
           for attr_name in ['creationTime', 'lastLoginTime', 'deletionTime']:
@@ -48996,7 +49454,7 @@ def waitForMailbox(entityList):
       except GAPI.userNotFound:
         if not showRetryStatus(user, False, i, count):
           break
-      except (GAPI.invalid, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.authError) as e:
+      except (GAPI.invalid, GAPI.invalidInput, GAPI.resourceNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.authError) as e:
         entityActionFailedWarning([Ent.USER, user], str(e), i, count)
         break
       except KeyboardInterrupt:
@@ -49485,6 +49943,9 @@ def infoUsers(entityList):
               if groupEmail not in groupParents:
                 getGroupParents(cd, groupParents, groupEmail, group['name'], {})
               addJsonGroupParents(groupParents, group, groupEmail)
+        elif getCIGroupsTree:
+          memberships.pop('@type', None)
+          user['cigrouptree'] = memberships
         if getLicenses:
           user['licenses'] = [SKU.formatSKUIdDisplayName(u_license) for u_license in licenses]
         if getBuildingNames:
@@ -49934,7 +50395,7 @@ def doPrintUsers(entityList=None):
         if ((disabledAfterTime is not None and disabledTime < disabledAfterTime) or
             (disabledBeforeTime is not None and disabledTime >= disabledBeforeTime)):
           return
-      except (arrow.parser.ParserError, OverflowError):
+      except (ValueError, OverflowError):
         return
       userEntity.update({'disabled': True, 'disabledTime':  disabledTimeStr})
       getDisabledTime = False
@@ -49966,6 +50427,9 @@ def doPrintUsers(entityList=None):
       archivedSuspendedUsers.add(userEntity['primaryEmail'])
       userEntity['disabled'] = isSuspended or isArchived
     if not showUser:
+      return
+    if printOptions['countOnly']:
+      _updateDomainCounts(userEntity['primaryEmail'])
       return
     if getDisabledTime:
       userEntity['disabledTime'] =  _getDisabledTimeStr(userEntity)
@@ -50063,7 +50527,8 @@ def doPrintUsers(entityList=None):
         entityActionFailedWarning([Ent.USER, ri[RI_ITEM]], invalidUserSchema(schemaParms['customFieldMask']), int(ri[RI_J]), int(ri[RI_JCOUNT]))
       elif reason not in GAPI.DEFAULT_RETRY_REASONS:
         errMsg = getHTTPError(_PRINT_USER_REASON_TO_MESSAGE_MAP, http_status, reason, message)
-        printKeyValueList([ERROR, errMsg])
+# stdout may be the CSV output; name the user, write to stderr and set a failing exit code
+        entityActionFailedWarning([Ent.USER, ri[RI_ITEM]], errMsg, int(ri[RI_J]), int(ri[RI_JCOUNT]))
       else:
         waitOnFailure(1, 10, reason, message)
         try:
@@ -50548,7 +51013,7 @@ def _getIsInvitableUser(ci, email):
     result = callGAPI(ci.customers().userinvitations(), 'isInvitableUser',
                       throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                       name=name)
-    return (result['isInvitableUser'], ci)
+    return (result.get('isInvitableUser', False), ci) # the API leaves out a false value
   except GAPI.notFound:
     return (False, ci)
   except (GAPI.invalid, GAPI.invalidArgument, GAPI.permissionDenied):
@@ -50686,7 +51151,8 @@ def doPrintShowCIUserInvitations():
     return
   if not csvPF:
     jcount = len(invitations)
-    performActionNumItems(jcount, Ent.USER_INVITATION)
+    if not FJQC.formatJSON:
+      performActionNumItems(jcount, Ent.USER_INVITATION)
     Ind.Increment()
     j = 0
     for invitation in invitations:
@@ -51378,7 +51844,7 @@ def _showInboundSSOAssignment(assignment, FJQC, ci, cd, i=0, count=0):
   Ind.Decrement()
 
 def _processInboundSSOAssignmentResult(result, kvlist, ci, cd, function):
-  if result['done']:
+  if result.get('done'):
     if 'error' not in result:
       if 'response' in result:
         _showInboundSSOAssignment(result['response'], None, ci, cd)
@@ -51664,11 +52130,13 @@ def doUpdateSiteVerification():
                              throwReasons=[GAPI.BAD_REQUEST, GAPI.INVALID_PARAMETER],
                              verificationMethod=verificationMethod, body=body)
   except GAPI.badRequest as e:
+    setSysExitRC(ACTION_FAILED_RC)
     printKeyValueList([ERROR, str(e)])
     if showDNS:
       showDNSrecords()
     return
   except GAPI.invalidParameter as e:
+    setSysExitRC(ACTION_FAILED_RC)
     printKeyValueList([ERROR, str(e)])
     return
   printKeyValueList(['Verified!'])
@@ -52183,8 +52651,8 @@ class CourseAttributes():
 
   def CopyMaterials(self, drive, newCourseId, body, entityType, entityId, teacherFolderId):
     def _copyMaterialsError(fileId, errMsg):
-      entityModifierItemValueListActionNotPerformedWarning([Ent.COURSE, newCourseId, entityType, entityId, Ent.COURSE_MATERIAL_DRIVEFILE, ''], Act.MODIFIER_FROM,
-                                                           [Ent.COURSE, self.courseId, Ent.COURSE_MATERIAL_DRIVEFILE, fileId], errMsg)
+      entityModifierItemValueListActionFailedWarning([Ent.COURSE, newCourseId, entityType, entityId, Ent.COURSE_MATERIAL_DRIVEFILE, ''], Act.MODIFIER_FROM,
+                                                     [Ent.COURSE, self.courseId, Ent.COURSE_MATERIAL_DRIVEFILE, fileId], errMsg)
 
     if 'materials' not in body:
       return
@@ -52281,13 +52749,13 @@ class CourseAttributes():
       addParticipants = [teacher['profile']['emailAddress'] for teacher in self.teachers if teacher['profile']['id'] != ownerId and 'emailAddress' in teacher['profile']]
       _batchAddItemsToCourse(self.croom, newCourseId, i, count, addParticipants, Ent.TEACHER)
     if self.copyTopics:
+      newTopicsByName = {}
       try:
         newCourseTopics = callGAPIpages(self.tcroom.courses().topics(), 'list', 'topic',
                                         throwReasons=GAPI.COURSE_ACCESS_THROW_REASONS+[GAPI.FAILED_PRECONDITION, GAPI.SERVICE_NOT_AVAILABLE],
                                         retryReasons=GAPI.SERVICE_NOT_AVAILABLE_RETRY_REASONS,
                                         courseId=newCourseId, fields='nextPageToken,topic(topicId,name)',
                                         pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
-        newTopicsByName = {}
         for topic in newCourseTopics:
           newTopicsByName[topic['name']] = topic['topicId']
       except GAPI.notFound as e:
@@ -52938,7 +53406,6 @@ def _doInfoCourses(courseIdList):
                 else:
                   printKeyValueList([student['profile']['name']['fullName']])
               Ind.Decrement()
-          Ind.Decrement()
         Ind.Decrement()
       Ind.Decrement()
     except GAPI.notFound:
@@ -53182,8 +53649,6 @@ def doPrintCourses():
     i += 1
     if applyCourseItemFilter and not _courseItemPassesFilter(course, courseItemFilter):
       continue
-    for field in courseShowProperties['skips']:
-      course.pop(field, None)
     courseId = course['id']
     ocroom = _getCourseOwnerSA(croom, course, useOwnerAccess)
     if not ocroom:
@@ -53197,6 +53662,9 @@ def doPrintCourses():
           continue
       if courseShowProperties['ownerName']:
         course['ownerName'] = ownerName
+# Remove skipped fields only now, ownerId is needed above
+    for field in courseShowProperties['skips']:
+      course.pop(field, None)
     if showItemCountOnly:
       itemCount += 1
       continue
@@ -54079,7 +54547,8 @@ def doPrintCourseParticipants():
           row['JSON-teachers'] = json.dumps(list(teachers))
         if courseShowProperties['members'] != 'teachers':
           row['JSON-students'] = json.dumps(list(students))
-      csvPF.WriteRowNoFilter(row)
+      if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row):
+        csvPF.WriteRowNoFilter(row)
   if showItemCountOnly:
     writeStdout(f'{itemCount}\n')
     return
@@ -54141,8 +54610,9 @@ def doPrintCourseCounts():
   else:
     csvPF.SetJSONTitles(['JSON'])
     for key, count in sorted(courseCounts.items()):
-      if count >= minCount:
-        csvPF.WriteRow({'JSON': {keyTitle: key, 'CourseCount': count}})
+      row = {keyTitle: key, 'CourseCount': count}
+      if count >= minCount and ((not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row)):
+        csvPF.WriteRowNoFilter({'JSON': json.dumps(row, ensure_ascii=False, sort_keys=True)})
   csvPF.writeCSVfile(f'{keyTitle} Course Counts')
 
 def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
@@ -54163,11 +54633,9 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
   def _callbackAddItemsToCourse(request_id, response, exception):
     ri = request_id.splitlines()
     if addType == Ent.COURSE_ANNOUNCEMENT:
-      mg = re.match(r"^{'text': '(.+)'}$", ri[RI_ITEM])
-      if mg:
-        riText = mg.group(1)
-      else:
-        riText = ''
+      # The item in the request ID is the text form of the body; get the body itself
+      announcement = addItems[int(ri[RI_J])-1]
+      riText = announcement.get('text', '').replace('\n', ' ')
       if len(riText) > 100:
         riItem = riText[0:100]+'...'
       else:
@@ -54192,7 +54660,7 @@ def _batchAddItemsToCourse(croom, courseId, i, count, addItems, addType):
       elif addType == Ent.COURSE_ALIAS:
         rbody = {attribute: addCourseAliasScope(riItem)}
       else: # addType == Ent.COURSE_ANNOUNCEMENT:
-        rbody = ri[RI_ITEM]
+        rbody = announcement
       try:
         result = callGAPI(service, 'create',
                           throwReasons=[GAPI.NOT_FOUND, GAPI.FORBIDDEN, GAPI.BACKEND_ERROR,
@@ -55165,8 +55633,12 @@ def _printShowGuardians(entityList=None):
                 invitation['studentEmail'] = studentId
               csvPF.WriteRowTitles(flattenJSON(invitation, timeObjects=GUARDIAN_TIME_OBJECTS))
           else:
-            csvPF.WriteRow({'studentId': studentId, 'studentEmail': _getClassroomEmail(croom, classroomEmails, studentId, studentId),
-                            'JSON': json.dumps(cleanJSON(invitations, timeObjects=GUARDIAN_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)})
+            studentEmail = _getClassroomEmail(croom, classroomEmails, studentId, studentId)
+            invitations = [invitation for invitation in invitations
+                           if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'studentId': studentId, 'studentEmail': studentEmail}, timeObjects=GUARDIAN_TIME_OBJECTS))]
+            if invitations:
+              csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': studentEmail,
+                                      'JSON': json.dumps(cleanJSON(invitations, timeObjects=GUARDIAN_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)})
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
           csvPF.WriteRowNoFilter({'studentEmail': studentId})
       if guardianClass != GUARDIAN_CLASS_INVITATIONS:
@@ -55210,8 +55682,12 @@ def _printShowGuardians(entityList=None):
                 guardian['studentEmail'] = studentId
               csvPF.WriteRowTitles(flattenJSON(guardian))
           else:
-            csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': _getClassroomEmail(croom, classroomEmails, studentId, studentId),
-                                    'JSON': json.dumps(cleanJSON(guardians), ensure_ascii=False, sort_keys=True)})
+            studentEmail = _getClassroomEmail(croom, classroomEmails, studentId, studentId)
+            guardians = [guardian for guardian in guardians
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(guardian, flattened={'studentId': studentId, 'studentEmail': studentEmail}))]
+            if guardians:
+              csvPF.WriteRowNoFilter({'studentId': studentId, 'studentEmail': studentEmail,
+                                      'JSON': json.dumps(cleanJSON(guardians), ensure_ascii=False, sort_keys=True)})
         elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
           csvPF.WriteRowNoFilter({'studentEmail': studentId})
     except GAPI.notFound:
@@ -55356,6 +55832,8 @@ def createClassroomInvitations(users):
       entityPerformActionNumItems([Ent.USER, userId], jcount, entityType, i, count)
     if jcount == 0:
       continue
+# The course list may be shared by all users, so restart the course count for each one
+    j = 0
     for courseId, courseInfo in coursesInfo.items():
       j += 1
       courseNameId = f'{courseInfo["name"]} ({courseId})'
@@ -55375,7 +55853,7 @@ def createClassroomInvitations(users):
         else:
           if not FJQC.formatJSON:
             csvPF.WriteRow(invitation)
-          else:
+          elif (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'userEmail': userEmail})):
             csvPF.WriteRowNoFilter({'userEmail': userEmail,
                                     'JSON': json.dumps(cleanJSON(invitation), ensure_ascii=False, sort_keys=True)})
       except GAPI.permissionDenied as e:
@@ -55385,7 +55863,6 @@ def createClassroomInvitations(users):
         entityUnknownWarning(Ent.COURSE, courseNameId, j, jcount)
       except (GAPI.failedPrecondition, GAPI.alreadyExists, GAPI.forbidden) as e:
         entityActionFailedWarning([Ent.USER, userId, Ent.COURSE, courseNameId, entityType, None], str(e), j, jcount)
-    Ind.Decrement()
   if csvPF:
     csvPF.writeCSVfile('ClassroomInvitations')
 
@@ -55514,8 +55991,11 @@ def printShowClassroomInvitations(users):
             invitation['userEmail'] = userEmail
             csvPF.WriteRow(invitation)
         else:
-          csvPF.WriteRowNoFilter({'userEmail': userEmail,
-                                  'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
+          invitations = [invitation for invitation in invitations
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'userEmail': userEmail}))]
+          if invitations:
+            csvPF.WriteRowNoFilter({'userEmail': userEmail,
+                                    'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'userId' if not FJQC.formatJSON else 'userEmail':  userEmail})
   if csvPF:
@@ -55602,7 +56082,7 @@ def doPrintShowClassroomInvitations():
     status, invitations = _getClassroomInvitations(croom, None, courseId, role, i, count)
     if status > 0:
       jcount = len(invitations)
-      if not FJQC.formatJSON:
+      if not csvPF and not FJQC.formatJSON:
         entityPerformActionNumItems([Ent.COURSE, f'{courseName} ({courseId})'], jcount, entityType, i, count)
       if not csvPF:
         if not FJQC.formatJSON:
@@ -55628,10 +56108,13 @@ def doPrintShowClassroomInvitations():
             userId = invitation.get('userId')
             if userId is not None:
               invitation['userEmail'] = _getClassroomEmail(croom, classroomEmails, userId, userId)
-            csvPF.WriteRowNoFilter(invitation)
+            csvPF.WriteRow(invitation)
         else:
-          csvPF.WriteRowNoFilter({'courseId': courseId, 'courseName': courseName,
-                                  'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
+          invitations = [invitation for invitation in invitations
+                         if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(invitation, flattened={'courseId': courseId, 'courseName': courseName}))]
+          if invitations:
+            csvPF.WriteRowNoFilter({'courseId': courseId, 'courseName': courseName,
+                                    'JSON': json.dumps(cleanJSON(invitations), ensure_ascii=False, sort_keys=True)})
   if csvPF:
     csvPF.writeCSVfile('ClassroomInvitations')
 
@@ -55660,12 +56143,12 @@ def printShowClassroomProfile(users):
       if not csvPF:
         printEntity([Ent.USER, userId], i, count)
         Ind.Increment()
-        printKeyValueList(['email', result['emailAddress']])
+        printKeyValueList(['email', result.get('emailAddress', '')])
         printKeyValueList([UProp.PROPERTIES['id'][UProp.TITLE], result['id']])
         for up in USER_NAME_PROPERTY_PRINT_ORDER:
           if up in result['name']:
             printKeyValueList([UProp.PROPERTIES[up][UProp.TITLE], result['name'][up]])
-        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result['photoUrl']])
+        printKeyValueList([UProp.PROPERTIES['thumbnailPhotoUrl'][UProp.TITLE], result.get('photoUrl', '')])
         printKeyValueList(['Permissions', ','.join([permission['permission'] for permission in result.get('permissions', [])])])
         printKeyValueList(['Verified Teacher', result['verifiedTeacher']])
         Ind.Decrement()
@@ -55721,7 +56204,8 @@ def doCreateCourseStudentGroups():
     if not ocroom:
       continue
     kwargs['courseId'] = courseId
-    entityPerformActionNumItems([Ent.COURSE, courseId], jcount, Ent.COURSE_STUDENTGROUP, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.COURSE, courseId], jcount, Ent.COURSE_STUDENTGROUP, i, count)
     Ind.Increment()
     j = 0
     for title in titles:
@@ -55902,7 +56386,7 @@ def doPrintCourseStudentGroups(showMembers=False):
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress']
+        studentIdEmailMap[student['profile']['id']] = student['profile'].get('emailAddress', student['profile']['id'])
     except GAPI.notFound:
       pass
     except (GAPI.serviceNotAvailable, GAPI.notImplemented) as e:
@@ -56007,7 +56491,8 @@ def doPrintCourseStudentGroups(showMembers=False):
         row = {'courseId': courseId, 'courseName': course['name'],
                'studentGroupId': studentGroupId, 'studentGroupTitle': studentGroup['title']}
         row['JSON'] = json.dumps(list(students))
-        csvPF.WriteRowNoFilter(row)
+        if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(row):
+          csvPF.WriteRowNoFilter(row)
   if showItemCountOnly:
     writeStdout(f'{itemCount}\n')
     return
@@ -56033,8 +56518,10 @@ def doProcessCourseStudentGroupMembers():
                                courseId=courseId, fields='nextPageToken,students(profile(id,emailAddress))',
                                pageSize=GC.Values[GC.CLASSROOM_MAX_RESULTS])
       for student in students:
-        studentIdEmailMap[student['profile']['id']] = student['profile']['emailAddress'].lower()
-        studentEmailIdMap[student['profile']['emailAddress'].lower()] = student['profile']['id']
+        emailAddress = student['profile'].get('emailAddress', '').lower()
+        studentIdEmailMap[student['profile']['id']] = emailAddress or student['profile']['id']
+        if emailAddress:
+          studentEmailIdMap[emailAddress] = student['profile']['id']
       return (studentIdEmailMap, studentEmailIdMap)
     except GAPI.notFound as e:
       entityActionFailedExit([Ent.COURSE, courseId], str(e))
@@ -56119,7 +56606,7 @@ def doProcessCourseStudentGroupMembers():
     Ind.Increment()
     for student in students:
       i += 1
-      kvList[-1] = studentIdEmailMap[student]
+      kvList[-1] = studentIdEmailMap.get(student, student)
       kwargs['userId'] = student
       _processStudent('delete', kvList, kwargs, i, count)
     Ind.Decrement()
@@ -56131,7 +56618,7 @@ def doProcessCourseStudentGroupMembers():
   if action != Act.CLEAR:
     _, clStudents = getEntityToModify(defaultEntityType=Cmd.ENTITY_USERS, groupMemberType=Ent.TYPE_USER)
     clStudentIds = []
-    checkForExtraneousArguments()
+  checkForExtraneousArguments()
   _, count, coursesInfo = _getCoursesOwnerInfo(croom, [courseId], GC.Values[GC.USE_COURSE_OWNER_ACCESS])
   if count == 0:
     return
@@ -56407,7 +56894,10 @@ def printShowBackupCodes(users):
 
 def _getCalendarSelectProperty(myarg, kwargs):
   if myarg == 'minaccessrole':
-    kwargs['minAccessRole'] = getChoice(CALENDAR_ACL_ROLES_MAP, mapChoice=True)
+    role = getChoice(CALENDAR_ACL_ROLES_MAP, mapChoice=True)
+# The API has no 'none' value; no restriction is the default
+    if role != 'none':
+      kwargs['minAccessRole'] = role
   elif myarg == 'showdeleted':
     kwargs['showDeleted'] = True
   elif myarg == 'showhidden':
@@ -57039,7 +57529,7 @@ def printShowCalendars(users):
               row['JSON'] = json.dumps(cleanJSON(calendar), ensure_ascii=False, sort_keys=True)
               csvPF.WriteRowNoFilter(row)
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
-      csvPF.WriteRowNoFilter({'primaryEmail': user})
+      csvPF.WriteRowNoFilter({'primaryEmail': user, **addCSVData})
   if csvPF:
     csvPF.writeCSVfile('Calendars')
 
@@ -57223,7 +57713,8 @@ def _createImportCalendarEvent(users, function):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
-    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_TO)
+    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_TO,
+                                                            showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     Ind.Increment()
@@ -57254,7 +57745,8 @@ def updateCalendarEvents(users):
   for user in users:
     i += 1
     origUser = user
-    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_IN)
+    user, cal, calIds, jcount = _validateUserGetCalendarIds(user, i, count, calendarEntity, Ent.EVENT, Act.MODIFIER_IN,
+                                                            showAction=parameters['csvPF'] is None)
     if jcount == 0:
       continue
     Ind.Increment()
@@ -57373,13 +57865,13 @@ def updateCalendarAttendees(users):
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg in {'csv', 'csvfile'}:
-      errors = 0
       f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME), fieldnames=['addr', 'op', 'optional', 'status'])
       for row in csvFile:
-        updAddr = row['addr']
-        updOp = row['op'].lower()
-        updOptional = row['optional']
-        updStatus = row['status']
+# A short row leaves the missing fields as None
+        updAddr = row['addr'] or ''
+        updOp = (row['op'] or '').lower()
+        updOptional = row['optional'] or ''
+        updStatus = row['status'] or ''
         if not updAddr and not updOp:
           continue
         if updOptional:
@@ -57871,6 +58363,9 @@ def createStatusEvent(users, eventType):
       kvList[1] = user
       for _ in range(1, wlDate['repeats']+1):
         body.pop('recurrence', None)
+        # added below for a recurrence, it must not carry over to the next entry or user
+        body['start'].pop('timeZone', None)
+        body['end'].pop('timeZone', None)
         if wlDate['type'] != 'timerange':
           if eventType in {EVENT_TYPE_FOCUSTIME, EVENT_TYPE_OUTOFOFFICE}:
             body['start']['dateTime'] = ISOformatTimeStamp(first)
@@ -57878,10 +58373,16 @@ def createStatusEvent(users, eventType):
             body['end']['dateTime'] = ISOformatTimeStamp(last)
             kvList[7] = body['end']['dateTime']
           else:
+            # body is reused for every date entry; an earlier timerange entry must not leave dateTime in an all-day event
+            body['start'].pop('dateTime', None)
+            body['end'].pop('dateTime', None)
             body['start']['date'] = first.strftime(YYYYMMDD_FORMAT)
             kvList[5] = body['start']['date']
             body['end']['date'] = (first.shift(days=1)).strftime(YYYYMMDD_FORMAT)
         else:
+          # an earlier all-day entry must not leave date in a timed event
+          body['start'].pop('date', None)
+          body['end'].pop('date', None)
           body['start']['dateTime'] = ISOformatTimeStamp(first)
           kvList[5] = body['start']['dateTime']
           body['end']['dateTime'] = ISOformatTimeStamp(last)
@@ -57901,7 +58402,7 @@ def createStatusEvent(users, eventType):
             break
           first = first.shift(**wlDate['udelta'])
           last = last.shift(**wlDate['udelta'])
-        except (GAPI.forbidden, GAPI.invalid) as e:
+        except (GAPI.forbidden, GAPI.invalid, GAPI.notFound) as e:
           entityActionFailedWarning([Ent.CALENDAR, user], str(e), i, count)
           break
         except (GAPI.badRequest, GAPI.timeRangeEmpty, GAPI.malformedWorkingLocationEvent) as e:
@@ -58222,7 +58723,7 @@ def printShowYouTubeChannel(users):
         if FJQC.formatJSON:
           printLine(json.dumps(cleanJSON(channel, timeObjects=YOUTUBE_CHANNEL_TIME_OBJECTS),
                                ensure_ascii=False, sort_keys=True))
-          break
+          continue
         printEntity([Ent.YOUTUBE_CHANNEL, channel['id']], j, jcount)
         Ind.Increment()
         showJSON(None, channel, skipObjects={'id'}, timeObjects=YOUTUBE_CHANNEL_TIME_OBJECTS)
@@ -58505,6 +59006,10 @@ def getDriveFileEntity(queryShortcutsOK=True, DLP=None):
   def _getTDKeywordColonValue(kwColonValue):
     kw, value = kwColonValue.split(':', 1)
     kw = kw.lower().replace('_', '').replace('-', '')
+# An empty Shared Drive would widen the selection to every Shared Drive
+    if not value and kw in {'teamdriveid', 'shareddriveid', 'teamdrive', 'shareddrive'}:
+      Cmd.Backup()
+      emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
     if kw in {'teamdriveid', 'shareddriveid'}:
       fileIdEntity['shareddrive']['driveId'] = value
     elif kw in {'teamdrive', 'shareddrive'}:
@@ -58596,6 +59101,10 @@ def getDriveFileEntitySharedDriveOnly():
   def _getTDKeywordColonValue(kwColonValue):
     kw, value = kwColonValue.split(':', 1)
     kw = kw.lower().replace('_', '').replace('-', '')
+# An empty Shared Drive would widen the selection to every Shared Drive
+    if not value and kw in {'teamdriveid', 'shareddriveid', 'teamdrive', 'shareddrive'}:
+      Cmd.Backup()
+      emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
     if kw in {'teamdriveid', 'shareddriveid'}:
       fileIdEntity['shareddrive']['driveId'] = value
     elif kw in {'teamdrive', 'shareddrive'}:
@@ -58655,6 +59164,10 @@ def getSharedDriveEntity():
     pass
   else:
     fileIdEntity['shareddrive']['driveId'] = myarg
+# An empty value (shareddrive:) would be treated as no Shared Drive, so the command would act on My Drive
+  if not fileIdEntity['shareddrive']['driveId'] and not fileIdEntity.get('shareddrivename'):
+    Cmd.Backup()
+    emptyArgumentExit(Cmd.OB_SHAREDDRIVE_ID)
   return fileIdEntity
 
 def _convertSharedDriveNameToId(drive, user, i, count, fileIdEntity, useDomainAdminAccess=False):
@@ -59337,6 +59850,9 @@ def getDriveFileAttribute(myarg, body, parameters, updateCmd):
     parameters[DFA_TIMESTAMP] = getBoolean()
   elif myarg == 'timeformat':
     parameters[DFA_TIMEFORMAT] = getString(Cmd.OB_DATETIME_FORMAT, minLen=0)
+    if not validTimeFormat(parameters[DFA_TIMEFORMAT]):
+      Cmd.Backup()
+      invalidArgumentExit(Cmd.OB_DATETIME_FORMAT)
   elif getDriveFileCopyAttribute(myarg, body, parameters):
     pass
   else:
@@ -59480,7 +59996,10 @@ def printDriveActivity(users):
     elif myarg in {'consolidationstrategy', 'groupingstrategy'}:
       strategy = getChoice(CONSOLIDATION_GROUPING_STRATEGY_CHOICE_MAP, mapChoice=True)
     elif myarg == 'idmapfile':
-      f, csvFile, _ = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      f, csvFile, fieldnames = openCSVFileReader(getString(Cmd.OB_FILE_NAME))
+      for fieldName in ['id', 'primaryEmail']:
+        if fieldName not in fieldnames:
+          csvFieldErrorExit(fieldName, fieldnames)
       for row in csvFile:
         userInfo[row['id']] = (row['primaryEmail'], row.get('name.fullName', UNKNOWN))
       closeFile(f)
@@ -60119,8 +60638,8 @@ DRIVE_CAPABILITIES_SUBFIELDS_CHOICE_MAP = {
   'canmovechildrenoutofteamdrive': 'canMoveChildrenOutOfDrive',
   'canmovechildrenwithindrive': 'canMoveChildrenWithinDrive',
   'canmovechildrenwithinteamdrive': 'canMoveChildrenWithinDrive',
-  'canmoveitemintodrive':  'canMoveItemIntoDrive',
-  'canmoveitemintoteamdrive':  'canMoveItemIntoDrive',
+  'canmoveitemintodrive':  'canMoveItemIntoTeamDrive',
+  'canmoveitemintoteamdrive':  'canMoveItemIntoTeamDrive',
   'canmoveitemoutofdrive': 'canMoveItemOutOfDrive',
   'canmoveitemoutofteamdrive': 'canMoveItemOutOfDrive',
   'canmoveitemwithindrive': 'canMoveItemWithinDrive',
@@ -60221,6 +60740,7 @@ DRIVE_SHARINGUSER_SUBFIELDS_CHOICE_MAP = {
 DRIVE_SHORTCUTDETAILS_SUBFIELDS_CHOICE_MAP = {
   'targetid': 'targetId',
   'targetmimetype': 'targetMimeType',
+  'resourcekey': 'targetResourceKey',
   'targetresourcekey': 'targetResourceKey',
   }
 
@@ -60652,7 +61172,7 @@ def _selectRevisionIds(drive, fileId, origUser, user, i, count, j, jcount, revis
                             fileId=fileId, fields='nextPageToken,revisions(id,modifiedTime)',
                             pageSize=GC.Values[GC.DRIVE_MAX_RESULTS])
   except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-          GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+          GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
     entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_OR_FOLDER_ID, fileId], str(e), j, jcount)
     return []
   except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -60787,7 +61307,7 @@ def deleteFileRevisions(users):
                      fileId=fileId, revisionId=revisionId)
             entityActionPerformed([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest, GAPI.revisionDeletionNotSupported, GAPI.cannotDeleteOnlyRevision, GAPI.revisionsNotSupported) as e:
+                  GAPI.badRequest, GAPI.revisionDeletionNotSupported, GAPI.cannotDeleteOnlyRevision, GAPI.revisionsNotSupported, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
           except GAPI.revisionNotFound:
             entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
@@ -60876,7 +61396,7 @@ def updateFileRevisions(users):
                      fileId=fileId, revisionId=revisionId, body=body)
             entityActionPerformed([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+                  GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
           except GAPI.revisionNotFound:
             entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.DRIVE_FILE_REVISION, revisionId], k, kcount)
@@ -61041,6 +61561,8 @@ def printShowFileRevisions(users):
     else:
       unknownArgumentExit()
   if fieldsList:
+    if revisionsEntity and (revisionsEntity['time'] or revisionsEntity['range']):
+      fieldsList.append('modifiedTime') # needed to select by time
     fields = getItemFieldsFromFieldsList('revisions', fieldsList)
   else:
     fields = '*'
@@ -61068,7 +61590,7 @@ def printShowFileRevisions(users):
                                 throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.REVISIONS_NOT_SUPPORTED],
                                 fileId=fileId, fields=fields, pageSize=GC.Values[GC.DRIVE_MAX_RESULTS])
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest, GAPI.revisionsNotSupported) as e:
+              GAPI.badRequest, GAPI.revisionsNotSupported, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_OR_FOLDER_ID, fileId], str(e), j, jcount)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -62697,7 +63219,7 @@ def printShowFileComments(users):
   for user in users:
     i += 1
     user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity,
-                                                  entityType=[Ent.DRIVE_FILE_COMMENT, None][csvPF is not None])
+                                                  entityType=[Ent.DRIVE_FILE_OR_FOLDER, None][csvPF is not None or FJQC.formatJSON])
     if jcount == 0:
       continue
     Ind.Increment()
@@ -62709,7 +63231,7 @@ def printShowFileComments(users):
                                  throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST],
                                  fileId=fileId, fields=fields, **kwargs)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest) as e:
+              GAPI.badRequest, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE_ID, fileId], str(e), j, jcount)
         continue
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -62728,12 +63250,11 @@ def printShowFileComments(users):
           if not FJQC.formatJSON:
             entityPerformActionNumItems([Ent.DRIVE_FILE_ID, fileId], kcount, Ent.DRIVE_FILE_COMMENT, j, jcount)
           Ind.Increment()
-          if not countsOnly:
-            k = 0
-            for comment in comments:
-              k += 1
-              _showComment(comment, stripPhotoLinks, timeObjects, k, kcount, FJQC)
-        Ind.Decrement()
+          k = 0
+          for comment in comments:
+            k += 1
+            _showComment(comment, stripPhotoLinks, timeObjects, k, kcount, FJQC)
+          Ind.Decrement()
       elif countsOnly:
         if not positiveCountsOnly or kcount > 0:
           row = {'User': user, 'fileId': fileId}
@@ -62809,7 +63330,7 @@ def printShowFilePaths(users):
       OBY.GetChoice()
     else:
       unknownArgumentExit()
-  fieldsList = FILEPATH_FIELDS_TITLES
+  fieldsList = FILEPATH_FIELDS_TITLES[:]
   if followShortcuts:
     fieldsList.append('shortcutDetails')
   pathFields = ','.join(fieldsList)
@@ -62910,7 +63431,7 @@ def printFileParentTree(users):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
-    user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity, entityType=Ent.FILE_PARENT_TREE)
+    user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity)
     if jcount == 0:
       continue
     try:
@@ -63479,7 +64000,7 @@ def printDiskUsage(users):
   for user in users:
     i += 1
     origUser = user
-    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, entityType=Ent.DRIVE_DISK_USAGE)
+    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity)
     if jcount == 0:
       continue
     j = 0
@@ -63496,7 +64017,7 @@ def printDiskUsage(users):
           topFolder['name'] = _stripControlCharsFromName(topFolder['name'])
         mimeType = topFolder.pop('mimeType')
         if mimeType != MIMETYPE_GA_FOLDER:
-          entityValueList = [Ent.USER, user, _getEntityMimeType(topFolder), topFolder['name']]
+          entityValueList = [Ent.USER, user, Ent.DRIVE_FILE, topFolder['name']] # mimeType was removed from topFolder
           entityActionNotPerformedWarning(entityValueList, Msg.INVALID_MIMETYPE.format(mimeType, MIMETYPE_GA_FOLDER), i, count)
           continue
         if topFolder['trashed']:
@@ -63928,7 +64449,7 @@ def printShowFileTree(users):
         continue
     else:
       fileTree = {}
-    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, drive=drive, entityType=Ent.DRIVE_FILE_OR_FOLDER)
+    user, drive, jcount = _validateUserGetFileIDs(origUser, i, count, fileIdEntity, drive=drive, entityType=None if csvPF else Ent.DRIVE_FILE_OR_FOLDER)
     if jcount == 0:
       continue
     if csvPF:
@@ -64118,7 +64639,7 @@ def createDriveFile(users):
                                           f"{Msg.DUPLICATE} IDs {','.join([file['id'] for file in files])}", i, count)
           continue
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.PERMISSION_DENIED, GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.CANNOT_ADD_PARENT,
                                                                     GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR, GAPI.INTERNAL_ERROR,
                                                                     GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
@@ -64161,7 +64682,7 @@ def createDriveFile(users):
             GAPI.invalidQuery, GAPI.permissionDenied, GAPI.invalid, GAPI.badRequest, GAPI.cannotAddParent,
             GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
             GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep,
-            GAPI.uploadTooLarge, GAPI.teamDrivesShortcutFileNotSupported) as e:
+            GAPI.uploadTooLarge, GAPI.teamDrivesShortcutFileNotSupported, GAPI.insufficientPermissions, GAPI.internalError) as e:
       entityActionFailedWarning([Ent.USER, user, entityType, body['name']], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -64425,7 +64946,7 @@ def createDriveFileShortcut(users):
         body['parents'] = [parentId]
         try:
           result = callGAPI(drive.files(), 'create',
-                            throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                            throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                         GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                         GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                         GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP,
@@ -64441,7 +64962,7 @@ def createDriveFileShortcut(users):
             csvPF.WriteRow({'User': user, 'name': result['name'], 'id': result['id'], 'targetName': targetName, 'targetId': fileId})
         except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.badRequest,
                 GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-                GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid) as e:
+                GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.insufficientPermissions) as e:
           entityActionFailedWarning([Ent.USER, user, targetEntityType, targetName, Ent.DRIVE_FILE_SHORTCUT, body['name']], str(e), k, numNewParents)
       Ind.Decrement()
       if convertParents and removeParents:
@@ -64460,8 +64981,8 @@ def createDriveFileShortcut(users):
               entityActionPerformed([Ent.USER, user, targetEntityType, targetName, Ent.DRIVE_PARENT_FOLDER_REFERENCE, parent], l+1, lcount)
             Ind.Decrement()
         except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.invalid, GAPI.badRequest,
-                GAPI.fileNotFound, GAPI.unknownError, GAPI.teamDrivesSharingRestrictionNotAllowed) as e:
-          entityActionFailedWarning([Ent.USER, user, targetEntityType, targetName, Ent.DRIVE_PARENT_FOLDER_REFERENCE, str(l)], str(e), j, jcount)
+                GAPI.fileNotFound, GAPI.unknownError, GAPI.teamDrivesSharingRestrictionNotAllowed, GAPI.internalError) as e:
+          entityActionFailedWarning([Ent.USER, user, targetEntityType, targetName, Ent.DRIVE_PARENT_FOLDER_REFERENCE, ','.join(removeParents)], str(e), j, jcount)
     Ind.Decrement()
   if csvPF:
     csvPF.writeCSVfile('Shortcuts')
@@ -64998,6 +65519,7 @@ def initCopyMoveOptions(copyCmd):
     'copySubFiles': True,
     'copySubFolders': True,
     'copySubShortcuts': True,
+    'copyComments': False,
     'fileNameMatchPattern': None,
     'folderNameMatchPattern': None,
     'shortcutNameMatchPattern': None,
@@ -65093,7 +65615,8 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
       Cmd.SetLocation(csvInputLocation)
       usageErrorExit(Msg.MAP_PERMISSIONS_EMAIL_FILE_HEADERS_REQUIRED.format(myarg))
     for row in csvFile:
-      copyMoveOptions['mapPermissionsEmails'][row['sourceEmail']] = row['destinationEmail']
+# The lookup uses the lower case source address, same as mappermissionsemail on the command line
+      copyMoveOptions['mapPermissionsEmails'][row['sourceEmail'].strip().lower()] = row['destinationEmail'].strip().lower()
     closeFile(f)
   elif myarg == 'mappermissionsdomain':
     oldDomain = getString(Cmd.OB_DOMAIN_NAME).lower()
@@ -65122,10 +65645,11 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
         copyMoveOptions['moveSubFiles'] = getBoolean()
       elif myarg == 'movesubfilesownedby':
         copyMoveOptions['moveSubFilesOwnedBy'] = getChoice(COPY_MOVE_OWNED_BY_CHOICE_MAP, mapChoice=True)
-        if copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'users', 'notusers'}:
-          copyMoveOptions['moveSubFilesOwnedBy']['value'] = set(getString(Cmd.OB_EMAIL_ADDRESS_LIST).replace(',', ' ').lower().split())
-        elif copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'regex', 'notregex'}:
-          copyMoveOptions['moveSubFilesOwnedBy']['value'] = getREPattern(re.IGNORECASE)
+        if copyMoveOptions['moveSubFilesOwnedBy']: # "any" is an empty filter
+          if copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'users', 'notusers'}:
+            copyMoveOptions['moveSubFilesOwnedBy']['value'] = set(getString(Cmd.OB_EMAIL_ADDRESS_LIST).replace(',', ' ').lower().split())
+          elif copyMoveOptions['moveSubFilesOwnedBy']['mode'] in {'regex', 'notregex'}:
+            copyMoveOptions['moveSubFilesOwnedBy']['value'] = getREPattern(re.IGNORECASE)
       else:
         return False
 # Copy arguments
@@ -65169,6 +65693,8 @@ def getCopyMoveOptions(myarg, copyMoveOptions):
         copyMoveOptions['copySubFolders'] = getBoolean()
       elif myarg == 'copysubshortcuts':
         copyMoveOptions['copySubShortcuts'] = getBoolean()
+      elif myarg == 'copycomments':
+        copyMoveOptions['copyComments'] = getBoolean()
       elif myarg == 'foldernamematchpattern':
         copyMoveOptions['folderNameMatchPattern'] = getREPattern(re.IGNORECASE)
       elif myarg == 'shortcutnamematchpattern':
@@ -65442,7 +65968,7 @@ def _copyPermissions(drive, user, i, count, j, jcount,
               GAPI.fileOrganizerOnFoldersInSharedDriveOnly,
               GAPI.fileOrganizerOnNonTeamDriveNotSupported,
               GAPI.cannotModifyInheritedPermission,
-              GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction) as e:
+              GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction, GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers, GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
         entityActionFailedWarning(kvList, str(e), k, kcount)
         break
       except GAPI.invalidSharingRequest as e:
@@ -65501,7 +66027,7 @@ def _copyPermissions(drive, user, i, count, j, jcount,
             GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
             GAPI.fileNeverWritable, GAPI.badRequest, GAPI.cannotRemoveOwner,
             GAPI.cannotModifyInheritedTeamDrivePermission, GAPI.cannotModifyInheritedPermission,
-            GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded) as e:
+            GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded, GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.cannotShareTeamDriveWithNonGoogleAccounts, GAPI.cannotUpdatePermission, GAPI.expirationDateNotAllowedForSharedDriveMembers, GAPI.expirationDatesMustBeInTheFuture, GAPI.fieldNotWritable, GAPI.fileOrganizerNotYetEnabledForThisTeamDrive, GAPI.fileOrganizerOnFoldersInSharedDriveOnly, GAPI.fileOrganizerOnNonTeamDriveNotSupported, GAPI.invalid, GAPI.invalidOwnershipTransfer, GAPI.organizerOnNonTeamDriveItemNotSupported, GAPI.organizerOnNonTeamDriveNotSupported, GAPI.ownerOnTeamDriveItemNotSupported, GAPI.ownershipChangeAcrossDomainNotPermitted, GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser, GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction) as e:
       entityActionFailedWarning(kvList, str(e), k, kcount)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -65623,7 +66149,7 @@ def _checkForDuplicateTargetFile(drive, user, k, kcount, child, destFilename, ta
                    fileId=target['id'], supportsAllDrives=True)
           child['name'] = destFilename
           return False
-        except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable) as e:
+        except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable, GAPI.invalid) as e:
           entityActionNotPerformedWarning([Ent.USER, user, Ent.DRIVE_FILE, child['name'], Ent.DRIVE_FILE, target['name']], f'{Msg.NOT_DELETABLE}: {str(e)}', k, kcount)
           _incrStatistic(statistics, STAT_FILE_FAILED)
           return True
@@ -65687,7 +66213,9 @@ def _getCopyMoveTargetInfo(drive, user, i, count, j, jcount, source, destFilenam
 def _verifyUserIsOrganizer(drive, user, i, count, fileId):
   role = UNKNOWN
   try:
-    permissionId = getPermissionIdForEmail(user, i, count, user)
+    permissionId = getPermissionIdForEmail(user, i, count, user, exitOnError=False)
+    if not permissionId:
+      return False
     role = callGAPI(drive.permissions(), 'get',
                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.PERMISSION_NOT_FOUND, GAPI.INSUFFICIENT_ADMINISTRATOR_PRIVILEGES],
                     useDomainAdminAccess=False,
@@ -65877,7 +66405,7 @@ def copyDriveFile(users):
     body['name'] = newFolderName
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INTERNAL_ERROR, GAPI.STORAGE_QUOTA_EXCEEDED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.BAD_REQUEST],
                         body=body, fields='id,webViewLink,modifiedTime', supportsAllDrives=True)
@@ -65902,7 +66430,7 @@ def copyDriveFile(users):
                          True)
       return (newFolderId, newFolderName, False)
     except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.internalError,
-            GAPI.storageQuotaExceeded, GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.badRequest) as e:
+            GAPI.storageQuotaExceeded, GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.badRequest, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FOLDER, newFolderName], str(e), j, jcount)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -65935,7 +66463,7 @@ def copyDriveFile(users):
             'parents': [newParentId], 'shortcutDetails': {'targetId': targetId}}
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                     GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP,
@@ -65951,7 +66479,7 @@ def copyDriveFile(users):
             GAPI.invalid, GAPI.badRequest, GAPI.fileNotFound, GAPI.unknownError,
             GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
             GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep,
-            GAPI.shortcutTargetInvalid, GAPI.shareOutWarning) as e:
+            GAPI.shortcutTargetInvalid, GAPI.shareOutWarning, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning(kvList+[Ent.DRIVE_FILE_SHORTCUT, childName], str(e), k, kcount)
       _incrStatistic(statistics, STAT_FILE_FAILED)
 
@@ -65995,9 +66523,9 @@ def copyDriveFile(users):
         childModifiedTime = child.get('modifiedTime', None)
         if not childModifiedTime:
           return False
-        childModifiedTime = formatLocalTime(childModifiedTime)
-        if ((copyMoveOptions['startEndTime'].startTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startTime) or
-            (copyMoveOptions['startEndTime'].endTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endTime)):
+        childModifiedTime = arrow.get(childModifiedTime)
+        if ((copyMoveOptions['startEndTime'].startDateTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startDateTime) or
+            (copyMoveOptions['startEndTime'].endDateTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endDateTime)):
           return False
       nameMatchPattern = copyMoveOptions['fileNameMatchPattern']
     return not nameMatchPattern or nameMatchPattern.match(childName)
@@ -66108,7 +66636,8 @@ def copyDriveFile(users):
                               bailOnInternalError=True,
                               throwReasons=GAPI.DRIVE_COPY_THROW_REASONS+[GAPI.INTERNAL_ERROR, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                           GAPI.TEAMDRIVES_SHORTCUT_FILE_NOT_SUPPORTED, GAPI.SHARE_OUT_WARNING],
-                              fileId=childId, body=child, fields='id,name', supportsAllDrives=True)
+                              fileId=childId, body=child, fields='id,name', supportsAllDrives=True,
+                              **({'copyComments': True} if copyMoveOptions['copyComments'] else {}))
             if not csvPF:
               entityModifierItemValueListActionPerformed(kvList, Act.MODIFIER_TO,
                                                          [Ent.DRIVE_FOLDER, newFolderNameId, Ent.DRIVE_FILE, f"{result['name']}({result['id']})"],
@@ -66203,16 +66732,20 @@ def copyDriveFile(users):
     csvPF.SetTitles(['User', 'name', 'id', 'newName', 'newId', 'mimeType'])
     if addCSVData:
       csvPF.AddTitles(sorted(addCSVData.keys()))
+# Set for the target's Shared Drive, each user and source item starts over
+  searchArgs = parentParms[DFA_SEARCHARGS]
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
     origUser = user
     user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity,
-                                                  entityType=Ent.DRIVE_FILE_OR_FOLDER if returnIdLink is None else None)
+                                                  entityType=Ent.DRIVE_FILE_OR_FOLDER if returnIdLink is None and not csvPF else None)
     if jcount == 0:
       continue
+    parentParms[DFA_SEARCHARGS] = searchArgs
     if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
       continue
+    userSearchArgs = parentParms[DFA_SEARCHARGS]
     if (copyMoveOptions['copySheetProtectedRangesInheritedPermissions'] or
         copyMoveOptions['copySheetProtectedRangesNonInheritedPermissions'] != COPY_NONINHERITED_PERMISSIONS_NEVER):
       _, sheet = buildGAPIServiceObject(API.SHEETS, user, i, count)
@@ -66228,6 +66761,8 @@ def copyDriveFile(users):
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      parentParms[DFA_SEARCHARGS] = userSearchArgs
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -66341,7 +66876,8 @@ def copyDriveFile(users):
                                  True, 0)
             kcount = len(shortcutsToCreate)
             if kcount > 0:
-              entityPerformActionNumItems([Ent.USER, user], kcount, Ent.DRIVE_FILE_SHORTCUT, i, count)
+              if not csvPF:
+                entityPerformActionNumItems([Ent.USER, user], kcount, Ent.DRIVE_FILE_SHORTCUT, i, count)
               Ind.Increment()
               k = 0
               for shortcut in shortcutsToCreate:
@@ -66384,7 +66920,8 @@ def copyDriveFile(users):
                             fileId=fileId,
                             ignoreDefaultVisibility=copyParameters[DFA_IGNORE_DEFAULT_VISIBILITY],
                             keepRevisionForever=copyParameters[DFA_KEEP_REVISION_FOREVER],
-                            body=source, fields='id,name,webViewLink', supportsAllDrives=True)
+                            body=source, fields='id,name,webViewLink', supportsAllDrives=True,
+                            **({'copyComments': True} if copyMoveOptions['copyComments'] else {}))
           if returnIdLink:
             writeStdout(f'{result[returnIdLink]}\n')
           elif not csvPF:
@@ -66541,6 +67078,61 @@ def _updateMoveFilePermissions(drive, user, i, count,
         (copyMoveOptions['mapPermissionsDomains'] or copyMoveOptions['mapPermissionsEmails'])):
       mapPermissionsDomains(kvList, permission)
   action = Act.Get()
+# Add the mapped permissions before removing the originals, so a failed add doesn't lose the access.
+# keepPerms: originals whose replacement failed, and permissions that were just added
+  keepPerms = set()
+  kcount = len(addSourcePerms)
+  if kcount > 0:
+    Act.Set(Act.CREATE)
+    k = 0
+    for permissionId, permission in addSourcePerms.items():
+      k += 1
+      kvList = permissionKVList(user, entityType, fileTitle, permission)
+      permission.pop('id')
+      if copyMoveOptions['destDriveId']:
+        permission.pop('pendingOwner', None)
+      sendNotificationEmail = False
+      while True:
+        try:
+          result = callGAPI(drive.permissions(), 'create',
+                            throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS,
+#                            retryReasons=[GAPI.INVALID_SHARING_REQUEST],
+                            fileId=fileId, sendNotificationEmail=sendNotificationEmail, emailMessage=None,
+                            body=permission, fields='id', useDomainAdminAccess=copyMoveOptions['useDomainAdminAccess'], supportsAllDrives=True)
+          keepPerms.add((result or {}).get('id'))
+          if copyMoveOptions['showPermissionMessages']:
+            entityActionPerformed(kvList, k, kcount)
+          break
+        except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
+                GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.ownershipChangeAcrossDomainNotPermitted,
+                GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
+                GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded,
+                GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
+                GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.cannotShareTeamDriveWithNonGoogleAccounts,
+                GAPI.ownerOnTeamDriveItemNotSupported,
+                GAPI.organizerOnNonTeamDriveNotSupported, GAPI.organizerOnNonTeamDriveItemNotSupported,
+                GAPI.fileOrganizerNotYetEnabledForThisTeamDrive,
+                GAPI.fileOrganizerOnFoldersInSharedDriveOnly,
+                GAPI.fileOrganizerOnNonTeamDriveNotSupported,
+                GAPI.cannotModifyInheritedPermission,
+                GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction,
+                GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain, GAPI.expirationDateNotAllowedForSharedDriveMembers,
+                GAPI.expirationDatesMustBeInTheFuture, GAPI.notFound) as e:
+          entityActionFailedWarning(kvList, str(e), k, kcount)
+          keepPerms.add(permissionId)
+          break
+        except GAPI.invalidSharingRequest as e:
+          if not copyMoveOptions['sendEmailIfRequired'] or sendNotificationEmail or 'You are trying to invite' not in str(e):
+            entityActionFailedWarning(kvList, str(e), k, kcount)
+            keepPerms.add(permissionId)
+            break
+          sendNotificationEmail = True
+        except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
+          userDriveServiceNotEnabledWarning(user, str(e), i, count)
+          _incrStatistic(statistics, stat)
+          Act.Set(action)
+          return
+  deleteSourcePerms = {permissionId: permission for permissionId, permission in deleteSourcePerms.items() if permissionId not in keepPerms}
   kcount = len(deleteSourcePerms)
   if kcount > 0:
     Act.Set(Act.DELETE)
@@ -66566,52 +67158,6 @@ def _updateMoveFilePermissions(drive, user, i, count,
         _incrStatistic(statistics, stat)
         Act.Set(action)
         return
-  kcount = len(addSourcePerms)
-  if kcount > 0:
-    Act.Set(Act.CREATE)
-    k = 0
-    for permissionId, permission in addSourcePerms.items():
-      k += 1
-      kvList = permissionKVList(user, entityType, fileTitle, permission)
-      permission.pop('id')
-      if copyMoveOptions['destDriveId']:
-        permission.pop('pendingOwner', None)
-      sendNotificationEmail = False
-      while True:
-        try:
-          callGAPI(drive.permissions(), 'create',
-                   throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS,
-#                   retryReasons=[GAPI.INVALID_SHARING_REQUEST],
-                   fileId=fileId, sendNotificationEmail=sendNotificationEmail, emailMessage=None,
-                   body=permission, fields='', useDomainAdminAccess=copyMoveOptions['useDomainAdminAccess'], supportsAllDrives=True)
-          if copyMoveOptions['showPermissionMessages']:
-            entityActionPerformed(kvList, k, kcount)
-          break
-        except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
-                GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.ownershipChangeAcrossDomainNotPermitted,
-                GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
-                GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.insufficientAdministratorPrivileges, GAPI.sharingRateLimitExceeded,
-                GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
-                GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.cannotShareTeamDriveWithNonGoogleAccounts,
-                GAPI.ownerOnTeamDriveItemNotSupported,
-                GAPI.organizerOnNonTeamDriveNotSupported, GAPI.organizerOnNonTeamDriveItemNotSupported,
-                GAPI.fileOrganizerNotYetEnabledForThisTeamDrive,
-                GAPI.fileOrganizerOnFoldersInSharedDriveOnly,
-                GAPI.fileOrganizerOnNonTeamDriveNotSupported,
-                GAPI.cannotModifyInheritedPermission,
-                GAPI.teamDrivesFolderSharingNotSupported, GAPI.invalidLinkVisibility, GAPI.abusiveContentRestriction) as e:
-          entityActionFailedWarning(kvList, str(e), k, kcount)
-          break
-        except GAPI.invalidSharingRequest as e:
-          if not copyMoveOptions['sendEmailIfRequired'] or sendNotificationEmail or 'You are trying to invite' not in str(e):
-            entityActionFailedWarning(kvList, str(e), k, kcount)
-            break
-          sendNotificationEmail = True
-        except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
-          userDriveServiceNotEnabledWarning(user, str(e), i, count)
-          _incrStatistic(statistics, stat)
-          Act.Set(action)
-          return
   Act.Set(action)
 
 def _recursiveUpdateMovePermissions(drive, user, i, count,
@@ -66721,7 +67267,9 @@ def moveDriveFile(users):
     elif copyMoveOptions['duplicateFolders'] == DUPLICATE_FOLDER_MERGE:
       newFolderNameLower = newFolderName.lower()
       for target in targetChildren:
-        if not target.get('processed', False) and newFolderNameLower == target['name'].lower() and sourceMimeType == target['mimeType']:
+# A folder being moved can't be a merge target: it is deleted once its contents have moved
+        if (not target.get('processed', False) and newFolderNameLower == target['name'].lower() and sourceMimeType == target['mimeType'] and
+            target['id'] not in movingFolders):
           target['processed'] = True
           if target['capabilities']['canAddChildren']:
             newFolderId = target['id']
@@ -66792,7 +67340,7 @@ def moveDriveFile(users):
       except (GAPI.badRequest, GAPI.insufficientParentPermissions, GAPI.fileOwnerNotMemberOfTeamDrive, GAPI.fileOwnerNotMemberOfWriterDomain,
               GAPI.fileWriterTeamDriveMoveInDisabled, GAPI.targetUserRoleLimitedByLicenseRestriction,
               GAPI.cannotMoveTrashedItemIntoTeamDrive, GAPI.cannotMoveTrashedItemOutOfTeamDrive,
-              GAPI.crossDomainMoveRestriction, GAPI.storageQuotaExceeded) as e:
+              GAPI.crossDomainMoveRestriction, GAPI.storageQuotaExceeded, GAPI.fileNotFound, GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.internalError, GAPI.invalid, GAPI.unknownError) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FOLDER, folderName], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -66812,7 +67360,7 @@ def moveDriveFile(users):
     body['name'] = newFolderName
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INTERNAL_ERROR, GAPI.STORAGE_QUOTA_EXCEEDED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP,
                                                                     GAPI.BAD_REQUEST, GAPI.TARGET_USER_ROLE_LIMITED_BY_LICENSE_RESTRICTION],
@@ -66837,7 +67385,7 @@ def moveDriveFile(users):
       return (newFolderId, newFolderName, False, True)
     except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
             GAPI.internalError, GAPI.storageQuotaExceeded, GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep,
-            GAPI.badRequest, GAPI.targetUserRoleLimitedByLicenseRestriction) as e:
+            GAPI.badRequest, GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FOLDER, newFolderName], str(e), j, jcount)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -66870,7 +67418,7 @@ def moveDriveFile(users):
             'parents': [newParentId], 'shortcutDetails': {'targetId': childId}}
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                     GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID,
@@ -66886,7 +67434,7 @@ def moveDriveFile(users):
             GAPI.invalid, GAPI.badRequest, GAPI.fileNotFound, GAPI.unknownError,
             GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
             GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid,
-            GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.shareOutWarning) as e:
+            GAPI.targetUserRoleLimitedByLicenseRestriction, GAPI.shareOutWarning, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning(kvList+[Ent.DRIVE_FILE_SHORTCUT, childName], str(e), k, kcount)
       _incrStatistic(statistics, STAT_FILE_FAILED)
 
@@ -66921,7 +67469,7 @@ def moveDriveFile(users):
     except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.unknownError, GAPI.badRequest,
             GAPI.shareOutNotPermitted, GAPI.targetUserRoleLimitedByLicenseRestriction,
             GAPI.cannotMoveTrashedItemIntoTeamDrive, GAPI.cannotMoveTrashedItemOutOfTeamDrive,
-            GAPI.teamDrivesShortcutFileNotSupported, GAPI.storageQuotaExceeded) as e:
+            GAPI.teamDrivesShortcutFileNotSupported, GAPI.storageQuotaExceeded, GAPI.invalid) as e:
       entityActionFailedWarning(kvList, str(e), k, kcount)
       _incrStatistic(statistics, STAT_FILE_FAILED)
     except (GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
@@ -66966,15 +67514,17 @@ def moveDriveFile(users):
       childModifiedTime = child.get('modifiedTime', None)
       if not childModifiedTime:
         return False
-      childModifiedTime = formatLocalTime(childModifiedTime)
-      if ((copyMoveOptions['startEndTime'].startTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startTime) or
-          (copyMoveOptions['startEndTime'].endTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endTime)):
+      childModifiedTime = arrow.get(childModifiedTime)
+      if ((copyMoveOptions['startEndTime'].startDateTime is not None and childModifiedTime < copyMoveOptions['startEndTime'].startDateTime) or
+          (copyMoveOptions['startEndTime'].endDateTime is not None and childModifiedTime > copyMoveOptions['startEndTime'].endDateTime)):
         return False
     return not copyMoveOptions['fileNameMatchPattern'] or copyMoveOptions['fileNameMatchPattern'].match(childName)
 
   def _recursiveFolderMove(drive, user, i, count, j, jcount,
                            source, targetChildren, newFolderName, newParentId, newParentName, mergeParentModifiedTime, atTop):
     folderId = source['id']
+    startItemsLeftBehind = itemsLeftBehind[0]
+    movingFolders.add(folderId)
     newFolderId, newFolderName, existingTargetFolder, status = _cloneFolderMove(drive, user, i, count, j, jcount,
                                                                                 source, targetChildren, newFolderName,
                                                                                 newParentId, newParentName, mergeParentModifiedTime,
@@ -67018,12 +67568,15 @@ def moveDriveFile(users):
         childNameId = f'{childName}({childId})'
         childMimeType = child['mimeType']
         if movedFiles.get(childId):
+# The target folder is inside the source folder; deleting the source would delete it
+          itemsLeftBehind[0] += 1
           continue
         trashed = child.pop('trashed', False)
         if (childId == newFolderId) or (copyMoveOptions['destDriveId'] and trashed):
           entityActionNotPerformedWarning([Ent.USER, user, _getEntityMimeType(child), childNameId],
                                           [Msg.NOT_MOVABLE, Msg.NOT_MOVABLE_IN_TRASH][trashed], k, kcount)
           _incrStatistic(statistics, STAT_FILE_NOT_COPYABLE_MOVABLE)
+          itemsLeftBehind[0] += 1
           continue
         childParents = child.pop('parents', [])
         child['parents'] = [newFolderId]
@@ -67050,7 +67603,9 @@ def moveDriveFile(users):
       Ind.Decrement()
     sourceName = source['name']
     kvList = [Ent.USER, user, Ent.DRIVE_FOLDER, f"{sourceName}({folderId})"]
-    if (atTop and (copyMoveOptions['mergeWithParentRetain'] or copyMoveOptions['sourceIsMyDriveSharedDrive'])) or copyMoveOptions['retainSourceFolders']:
+# Deleting a folder also deletes everything still in it, so keep it if anything was left behind
+    if ((atTop and (copyMoveOptions['mergeWithParentRetain'] or copyMoveOptions['sourceIsMyDriveSharedDrive'])) or
+        copyMoveOptions['retainSourceFolders'] or itemsLeftBehind[0] != startItemsLeftBehind):
       Act.Set(Act.RETAIN)
       entityActionPerformed(kvList, i, count)
     else:
@@ -67061,7 +67616,7 @@ def moveDriveFile(users):
                  fileId=folderId, supportsAllDrives=True)
         entityActionPerformed(kvList, i, count)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.fileNeverWritable) as e:
+              GAPI.fileNeverWritable, GAPI.invalid) as e:
         entityActionFailedWarning(kvList, str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -67090,6 +67645,8 @@ def moveDriveFile(users):
   copyMoveOptions = initCopyMoveOptions(False)
   newParentsSpecified = False
   movedFiles = {}
+  itemsLeftBehind = [0]
+  movingFolders = set()
   verifyOrganizer = True
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
@@ -67106,19 +67663,28 @@ def moveDriveFile(users):
                            copyMoveOptions['mapPermissionsDomains'] or copyMoveOptions['mapPermissionsEmails'])
   if anyFileOperations():
     copyMoveOptions['retainSourceFolders'] = True
+# These are set while moving an item, each source item starts over
+  retainSourceFolders = copyMoveOptions['retainSourceFolders']
+# Set for the target's Shared Drive, each user and source item starts over
+  searchArgs = parentParms[DFA_SEARCHARGS]
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
     user, drive, jcount = _validateUserGetFileIDs(user, i, count, fileIdEntity, entityType=Ent.DRIVE_FILE_OR_FOLDER)
     if jcount == 0:
       continue
+    parentParms[DFA_SEARCHARGS] = searchArgs
     if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
       continue
+    userSearchArgs = parentParms[DFA_SEARCHARGS]
     statistics = _initStatistics()
     Ind.Increment()
     j = 0
     for fileId in fileIdEntity['list']:
       j += 1
+      parentParms[DFA_SEARCHARGS] = userSearchArgs
+      copyMoveOptions['retainSourceFolders'] = retainSourceFolders
+      copyMoveOptions['sourceIsMyDriveSharedDrive'] = False
       try:
         source = callGAPI(drive.files(), 'get',
                           throwReasons=GAPI.DRIVE_GET_THROW_REASONS,
@@ -67324,7 +67890,7 @@ def deleteDriveFile(users, function=None):
                      fileId=fileId, supportsAllDrives=True)
             fileName = fileId
           entityActionPerformed([Ent.USER, user, fileInfo[1], fileName], j, jcount)
-      except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable) as e:
+      except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, fileInfo[2], fileId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -67663,7 +68229,7 @@ def getDriveFile(users):
               downloader = googleapiclient.http.MediaIoBaseDownload(f, request)
               done = False
               while not done:
-                status, done = downloader.next_chunk()
+                status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
                 if showProgress and not suppressStdoutMsgs and status.total_size and status.progress() < 1.0:
                   entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', j, jcount)
             else:
@@ -67690,7 +68256,7 @@ def getDriveFile(users):
             if not suppressStdoutMsgs:
               entityModifierNewValueKeyValueActionPerformed(entityValueList, Act.MODIFIER_TO, filename, my_line[0], my_line[1], j, jcount)
             break
-          except (IOError, httplib2.HttpLib2Error) as e:
+          except (IOError, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
             entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, filename, str(e), j, jcount)
           except googleapiclient.http.HttpError as e:
             mg = HTTP_ERROR_PATTERN.match(str(e))
@@ -67825,12 +68391,12 @@ def getGoogleDocument(users):
           lenComments = len(commentRows)
           lenSuggestions = len(suggestionRows)
           baserow = {'User': user, 'id': fileId}
-          for i in range(max(lenComments, lenSuggestions)):
+          for r in range(max(lenComments, lenSuggestions)):
             row = baserow.copy()
-            if i < lenComments:
-              row.update(commentRows[i])
-            if i < lenSuggestions:
-              row.update(suggestionRows[i])
+            if r < lenComments:
+              row.update(commentRows[r])
+            if r < lenSuggestions:
+              row.update(suggestionRows[r])
             csvPF.WriteRow(row)
       except GAPI.fileNotFound:
         entityActionFailedWarning([Ent.USER, user, Ent.DOCUMENT, fileId], Msg.DOES_NOT_EXIST, j, jcount)
@@ -67875,7 +68441,7 @@ def updateGoogleDocument(users):
                           throwReasons=GAPI.DOCS_ACCESS_THROW_REASONS,
                           documentId=documentId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "documentId": "{documentId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'documentId': documentId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           continue
         entityActionPerformed([Ent.USER, user, Ent.DOCUMENT, documentId], j, jcount)
         Ind.Increment()
@@ -67885,7 +68451,7 @@ def updateGoogleDocument(users):
         Ind.Decrement()
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.permissionDenied,
               GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.badRequest,
-              GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition) as e:
+              GAPI.invalid, GAPI.invalidArgument, GAPI.failedPrecondition, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.DOCUMENT, documentId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -68022,7 +68588,7 @@ def collectOrphans(users):
               continue
             body = {'name': fileName, 'mimeType': MIMETYPE_GA_SHORTCUT, 'parents': [newParentId], 'shortcutDetails': {'targetId': fileId}}
             result = callGAPI(drive.files(), 'create',
-                              throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.INVALID_QUERY, GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                              throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.INVALID_QUERY, GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                           GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                           GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP,
                                                                           GAPI.SHORTCUT_TARGET_INVALID],
@@ -68034,8 +68600,8 @@ def collectOrphans(users):
             entityActionFailedWarning([Ent.USER, user, fileType, fileName], invalidQuery(query), j, jcount)
           except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.badRequest,
                   GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep,
-                  GAPI.shortcutTargetInvalid) as e:
-            entityActionFailedWarning([Ent.USER, user, fileType, fileName, Ent.DRIVE_FILE_SHORTCUT, body['name']], str(e), j, jcount)
+                  GAPI.shortcutTargetInvalid, GAPI.insufficientPermissions) as e:
+            entityActionFailedWarning([Ent.USER, user, fileType, fileName, Ent.DRIVE_FILE_SHORTCUT, fileName], str(e), j, jcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
             userDriveServiceNotEnabledWarning(user, str(e), i, count)
             break
@@ -68160,7 +68726,7 @@ def transferDrive(users):
             'parents': [newParentId], 'shortcutDetails': {'targetId': childId}}
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                     GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID],
@@ -68171,7 +68737,7 @@ def transferDrive(users):
                                                  j, jcount)
     except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.badRequest,
             GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-	    GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid) as e:
+	    GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning(kvList+[Ent.DRIVE_FILE_SHORTCUT, childName], str(e), j, jcount)
     Act.Set(action)
 
@@ -68185,7 +68751,7 @@ def transferDrive(users):
     Act.Set(Act.RECREATE)
     try:
       result = callGAPI(targetDrive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                     GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                     GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID],
@@ -68196,7 +68762,7 @@ def transferDrive(users):
                                                          j, jcount)
     except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.badRequest,
             GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-            GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid) as e:
+            GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning(kvList+[Ent.DRIVE_FILE_SHORTCUT, childName], str(e), j, jcount)
       Act.Set(action)
       return
@@ -68208,7 +68774,7 @@ def transferDrive(users):
                  throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.FILE_NEVER_WRITABLE],
                  fileId=childId, supportsAllDrives=True)
         entityActionPerformed(kvList, j, jcount)
-      except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable) as e:
+      except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.fileNeverWritable, GAPI.invalid) as e:
         entityActionFailedWarning(kvList, str(e), j, jcount)
     Act.Set(action)
 
@@ -68260,7 +68826,8 @@ def transferDrive(users):
           op = 'Update Source ACL'
           callGAPI(sourceDrive.permissions(), 'update',
                    throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.BAD_REQUEST, GAPI.INVALID_OWNERSHIP_TRANSFER,
-                                                                 GAPI.PERMISSION_NOT_FOUND, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
+                                                                 GAPI.PERMISSION_NOT_FOUND, GAPI.SHARING_RATE_LIMIT_EXCEEDED,
+                                                                 GAPI.FILE_OWNER_NOT_MEMBER_OF_WRITER_DOMAIN, GAPI.CROSS_DOMAIN_MOVE_RESTRICTION],
                    fileId=childFileId, permissionId=targetPermissionId,
                    transferOwnership=True, body={'role': 'owner'}, fields='')
           if removeSourceParents:
@@ -68272,7 +68839,8 @@ def transferDrive(users):
           if addTargetParent or removeTargetParents:
             op = 'Add/Remove Target Parents'
             callGAPI(targetDrive.files(), 'update',
-                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.CANNOT_ADD_PARENT, GAPI.INSUFFICIENT_PARENT_PERMISSIONS],
+                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.CANNOT_ADD_PARENT, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                                                                   GAPI.FILE_OWNER_NOT_MEMBER_OF_WRITER_DOMAIN, GAPI.CROSS_DOMAIN_MOVE_RESTRICTION],
                      retryReasons=[GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND], triesLimit=3,
                      fileId=childFileId,
                      addParents=addTargetParent, removeParents=','.join(removeTargetParents), fields='')
@@ -68286,7 +68854,7 @@ def transferDrive(users):
           else:
             entityActionNotPerformedWarning([Ent.USER, sourceUser, childFileType, childFileName], Msg.NOT_APPROPRIATE, j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.unknownError,
-              GAPI.badRequest, GAPI.sharingRateLimitExceeded, GAPI.cannotAddParent, GAPI.insufficientParentPermissions) as e:
+              GAPI.badRequest, GAPI.sharingRateLimitExceeded, GAPI.cannotAddParent, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.invalidOwnershipTransfer) as e:
         entityActionFailedWarning([Ent.USER, actionUser, childFileType, childFileName], f'{op}: {str(e)}', j, jcount)
       except (GAPI.insufficientFilePermissions, GAPI.fileOwnerNotMemberOfWriterDomain, GAPI.crossDomainMoveRestriction) as e:
         if not createShortcutsForNonmovableFiles:
@@ -68370,7 +68938,7 @@ def transferDrive(users):
                      throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.INVALID_SHARING_REQUEST, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
                      fileId=childFileId, sendNotificationEmail=False, body=targetWriterPermissionsBody, fields='')
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest, GAPI.sharingRateLimitExceeded) as e:
+                  GAPI.badRequest, GAPI.sharingRateLimitExceeded, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, ownerUser, childFileType, childFileName], str(e), j, jcount)
             return
           except GAPI.invalidSharingRequest as e:
@@ -68385,14 +68953,14 @@ def transferDrive(users):
           try:
             body = {'name': childFileName, 'mimeType': MIMETYPE_GA_SHORTCUT, 'parents': [mappedParentId], 'shortcutDetails': {'targetId': childFileId}}
             callGAPI(targetDrive.files(), 'create',
-                     throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                     throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                  GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                  GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                  GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP],
                      body=body, fields='', supportsAllDrives=True)
           except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.invalid, GAPI.badRequest,
                   GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-                  GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep) as e:
+                  GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.insufficientPermissions) as e:
             entityActionFailedWarning([Ent.USER, targetUser, childFileType, childFileName, Ent.DRIVE_FILE_SHORTCUT, body['name']], str(e), j, jcount)
             return
 # Delete existing parents
@@ -68403,7 +68971,7 @@ def transferDrive(users):
                      fileId=childFileId,
                      removeParents=','.join(existingParentIds), body={}, fields='')
           except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-                  GAPI.badRequest) as e:
+                  GAPI.badRequest, GAPI.invalid) as e:
             entityActionFailedWarning([Ent.USER, sourceUser, childFileType, childFileName], str(e), j, jcount)
             return
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -68426,6 +68994,10 @@ def transferDrive(users):
 #            userDriveServiceNotEnabledWarning(targetUser, str(e), i, count)
 #            return
       entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName], j, jcount)
+
+  def _removedWithParent(childEntryInfo):
+# Access inherited from a folder can't be deleted on the item, it goes when it is removed from the folder
+    return any(parentId in accessRemovedIds for parentId in childEntryInfo.get('parents', []))
 
   def _manageRoleRetention(childEntry, i, count, j, jcount, atSelectTop):
     def _setTargetInsertBody(permission):
@@ -68454,9 +69026,14 @@ def transferDrive(users):
                      throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+[GAPI.PERMISSION_NOT_FOUND, GAPI.BAD_REQUEST, GAPI.SHARING_RATE_LIMIT_EXCEEDED],
                      fileId=childFileId, permissionId=sourcePermissionId, body=ownerRetainRoleBody, fields='')
         else:
-          callGAPI(targetDrive.permissions(), 'delete',
-                   throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
-                   fileId=childFileId, permissionId=sourcePermissionId)
+          try:
+            callGAPI(targetDrive.permissions(), 'delete',
+                     throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_DELETE_ACL_THROW_REASONS,
+                     fileId=childFileId, permissionId=sourcePermissionId)
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, ownerRetainRoleBody['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -68512,6 +69089,10 @@ def transferDrive(users):
                      fileId=childFileId, permissionId=sourcePermissionId)
           except GAPI.permissionNotFound:
             pass
+          except (GAPI.cannotDeletePermission, GAPI.cannotModifyInheritedPermission):
+            if not _removedWithParent(childEntryInfo):
+              raise
+          accessRemovedIds.add(childFileId)
         if showRetentionMessages:
           entityActionPerformed([Ent.USER, sourceUser, childFileType, childFileName, Ent.ROLE, sourceUpdateRole['role']], j, jcount)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalid,
@@ -68805,6 +69386,8 @@ def transferDrive(users):
                         fields='storageQuota,user(permissionId)')
       sourceDriveSize = int(result['storageQuota']['usageInDrive'])
       sourcePermissionId = result['user']['permissionId']
+# Items where the source user no longer has access
+      accessRemovedIds = set()
       sourceRootId = callGAPI(sourceDrive.files(), 'get',
                               throwReasons=GAPI.DRIVE_USER_THROW_REASONS,
                               fileId=ROOT, fields='id')['id']
@@ -68906,7 +69489,7 @@ def validateUserGetPermissionId(user, i=0, count=0, drive=None):
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
   return (None, None)
 
-def getPermissionIdForEmail(user, i, count, email):
+def getPermissionIdForEmail(user, i, count, email, exitOnError=True):
   currentSvcAcctAPI = GM.Globals[GM.CURRENT_SVCACCT_API]
   currentSvcAcctAPIScopes = GM.Globals[GM.CURRENT_SVCACCT_API_SCOPES]
   _, drive = buildGAPIServiceObject(API.DRIVE2, user, i, count)
@@ -68919,7 +69502,8 @@ def getPermissionIdForEmail(user, i, count, email):
                       email=email, fields='id')['id']
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy):
       entityActionNotPerformedWarning([Ent.USER, user], Msg.UNABLE_TO_GET_PERMISSION_ID.format(email), i, count)
-      systemErrorExit(GM.Globals[GM.SYSEXITRC], None)
+      if exitOnError:
+        systemErrorExit(GM.Globals[GM.SYSEXITRC], None)
   return None
 
 # gam <UserTypeEntity> transfer ownership <DriveFileEntity> <UserItem>
@@ -69122,15 +69706,7 @@ def transferOwnership(users):
                      fileId=xferFileId, permissionId=permissionId, transferOwnership=True, body=body, fields='')
             entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_TO, None, [Ent.USER, newOwner], k, kcount)
           else:
-            if changeParents and entityType != Ent.DRIVE_SHORTCUT:
-              callGAPI(drive.files(), 'delete',
-                       throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
-                       fileId=xferFileId, supportsAllDrives=True)
-              action = Act.Get()
-              Act.Set(Act.DELETE_SHORTCUT)
-              entityActionPerformed(kvList, k, kcount)
-              Act.Set(action)
-            else:
+            if not changeParents or entityType == Ent.DRIVE_SHORTCUT:
               entityActionNotPerformedWarning(kvList, Msg.NOT_APPROPRIATE, k, kcount)
         except GAPI.permissionNotFound:
           # this might happen if target user isn't explicitly in ACL (i.e. shared with anyone)
@@ -69185,7 +69761,7 @@ def transferOwnership(users):
                 Act.Set(action)
           else:
             if changeParents and 'addParents' in fileInfo and entityType != Ent.DRIVE_SHORTCUT:
-              body = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
+              shortcutBody = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
                       'parents': [fileInfo['addParents']], 'shortcutDetails': {'targetId': fileInfo['shortcutDetails']['targetId']}}
               callGAPI(targetDrive.files(), 'create',
                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
@@ -69193,14 +69769,24 @@ def transferOwnership(users):
                                                                    GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                    GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID,
                                                                    GAPI.TARGET_USER_ROLE_LIMITED_BY_LICENSE_RESTRICTION],
-                                body=body, fields='id', supportsAllDrives=True)
+                                body=shortcutBody, fields='id', supportsAllDrives=True)
+              action = Act.Get()
               Act.Set(Act.CREATE_SHORTCUT)
               entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_IN, None, [Ent.DRIVE_FOLDER, fileInfo['addParents']], k, kcount)
+              Act.Set(action)
+              kvList = [Ent.USER, user, entityType, fileDesc]
+              callGAPI(drive.files(), 'delete',
+                       throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
+                       fileId=xferFileId, supportsAllDrives=True)
+              Act.Set(Act.DELETE_SHORTCUT)
+              entityActionPerformed(kvList, k, kcount)
               Act.Set(action)
         except GAPI.fileNotFound:
           entityActionFailedWarning(kvList, Msg.DOES_NOT_EXIST, k, kcount)
         except (GAPI.forbidden, GAPI.cannotAddParent, GAPI.insufficientPermissions, GAPI.insufficientParentPermissions,
-                GAPI.invalid, GAPI.badRequest, GAPI.unknownError) as e:
+                GAPI.invalid, GAPI.badRequest, GAPI.unknownError, GAPI.internalError, GAPI.insufficientFilePermissions,
+                GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed, GAPI.teamDriveFileLimitExceeded,
+                GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.targetUserRoleLimitedByLicenseRestriction) as e:
           entityActionFailedWarning(kvList, str(e), k, kcount)
         except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
           userDriveServiceNotEnabledWarning(newOwner, str(e), 0, 0)
@@ -69381,7 +69967,7 @@ def claimOwnership(users):
       continue
     if changeParents:
       if not _getDriveFileParentInfo(drive, user, i, count, parentBody, parentParms):
-        return
+        continue
       addParents = ','.join(parentBody['parents'])
     entityPerformActionNumItems([Ent.USER, user], jcount, Ent.DRIVE_FILE_OR_FOLDER, i, count)
     if jcount == 0:
@@ -69498,7 +70084,8 @@ def claimOwnership(users):
               if entityType not in {Ent.DRIVE_SHORTCUT, Ent.DRIVE_FILE_SHORTCUT, Ent.DRIVE_FOLDER_SHORTCUT}:
                 if bodyShare:
                   callGAPI(sourceDrive.files(), 'update',
-                           fileId=xferFileId, body=bodyShare, fields='')
+                           throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
+                           fileId=xferFileId, body=bodyShare, fields='', supportsAllDrives=True)
                 if changeParents:
                   removeParents = fileInfo.get('removeParents', '')
                   if removeParents:
@@ -69518,15 +70105,7 @@ def claimOwnership(users):
                 entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_FROM, None, [Ent.USER, oldOwner], l, lcount)
                 _processRetainedRole(user, i, count, oldOwner, entityType, xferFileId, fileDesc, l, lcount)
               else:
-                if changeParents and entityType != Ent.DRIVE_SHORTCUT:
-                  callGAPI(sourceDrive.files(), 'delete',
-                           throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
-                           fileId=xferFileId, supportsAllDrives=True)
-                  action = Act.Get()
-                  Act.Set(Act.DELETE_SHORTCUT)
-                  entityActionPerformed(kvList, l, lcount)
-                  Act.Set(action)
-                else:
+                if not changeParents or entityType == Ent.DRIVE_SHORTCUT:
                   entityActionNotPerformedWarning(kvList, Msg.NOT_APPROPRIATE, l, lcount)
             except GAPI.permissionNotFound:
               # if claimer not in ACL (file might be visible for all with link)
@@ -69581,28 +70160,39 @@ def claimOwnership(users):
                   Act.Set(action)
               else:
                 if changeParents and 'addParents' in fileInfo and entityType != Ent.DRIVE_SHORTCUT:
-                  body = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
+                  shortcutBody = {'name': fileInfo['name'], 'mimeType': MIMETYPE_GA_SHORTCUT,
                           'parents': [fileInfo['addParents']], 'shortcutDetails': {'targetId': fileInfo['shortcutDetails']['targetId']}}
                   callGAPI(drive.files(), 'create',
-                           throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                           throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                        GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR,
                                                                        GAPI.STORAGE_QUOTA_EXCEEDED, GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
                                                                        GAPI.TEAMDRIVE_FILE_LIMIT_EXCEEDED, GAPI.TEAMDRIVE_HIERARCHY_TOO_DEEP, GAPI.SHORTCUT_TARGET_INVALID,
                                                                        GAPI.TARGET_USER_ROLE_LIMITED_BY_LICENSE_RESTRICTION],
-                           body=body, fields='id', supportsAllDrives=True)
+                           body=shortcutBody, fields='id', supportsAllDrives=True)
+                  action = Act.Get()
                   Act.Set(Act.CREATE_SHORTCUT)
                   entityModifierNewValueItemValueListActionPerformed(kvList, Act.MODIFIER_IN, None, [Ent.DRIVE_FOLDER, fileInfo['addParents']], l, lcount)
                   Act.Set(action)
+                  kvList = [Ent.USER, oldOwner, entityType, fileDesc]
+                  callGAPI(sourceDrive.files(), 'delete',
+                           throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS,
+                           fileId=xferFileId, supportsAllDrives=True)
+                  Act.Set(Act.DELETE_SHORTCUT)
+                  entityActionPerformed(kvList, l, lcount)
+                  Act.Set(action)
             except GAPI.fileNotFound:
               entityActionFailedWarning(kvList, Msg.DOES_NOT_EXIST, l, lcount)
-            except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.cannotAddParent) as e:
+            except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions, GAPI.cannotAddParent,
+                    GAPI.insufficientPermissions, GAPI.internalError, GAPI.unknownError, GAPI.invalid, GAPI.badRequest,
+                    GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed, GAPI.teamDriveFileLimitExceeded,
+                    GAPI.teamDriveHierarchyTooDeep, GAPI.shortcutTargetInvalid, GAPI.targetUserRoleLimitedByLicenseRestriction) as e:
               entityActionFailedWarning(kvList, str(e), l, lcount)
             except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
               userDriveServiceNotEnabledWarning(user, str(e), i, count)
           Ind.Decrement()
         else:
-          entityPerformActionModifierNumItemsModifier([Ent.USER, user], 'Not Performed', kcount, Ent.DRIVE_FILE_OR_FOLDER,
-                                                      f'{Act.MODIFIER_FROM} {Ent.Singular(Ent.USER)}: {oldOwner}', j, jcount)
+          entityPerformActionModifierNumItemsModifier([Ent.USER, user], 'Not Performed', lcount, Ent.DRIVE_FILE_OR_FOLDER,
+                                                      f'{Act.MODIFIER_FROM} {Ent.Singular(Ent.USER)}: {oldOwner}', k, kcount)
           Ind.Increment()
           l = 0
           for xferFileId, fileInfo in oldOwnerFilesToClaim.items():
@@ -69661,9 +70251,12 @@ def printEmptyDriveFolders(users):
   if not fileIdEntity:
     fileIdEntity = initDriveFileEntity()
     cleanFileIDsList(fileIdEntity, [ROOT])
+# Changed below when the selected folder is on a Shared Drive, each user starts from the command's selection
+  selectedSharedDrive = fileIdEntity.get('shareddrive', {})
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    fileIdEntity['shareddrive'] = dict(selectedSharedDrive)
     user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity)
     if not drive:
       continue
@@ -69752,9 +70345,12 @@ def deleteEmptyDriveFolders(users):
     fileIdEntity = initDriveFileEntity()
     cleanFileIDsList(fileIdEntity, [ROOT])
   checkForExtraneousArguments()
+# Changed below when the selected folder is on a Shared Drive, each user starts from the command's selection
+  selectedSharedDrive = fileIdEntity.get('shareddrive', {})
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    fileIdEntity['shareddrive'] = dict(selectedSharedDrive)
     user, drive = _validateUserSharedDrive(user, i, count, fileIdEntity)
     if not drive:
       continue
@@ -69785,6 +70381,7 @@ def deleteEmptyDriveFolders(users):
       if mimeType != MIMETYPE_GA_FOLDER:
         entityValueList = [Ent.USER, user, _getEntityMimeType(fileEntryInfo), fileEntryInfo['name']]
         entityActionNotPerformedWarning(entityValueList, Msg.INVALID_MIMETYPE.format(mimeType, MIMETYPE_GA_FOLDER), i, count)
+        Ind.Decrement()
         continue
       _deleteEmptyChildDriveFolders(drive, fileEntryInfo, user, i, count, pathList, True)
     except (GAPI.fileNotFound, GAPI.notFound) as e:
@@ -70196,9 +70793,10 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
   if not fieldsList:
     fieldsList = _getDriveFileACLPrintKeys()
   fields = getFieldsFromFieldsList(fieldsList)
-  if csvPF and showTitles:
-    csvPF.AddTitles('name')
-    csvPF.SetSortAllTitles()
+  if csvPF:
+    if showTitles:
+      csvPF.AddTitles('name')
+      csvPF.SetSortAllTitles()
     if FJQC.formatJSON:
       csvPF.SetJSONTitles(csvPF.titlesList+['JSON'])
   i, count, users = getEntityArgument(users)
@@ -70210,9 +70808,10 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     sheet = None
     Ind.Increment()
@@ -70245,7 +70844,8 @@ def updateDriveFileACLs(users, useDomainAdminAccess=False):
               GAPI.publishOutNotPermitted, GAPI.shareInNotPermitted, GAPI.shareOutNotPermitted, GAPI.shareOutNotPermittedToUser,
               GAPI.organizerOnNonTeamDriveItemNotSupported, GAPI.fileOrganizerOnNonTeamDriveNotSupported,
               GAPI.cannotUpdatePermission, GAPI.cannotModifyInheritedTeamDrivePermission, GAPI.cannotModifyInheritedPermission,
-              GAPI.fieldNotWritable) as e:
+              GAPI.fieldNotWritable, GAPI.invalid,
+              GAPI.organizerOnNonTeamDriveNotSupported, GAPI.cannotShareTeamDriveWithNonGoogleAccounts) as e:
         entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
       except (GAPI.notFound, GAPI.teamDriveDomainUsersOnlyRestriction, GAPI.teamDriveTeamMembersOnlyRestriction,
               GAPI.cannotShareTeamDriveTopFolderWithAnyoneOrDomains, GAPI.ownerOnTeamDriveItemNotSupported,
@@ -70279,13 +70879,21 @@ def createDriveFilePermissions(users, useDomainAdminAccess=False):
           permItem += ':'+permission['domain']
       else:
         permItem = permission['type']+':'+permission['emailAddress']
-      permissions.append(permItem+';'+permission['role'].lower())
+      permItem += ';'+permission['role'].lower()
+# Keep the restrictions of the permission, without them the new permission is permanent and full view
+      for field in ['view', 'expirationTime']:
+        if permission.get(field):
+          permItem += f';{field}={permission[field]}'
+      permissions.append(permItem)
     return permissions
 
   def _makePermissionBody(permission):
     body = {}
     try:
       scope, role = permission.split(';', 1)
+      if jsonData:
+        role, *restrictions = role.split(';')
+        body.update(dict(restriction.split('=', 1) for restriction in restrictions))
       scope = scope.lower()
       role = role.lower()
       if scope in {'anyone', 'anyonewithlink'}:
@@ -70330,13 +70938,19 @@ def createDriveFilePermissions(users, useDomainAdminAccess=False):
           Ind.Decrement()
         return
       waitOnFailure(1, 10, reason, message)
+      body = _makePermissionBody(ri[RI_ITEM])
+      # An ownership change needs the same parameters on the retry as in the batch
+      if body['role'] == 'owner':
+        ownerArgs = {'moveToNewOwnersRoot': moveToNewOwnersRoot, 'transferOwnership': True, 'sendNotificationEmail': True}
+      else:
+        ownerArgs = {'sendNotificationEmail': sendNotificationEmail}
       try:
         callGAPI(drive.permissions(), 'create',
                  bailOnInternalError=True,
                  throwReasons=GAPI.DRIVE_ACCESS_THROW_REASONS+GAPI.DRIVE3_CREATE_ACL_THROW_REASONS, retryReasons=[GAPI.SERVICE_LIMIT],
                  useDomainAdminAccess=useDomainAdminAccess,
-                 fileId=ri[RI_ENTITY], sendNotificationEmail=sendNotificationEmail, emailMessage=emailMessage,
-                 body=_makePermissionBody(ri[RI_ITEM]), fields='', supportsAllDrives=True)
+                 fileId=ri[RI_ENTITY], emailMessage=emailMessage,
+                 body=body, fields='', supportsAllDrives=True, **ownerArgs)
         entityActionPerformed([Ent.DRIVE_FILE_OR_FOLDER_ID, ri[RI_ENTITY], Ent.PERMITTEE, ri[RI_ITEM]], int(ri[RI_J]), int(ri[RI_JCOUNT]))
       except (GAPI.badRequest, GAPI.conflict, GAPI.invalid, GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError,
               GAPI.cannotSetExpiration, GAPI.cannotSetExpirationOnAnyoneOrDomain,
@@ -70485,9 +71099,10 @@ def deleteDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     sheet = None
     Ind.Increment()
@@ -70692,9 +71307,10 @@ def infoDriveFileACLs(users, useDomainAdminAccess=False):
     if jcount == 0:
       continue
     if isEmail:
-      permissionId = getPermissionIdForEmail(user, i, count, permissionId)
-      if not permissionId:
-        return
+      emailPermissionId = getPermissionIdForEmail(user, i, count, permissionId, exitOnError=False)
+      if not emailPermissionId:
+        continue # Try the next user, the lookup can work there
+      permissionId = emailPermissionId
       isEmail = False
     Ind.Increment()
     j = 0
@@ -70717,7 +71333,7 @@ def infoDriveFileACLs(users, useDomainAdminAccess=False):
         else:
           _showDriveFilePermissionJSON(user, fileId, fileName, None, permission)
       except (GAPI.fileNotFound, GAPI.forbidden, GAPI.internalError, GAPI.insufficientFilePermissions, GAPI.unknownError,
-              GAPI.badRequest, GAPI.insufficientAdministratorPrivileges) as e:
+              GAPI.badRequest, GAPI.insufficientAdministratorPrivileges, GAPI.invalid) as e:
         entityActionFailedWarning([Ent.USER, user, entityType, fileName], str(e), j, jcount)
       except GAPI.permissionNotFound:
         entityDoesNotHaveItemWarning([Ent.USER, user, entityType, fileName, Ent.PERMISSION_ID, permissionId], j, jcount)
@@ -70794,6 +71410,7 @@ def printShowDriveFileACLs(users, useDomainAdminAccess=False):
         showTitles = False
       if csvPF:
         csvPF.AddTitles('name')
+        csvPF.AddJSONTitles('name')
         csvPF.SetSortAllTitles()
     elif getDriveFilePermissionsFields(myarg, fieldsList):
       pass
@@ -70937,7 +71554,7 @@ DRIVELABELS_TIME_OBJECTS = {'createTime', 'publishTime', 'disableTime', 'revisio
 def _getDisplayDriveLabelsParameters(myarg, parameters):
   if myarg in DRIVELABELS_PROJECTION_CHOICE_MAP:
     parameters['view'] = DRIVELABELS_PROJECTION_CHOICE_MAP[myarg]
-  elif myarg == 'language':
+  elif myarg in {'languagecode', 'language'}:
     parameters['languageCode'] = getLanguageCode(BCP47_LANGUAGE_CODES_MAP)
   elif myarg in ADMIN_ACCESS_OPTIONS:
     parameters['useAdminAccess'] = True
@@ -71279,7 +71896,7 @@ def printShowDriveLabelPermissions(users, useAdminAccess=False):
   for user in users:
     i += 1
     user, drive, labelNames, jcount = _validateUserGetObjectList(user, i, count, driveLabelNameEntity,
-                                                                 api=api, showAction=FJQC is None or not FJQC.formatJSON)
+                                                                 api=api, showAction=not csvPF and not FJQC.formatJSON)
     if jcount == 0:
       continue
     Ind.Increment()
@@ -71302,14 +71919,14 @@ def printShowDriveLabelPermissions(users, useAdminAccess=False):
                                    throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.PERMISSION_DENIED, GAPI.NOT_FOUND],
                                    parent=name, **parameters, fields='nextPageToken,labelPermissions', pageSize=200)
         if not csvPF:
-          jcount = len(labelperms)
+          kcount = len(labelperms)
           if not FJQC.formatJSON:
-            entityPerformActionNumItems(kvList, jcount, Ent.CLASSIFICATION_LABEL_PERMISSION, i, count)
+            entityPerformActionNumItems(kvList, kcount, Ent.CLASSIFICATION_LABEL_PERMISSION, i, count)
           Ind.Increment()
-          j = 0
+          k = 0
           for labelperm in labelperms:
-            j += 1
-            _showDriveLabelPermission(labelperm, j, jcount, FJQC)
+            k += 1
+            _showDriveLabelPermission(labelperm, k, kcount, FJQC)
           Ind.Decrement()
         else:
           for labelperm in labelperms:
@@ -71438,7 +72055,8 @@ def processFileDriveLabels(users):
                   GAPI.fileNeverWritable, GAPI.applyLabelForbidden,
                   GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.invalidInput, GAPI.badRequest,
                   GAPI.labelMutationUnknownField, GAPI.labelMutationIllegalSelection, GAPI.labelMutationForbidden,
-                  GAPI.labelMultipleValuesForSingularField) as e:
+                  GAPI.labelMultipleValuesForSingularField,
+                  GAPI.insufficientAdministratorPrivileges) as e:
             entityActionFailedWarning(xkvList, str(e), k, kcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
             userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -71624,6 +72242,9 @@ def _getSharedDriveRestrictions(myarg, body):
     else:
       body['restrictions'][SHAREDDRIVE_RESTRICTIONS_MAP[restriction]] = not getBoolean()
 
+  # The restrictions. prefix is optional
+  if myarg.startswith('downloadrestrictions.'):
+    myarg = f'restrictions.{myarg}'
   if myarg.startswith('restrictions.'):
     _, subField = myarg.split('.', 1)
     if subField.startswith('downloadrestrictions.'):
@@ -71667,6 +72288,12 @@ def _moveSharedDriveToOU(orgUnit, orgUnitId, driveId, user, i, count, ci, return
     userDriveServiceNotEnabledWarning(user, str(e), i, count)
   Act.Set(action)
   return ci
+
+def _getSharedDriveThemeErrorEntity(user, driveId, themeBody):
+  entityList = [Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId]
+  if 'backgroundImageFile' in themeBody:
+    entityList.extend([Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']])
+  return entityList
 
 # gam <UserTypeEntity> create shareddrive <Name> [asadmin]
 #	[(theme|themeid <String>) | ([customtheme <DriveFileID> <Float> <Float> <Float>] [color <ColorValue>])]
@@ -71822,7 +72449,7 @@ def createSharedDrive(users, useDomainAdminAccess=False):
           if not returnIdOnly and not csvPF:
             entityActionPerformedMessage([Ent.USER, user, Ent.SHAREDDRIVE_NAME, driveName, Ent.SHAREDDRIVE_ID, driveId], 'customtheme', i, count)
         except (GAPI.fileNotFound, GAPI.insufficientFilePermissions) as e:
-          entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId,  Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']],
+          entityActionFailedWarning(_getSharedDriveThemeErrorEntity(user, driveId, themeBody),
                                     str(e), i, count)
       if hide:
         Act.Set(Act.HIDE)
@@ -71833,7 +72460,7 @@ def createSharedDrive(users, useDomainAdminAccess=False):
           entityActionPerformed([Ent.USER, user, Ent.SHAREDDRIVE_NAME, driveName, Ent.SHAREDDRIVE_ID, driveId], i, count)
       if orgUnit:
         ci = _moveSharedDriveToOU(orgUnit, orgUnitId, driveId, user, i, count, ci, returnIdOnly or csvPF)
-    except (GAPI.notFound, GAPI.forbidden, GAPI.badRequest, GAPI.internalError,
+    except (GAPI.notFound, GAPI.forbidden, GAPI.badRequest, GAPI.internalError, GAPI.permissionDenied,
             GAPI.noManageTeamDriveAdministratorPrivilege, GAPI.outsideDomainMemberCannotChangeTeamDriveRestrictions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
@@ -71908,7 +72535,7 @@ def updateSharedDrive(users, useDomainAdminAccess=False):
                             driveId=driveId, body=themeBody, fields='name')
           entityActionPerformedMessage([Ent.USER, user, Ent.SHAREDDRIVE_NAME, result['name'], Ent.SHAREDDRIVE_ID, driveId], 'customtheme', i, count)
         except (GAPI.fileNotFound, GAPI.insufficientFilePermissions) as e:
-          entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId, Ent.DRIVE_FILE, themeBody['backgroundImageFile']['id']],
+          entityActionFailedWarning(_getSharedDriveThemeErrorEntity(user, driveId, themeBody),
                                     str(e), i, count)
       if hide is not None:
         if hide:
@@ -71924,7 +72551,7 @@ def updateSharedDrive(users, useDomainAdminAccess=False):
       if orgUnit:
         ci = _moveSharedDriveToOU(orgUnit, orgUnitId, driveId, user, i, count, ci, False)
     except (GAPI.notFound, GAPI.forbidden, GAPI.badRequest, GAPI.internalError,
-            GAPI.noManageTeamDriveAdministratorPrivilege, GAPI.outsideDomainMemberCannotChangeTeamDriveRestrictions) as e:
+            GAPI.noManageTeamDriveAdministratorPrivilege, GAPI.outsideDomainMemberCannotChangeTeamDriveRestrictions, GAPI.fileNotFound, GAPI.insufficientFilePermissions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.SHAREDDRIVE_ID, driveId], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -72312,11 +72939,12 @@ def printShowSharedDrives(users, useDomainAdminAccess=False):
         if FJQC.formatJSON:
           row = {'User': user, 'id': shareddrive['id'], 'name': shareddrive['name']}
           if not useDomainAdminAccess:
-            row['role'] = shareddrive['role'] if not guiRoles else SHAREDDRIVE_API_GUI_ROLES_MAP[shareddrive['role']]
+            row['role'] = shareddrive['role'] # already mapped to its GUI name if guiroles
           if showWebViewLink:
             row['webViewLink'] = shareddrive['webViewLink']
           row['JSON'] = json.dumps(cleanJSON(shareddrive, timeObjects=SHAREDDRIVE_TIME_OBJECTS), ensure_ascii=False, sort_keys=True)
-          csvPF.WriteRow(row)
+          if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(shareddrive, flattened={'User': user}, timeObjects=SHAREDDRIVE_TIME_OBJECTS)):
+            csvPF.WriteRowNoFilter(row)
         else:
           csvPF.WriteRowTitles(flattenJSON(shareddrive, flattened={'User': user}, timeObjects=SHAREDDRIVE_TIME_OBJECTS))
     elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
@@ -72408,11 +73036,12 @@ def doPrintShowOrgunitSharedDrives():
       if FJQC.formatJSON:
         row = {'name': shareddrive['name']}
         row['JSON'] = json.dumps(cleanJSON(shareddrive), ensure_ascii=False, sort_keys=True)
-        csvPF.WriteRow(row)
+        if (not csvPF.rowFilter and not csvPF.rowDropFilter) or csvPF.CheckRowTitles(flattenJSON(shareddrive)):
+          csvPF.WriteRowNoFilter(row)
       else:
         csvPF.WriteRowTitles(flattenJSON(shareddrive))
   if csvPF:
-    csvPF.writeCSVfile('OrgUnit {orgUnitPath} SharedDrives')
+    csvPF.writeCSVfile(f'OrgUnit {orgUnitPath} SharedDrives')
 
 # gam [<UserTypeEntity>] copy shareddriveacls <SharedDriveEntity> to <SharedDriveEntity>
 #	[asadmin]
@@ -72679,9 +73308,9 @@ def printShowSharedDriveACLs(users, useDomainAdminAccess=False):
           permission.pop('teamDrivePermissionDetails', None)
           if permtype is None:
             shareddrive['permissions'].append(permission)
-          elif permission['type'] == permtype and permission['emailAddress'] == emailAddress:
+          elif permission['type'] == permtype and permission.get('emailAddress') == emailAddress:
             shareddrive['permissions'].append(permission)
-          elif checkGroups and permission['emailAddress'] in groupsSet:
+          elif checkGroups and permission.get('emailAddress') in groupsSet:
             shareddrive['permissions'].append(permission)
         if shareddrive['permissions']:
           numItems = len(shareddrive['permissions'])
@@ -73193,6 +73822,7 @@ def processDataStudioPermissions(users):
     action = Act.ADD
   modifier = DATASTUDIO_PERMISSION_MODIFIER_MAP[action]
   parameters, assetTypes = initDataStudioAssetSelectionParameters()
+  OBY = OrderBy(DATASTUDIO_ASSETS_ORDERBY_CHOICE_MAP, ascendingKeyword='ascending', descendingKeyword='')
   permissions = {}
   assetIdEntity = None
   showDetails = True
@@ -73200,6 +73830,8 @@ def processDataStudioPermissions(users):
     myarg = getArgument()
     if getDataStudioAssetSelectionParameters(myarg, parameters, assetTypes):
       pass
+    elif myarg == 'orderby':
+      OBY.GetChoice()
     elif myarg in {'assetid', 'assetids'}:
       assetIdEntity = getUserObjectEntity(Cmd.OB_USER_ENTITY, Ent.DATASTUDIO_ASSETID)
     elif myarg == 'role':
@@ -73226,7 +73858,7 @@ def processDataStudioPermissions(users):
     if not ds:
       continue
     if assetIdEntity is None:
-      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', None)
+      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', OBY.orderBy)
       if assets is None:
         continue
     entityPerformActionSubItemModifierNumItems([Ent.USER, user], Ent.DATASTUDIO_PERMISSION, modifier, jcount, Ent.DATASTUDIO_ASSET, i, count)
@@ -73283,6 +73915,7 @@ def printShowDataStudioPermissions(users):
   FJQC = FormatJSONQuoteChar(csvPF)
   delimiter = GC.Values[GC.CSV_OUTPUT_FIELD_DELIMITER]
   parameters, assetTypes = initDataStudioAssetSelectionParameters()
+  OBY = OrderBy(DATASTUDIO_ASSETS_ORDERBY_CHOICE_MAP, ascendingKeyword='ascending', descendingKeyword='')
   assetIdEntity = None
   role = None
   while Cmd.ArgumentsRemaining():
@@ -73291,6 +73924,8 @@ def printShowDataStudioPermissions(users):
       csvPF.GetTodriveParameters()
     elif getDataStudioAssetSelectionParameters(myarg, parameters, assetTypes):
       pass
+    elif myarg == 'orderby':
+      OBY.GetChoice()
     elif myarg in {'assetid', 'assetids'}:
       assetIdEntity = getUserObjectEntity(Cmd.OB_USER_ENTITY, Ent.DATASTUDIO_ASSETID)
     elif myarg == 'role':
@@ -73306,7 +73941,7 @@ def printShowDataStudioPermissions(users):
     if not ds:
       continue
     if assetIdEntity is None:
-      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', None)
+      assets, jcount = _getDataStudioAssets(ds, user, i, count, parameters, assetTypes, 'nextPageToken,assets(name,title)', OBY.orderBy)
       if assets is None:
         continue
     if not csvPF:
@@ -73575,12 +74210,14 @@ def updateUserGroups(users):
         checkForExtraneousArguments()
   else:
     checkForExtraneousArguments()
+# groupKeys is reassigned for each user below, so decide once whether all of a user's groups are to be updated
+  allUserGroups = groupKeys is None
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
     origUser = user
     user = normalizeEmailAddressOrUID(user)
-    if groupKeys is None:
+    if allUserGroups:
       _setUserGroupArgs(user, kwargs)
       try:
         result = callGAPIpages(cd.groups(), 'list', 'groups',
@@ -73650,13 +74287,18 @@ def syncUserWithGroups(users):
       else:
         roleList = userGroupLists[origUser]
       syncGroups = {}
+      invalidRole = False
       for role in roleList:
         if subkeyRoleField:
           role, groupKeys = _validateSubkeyRoleGetGroups(user, role, origUser, userGroupLists, i, count)
           if role is None:
+            invalidRole = True
             continue
         for group in groupKeys:
           syncGroups[normalizeEmailAddressOrUID(group)] = {'role': role, 'delivery_settings': DELIVERY_SETTINGS_UNDEFINED}
+# The groups listed under an invalid role are unknown, so syncing would remove the user from them
+      if invalidRole:
+        continue
     currGroups = {}
     _setUserGroupArgs(user, kwargs)
     try:
@@ -73678,7 +74320,7 @@ def syncUserWithGroups(users):
                           throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                           retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                           groupKey=groupEmail, memberKey=user, fields='role,delivery_settings')
-        currGroups[groupEmail] = {'role': result.get('role', Ent.MEMBER),
+        currGroups[groupEmail] = {'role': result.get('role', Ent.ROLE_MEMBER),
                                   'delivery_settings': result.get('delivery_settings', DELIVERY_SETTINGS_UNDEFINED)}
       except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
         entityUnknownWarning(Ent.GROUP, groupEmail, i, count)
@@ -73736,7 +74378,7 @@ def checkUserInGroups(users):
     sysRC['sysRC'] = CHECK_USER_GROUPS_ERROR_RC
 
   def _checkMember(result):
-    role = result.get('role', Ent.MEMBER)
+    role = result.get('role', Ent.ROLE_MEMBER)
     if role in rolesSet:
       if not csvPF:
         printEntity([Ent.USER, user, Ent.GROUP, groupEmail, Ent.ROLE, role], j, jcount)
@@ -73773,7 +74415,7 @@ def checkUserInGroups(users):
       groupKeys = getEntityList(Cmd.OB_GROUP_ENTITY)
   if not rolesSet:
     rolesSet = ALL_GROUP_ROLES
-  notMemberOrRole = Msg.NOT_AN_ENTITY.format('|'.join(rolesSet))
+  notMemberOrRole = Msg.NOT_AN_ENTITY.format('|'.join(sorted(rolesSet)))
   userGroupLists = groupKeys if isinstance(groupKeys, dict) else None
   for group in groupKeys:
     checkGroupsSet.add(normalizeEmailAddressOrUID(group))
@@ -73788,7 +74430,8 @@ def checkUserInGroups(users):
       for group in userGroupKeys:
         checkGroupsSet.add(normalizeEmailAddressOrUID(group))
     jcount = len(checkGroupsSet)
-    entityPerformActionModifierNumItems([Ent.USER, user], Act.MODIFIER_IN, jcount, Ent.GROUP, i, count)
+    if not csvPF:
+      entityPerformActionModifierNumItems([Ent.USER, user], Act.MODIFIER_IN, jcount, Ent.GROUP, i, count)
     Ind.Increment()
     j = 0
     for groupEmail in sorted(checkGroupsSet):
@@ -73879,7 +74522,7 @@ def printShowUserGroups(users):
   if not rolesSet:
     rolesSet = ALL_GROUP_ROLES
   allRoles = rolesSet == ALL_GROUP_ROLES
-  if noDetails:
+  if noDetails and not totalOnly:
     if csvPF:
       titles = ['User', 'Group']
       csvPF.SetTitles(titles)
@@ -73964,7 +74607,7 @@ def printShowUserGroups(users):
                           throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                           retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                           groupKey=groupEmail, memberKey=user, fields='role,status,delivery_settings')
-        role = result.get('role', Ent.MEMBER)
+        role = result.get('role', Ent.ROLE_MEMBER)
         status = result.get('status', 'UNKNOWN')
         delivery_settings = result.get('delivery_settings', '')
         if role in rolesSet:
@@ -74077,7 +74720,7 @@ def printShowGroupTree(users):
                             throwReasons=GAPI.MEMBERS_THROW_REASONS+[GAPI.MEMBER_NOT_FOUND, GAPI.INVALID_MEMBER, GAPI.CONDITION_NOT_MET],
                             retryReasons=GAPI.MEMBERS_RETRY_REASONS,
                             groupKey=groupEmail, memberKey=user, fields='role')
-          role = result.get('role', Ent.MEMBER)
+          role = result.get('role', Ent.ROLE_MEMBER)
           if role not in rolesSet:
             continue
         except (GAPI.groupNotFound, GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.invalid, GAPI.forbidden):
@@ -74190,7 +74833,7 @@ def getLicenseParameters(operation):
     elif myarg == 'preview':
       parameters['preview'] = True
     elif myarg == 'actioncsv':
-      titles = LICENSE_PREVIEW_TITLES
+      titles = LICENSE_PREVIEW_TITLES[:]
       if operation == 'patch':
         titles.insert(2, 'oldskuId')
       parameters['csvPF'] = CSVPrintFile(titles)
@@ -74516,7 +75159,7 @@ def updatePhoto(users):
       downloader = googleapiclient.http.MediaIoBaseDownload(fb, request)
       done = False
       while not done:
-        _, done = downloader.next_chunk()
+        _, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
       fb.seek(0)
       image_data = fb.read()
       fb.close()
@@ -74784,10 +75427,18 @@ def createSheet(users):
           parentMsg = f'{ERROR_PREFIX}{addParents}: {str(e)}'
       if returnIdOnly:
         writeStdout(f'{spreadsheetId}\n')
+# Only the ID is written to stdout; report a failed move to the requested parent on stderr
+        if parentMsg != Act.SUCCESS:
+          action = Act.Get()
+          Act.Set(Act.MOVE)
+          entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], parentMsg, i, count)
+          Act.Set(action)
         continue
+      if parentMsg != Act.SUCCESS:
+        setSysExitRC(ACTION_FAILED_RC)
       if FJQC.formatJSON:
-        printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "parentId": "{parentId}", '\
-                    '"parentAssignment": "{parentMsg}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+        printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'parentId': parentId, 'parentAssignment': parentMsg, 'JSON': result},
+                             ensure_ascii=False, sort_keys=False))
         continue
       Ind.Increment()
       for field in ['spreadsheetId', 'spreadsheetUrl']:
@@ -74800,7 +75451,7 @@ def createSheet(users):
       Ind.Decrement()
     except (GAPI.notFound, GAPI.forbidden, GAPI.internalError,
             GAPI.insufficientFilePermissions, GAPI.unknownError, GAPI.badRequest,
-            GAPI.invalid, GAPI.invalidArgument) as e:
+            GAPI.invalid, GAPI.invalidArgument, GAPI.permissionDenied, GAPI.failedPrecondition) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, ''], str(e), i, count)
     except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
       userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -74843,7 +75494,7 @@ def updateSheets(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
           continue
         entityActionPerformed([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], j, jcount)
         Ind.Increment()
@@ -75021,11 +75672,11 @@ def infoPrintShowSheets(users):
               if field != 'sheets':
                 showJSON(field, result[field])
               else:
-                jcount = len(result[field])
-                j = 0
+                kcount = len(result[field])
+                k = 0
                 for usheet in result[field]:
-                  j += 1
-                  printEntity([Ent.SHEET, usheet.get('properties', {}).get('title', '')], j, jcount)
+                  k += 1
+                  printEntity([Ent.SHEET, usheet.get('properties', {}).get('title', '')], k, kcount)
                   Ind.Increment()
                   showJSON(None, usheet)
                   Ind.Decrement()
@@ -75117,7 +75768,7 @@ def _showValueRange(valueRange):
   Ind.Increment()
   printKeyValueList(['majorDimension', valueRange['majorDimension']])
   printKeyValueList(['range', valueRange['range']])
-  printKeyValueList(['value', '{'+f'"values": {json.dumps(valueRange.get("values", []), ensure_ascii=False, sort_keys=False)}'+'}'])
+  printKeyValueList(['value', json.dumps({'values': valueRange.get('values', [])}, ensure_ascii=False, sort_keys=False)])
   Ind.Decrement()
 
 def _showUpdateValuesResponse(result, k, kcount):
@@ -75162,7 +75813,8 @@ def appendSheetRanges(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, range=body['range'], body=body, **kwargs)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
+          Ind.Decrement()
           continue
         for field in ['tableRange']:
           if field in result:
@@ -75174,6 +75826,7 @@ def appendSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -75206,7 +75859,8 @@ def updateSheetRanges(users):
                           throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                           spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
+          Ind.Decrement()
           continue
         for field in ['totalUpdatedRows', 'totalUpdatedColumns', 'totalUpdatedCells', 'totalUpdatedSheets']:
           printKeyValueList([field, result[field]])
@@ -75220,6 +75874,7 @@ def updateSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -75258,7 +75913,8 @@ def clearSheetRanges(users):
                                throwReasons=GAPI.SHEETS_ACCESS_THROW_REASONS,
                                spreadsheetId=spreadsheetId, body=body)
         if FJQC.formatJSON:
-          printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps({"clearedRanges": result}, ensure_ascii=False, sort_keys=False)}'+'}')
+          printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': {'clearedRanges': result}}, ensure_ascii=False, sort_keys=False))
+          Ind.Decrement()
           continue
         k = 0
         for clearedRange in result:
@@ -75270,6 +75926,7 @@ def clearSheetRanges(users):
         entityActionFailedWarning([Ent.USER, user, Ent.SPREADSHEET, spreadsheetId], str(e), j, jcount)
       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
         userDriveServiceNotEnabledWarning(user, str(e), i, count)
+        Ind.Decrement()
         break
       Ind.Decrement()
     Ind.Decrement()
@@ -75331,7 +75988,7 @@ def printShowSheetRanges(users):
         if not csvPF:
           if FJQC.formatJSON:
             if not valueRangesOnly:
-              printLine('{'+f'"User": "{user}", "spreadsheetId": "{spreadsheetId}", "JSON": {json.dumps(result, ensure_ascii=False, sort_keys=False)}'+'}')
+              printLine(json.dumps({'User': user, 'spreadsheetId': spreadsheetId, 'JSON': result}, ensure_ascii=False, sort_keys=False))
             else:
               printLine(json.dumps(result.get('valueRanges', []), ensure_ascii=False, sort_keys=False))
             continue
@@ -75753,7 +76410,7 @@ def deprovisionUser(users):
       entityActionPerformed([Ent.USER, user], i, count)
     except GAPI.userNotFound:
       entityUnknownWarning(Ent.USER, user, i, count)
-    except (GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden) as e:
+    except (GAPI.domainNotFound, GAPI.domainCannotUseApis, GAPI.forbidden, GAPI.invalid) as e:
       entityActionFailedWarning([Ent.USER, user], str(e), i, count)
 
 # gam <UserTypeEntity> watch gmail [maxmessages <Integer>]
@@ -75779,7 +76436,7 @@ def watchGmail(users):
     topic = gamTopics+str(uuid.uuid4())
     callGAPI(pubsub.projects().topics(), 'create',
              name=topic)
-    body = {'policy': {'bindings': [{'members': ['serviceAccount:gmail-api-push@system.gserviceaccount.com'], 'role': 'roles/pubsub.editor'}]}}
+    body = {'policy': {'bindings': [{'members': ['serviceAccount:gmail-api-push@system.gserviceaccount.com'], 'role': 'roles/pubsub.publisher'}]}}
     callGAPI(pubsub.projects().topics(), 'setIamPolicy',
              resource=topic, body=body)
   subscriptions = callGAPIpages(pubsub.projects().topics().subscriptions(), 'list', items='subscriptions',
@@ -76134,11 +76791,6 @@ def updateLabelSettingsById(users):
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
 #
-def cleanLabelQuery(labelQuery):
-  for ch in '/ (){}':
-    labelQuery = labelQuery.replace(ch, '-')
-  return labelQuery.lower()
-
 # gam <UserTypeEntity> update label|labels
 #	[search <REMatchPattern>] [replace <RESubstitution>] [merge [keepoldlabel]]
 #	search defaults to '^Inbox/(.*)$' which will find all labels in the Inbox
@@ -76174,6 +76826,11 @@ def updateLabels(users):
         missingArgumentExit('replace')
       Cmd.SetLocation(replaceLocation)
       usageErrorExit(Msg.MISMATCH_SEARCH_REPLACE_SUBFIELDS.format(pattern.groups, search, replace.count('%s'), replace))
+    try:
+      replace % (('',)*pattern.groups)
+    except (TypeError, ValueError) as e:
+      Cmd.SetLocation(replaceLocation)
+      usageErrorExit(f'{Cmd.OB_RE_SUBSTITUTION} {Msg.ERROR}: {e}')
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
@@ -76207,7 +76864,7 @@ def updateLabels(users):
               Act.Set(Act.MERGE)
               entityPerformActionModifierNewValue([Ent.USER, user, Ent.LABEL, label['name']], Act.MODIFIER_WITH, newLabelName, i, count)
               messagesToRelabel = callGAPIpages(gmail.users().messages(), 'list', 'messages',
-                                                userId='me', q=f'label:{cleanLabelQuery(label["name"])}', maxResults=500)
+                                                userId='me', labelIds=[label['id']], includeSpamTrash=True, maxResults=500)
               Act.Set(Act.RELABEL)
               jcount = len(messagesToRelabel)
               Ind.Increment()
@@ -76812,7 +77469,8 @@ def archiveMessages(users):
       if not parameters['doIt']:
         entityNumEntitiesActionNotPerformedWarning([Ent.USER, user], entityType, jcount, Msg.USE_DOIT_ARGUMENT_TO_PERFORM_ACTION, i, count)
         continue
-    entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
     Ind.Increment()
     j = 0
     for messageId in messageIds:
@@ -77019,7 +77677,8 @@ def _processMessagesThreads(users, entityType):
       if not parameters['doIt']:
         entityNumEntitiesActionNotPerformedWarning([Ent.USER, user], entityType, jcount, Msg.USE_DOIT_ARGUMENT_TO_PERFORM_ACTION, i, count)
         continue
-    entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
+    if not csvPF:
+      entityPerformActionNumItems([Ent.USER, user], jcount, entityType, i, count)
     Ind.Increment()
     if function == 'delete' and entityType == Ent.MESSAGE:
       _batchDeleteModifyMessages(gmail, 'batchDelete', user, jcount, messageIds, {'ids': []})
@@ -77221,7 +77880,10 @@ def _decodeHeader(header):
     if not mg:
       return header
     try:
-      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1))+header[mg.end():]
+# A mislabeled or truncated encoded word must not end the whole command
+      header = header[:mg.start()]+decode_header(mg.group())[0][0].decode(mg.group(1), errors='replace')+header[mg.end():]
+    except HeaderParseError:
+      return header
     except LookupError:
       stderrWarningMsg(Msg.INVALID_CHARSET.format(mg.group(1)))
       return header
@@ -77319,24 +77981,32 @@ def forwardMessagesThreads(users, entityType):
           result = callGAPI(gmail.users().messages(), 'get',
                             throwReasons=GAPI.GMAIL_THROW_REASONS+[GAPI.NOT_FOUND, GAPI.INVALID_MESSAGE_ID],
                             userId='me', id=messageId, format='raw')
+          rawMessage = base64.urlsafe_b64decode(str(result['raw']))
+# Send the message as the bytes it was received in, so that 8-bit text in any character set survives
+          message = message_from_bytes(rawMessage, policy=policySMTP)
+# Headers are read from decoded text so that unencoded non-ASCII values are readable
+          rawHeaders = re.split(rb'\r?\n\r?\n', rawMessage, maxsplit=1)[0]
           for encoding in encodings:
             try:
-              message = message_from_string(base64.urlsafe_b64decode(str(result['raw'])).decode(encoding), policy=policySMTP)
+              headerText = rawHeaders.decode(encoding)
               break
-            except UnicodeDecodeError as e:
-              errMsg = str(e)
+            except UnicodeDecodeError:
+              pass
           else:
-            entityActionNotPerformedWarning([Ent.RECIPIENT, msgTo, entityType, messageId], errMsg, k, kcount)
-            continue
+            headerText = rawHeaders.decode('cp1252', errors='replace')
+          origHeaders = message_from_string(headerText, policy=policySMTP)
+          for header in ['From', 'Reply-To']:
+            if header in message and not str(message[header]).isascii():
+              message.replace_header(header, str(origHeaders[header]))
           if not subject:
-            msgSubject = f"Fwd: {_decodeHeader(message['Subject'])}"
+            msgSubject = f"Fwd: {_decodeHeader(origHeaders['Subject'] or '')}"
           else:
-            msgSubject = f"Subject: {subject}"
+            msgSubject = subject
           if addOriginalFieldsToSubject:
             msgSubject += ' (Original'
             for header in ['From', 'To', 'Date']:
-              if header in message:
-                msgSubject += f' {header}: {message[header]}'
+              if header in origHeaders:
+                msgSubject += f' {header}: {origHeaders[header]}'
             msgSubject += ')'
           for header in ['To', 'Cc', 'Bcc', 'Subject']:
             if header in message:
@@ -77347,7 +78017,7 @@ def forwardMessagesThreads(users, entityType):
             result = callGAPI(gmail.users().messages(), 'send',
                               throwReasons=[GAPI.SERVICE_NOT_AVAILABLE, GAPI.AUTH_ERROR, GAPI.DOMAIN_POLICY,
                                             GAPI.INVALID, GAPI.INVALID_ARGUMENT, GAPI.FORBIDDEN, GAPI.PERMISSION_DENIED],
-                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode(encoding)}, fields='id')
+                              userId='me', body={'raw': base64.urlsafe_b64encode(message.as_bytes()).decode()}, fields='id')
             entityActionPerformedMessage([Ent.RECIPIENT, msgTo], f"{result['id']}", k, kcount)
           except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy,
                   GAPI.invalid, GAPI.invalidArgument, GAPI.forbidden, GAPI.permissionDenied, UnicodeEncodeError) as e:
@@ -77599,7 +78269,8 @@ def _draftImportInsertMessage(users, operation):
     if not emlFile:
       if tagReplacements['tags']:
         if tagReplacements['subs']:
-          _getTagReplacementFieldValues(user, i, count, tagReplacements)
+          if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+            continue
         tmpText = _processTagReplacements(tagReplacements, msgText)
         tmpHTML = _processTagReplacements(tagReplacements, msgHTML)
       if attachments or embeddedImages:
@@ -77618,6 +78289,8 @@ def _draftImportInsertMessage(users, operation):
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
           value = _substituteForUser(value, user, userName)
+# Replace a header already set by the MIME classes, such as Content-Type
+        del message[header]
         message[header] = Header()
         if header in SMTP_ADDRESS_HEADERS:
           match = SMTP_NAME_ADDRESS_PATTERN.match(value.strip())
@@ -77628,12 +78301,10 @@ def _draftImportInsertMessage(users, operation):
             _appendToHeader(message[header], value)
         else:
           _appendToHeader(message[header], value)
-      tmpFile = TemporaryFile(mode='w+', encoding=UTF8)
-      g = Generator(tmpFile, False)
-      g.flatten(message)
-      tmpFile.seek(0)
-      body = {'raw': base64.urlsafe_b64encode(bytes(tmpFile.read(), UTF8)).decode()}
-      tmpFile.close()
+# Written as bytes so that 8-bit text in an attached message is kept
+      tmpFile = io.BytesIO()
+      BytesGenerator(tmpFile, False).flatten(message)
+      body = {'raw': base64.urlsafe_b64encode(tmpFile.getvalue()).decode()}
     else:
       for header, value in msgHeaders.items():
         if substituteForUserInHeaders:
@@ -77707,6 +78378,22 @@ def insertMessage(users):
 
 def printShowMessagesThreads(users, entityType):
 
+# Body data is in the character set of the message part, which is not always UTF-8
+  def _decodeBodyData(part):
+    data = base64.urlsafe_b64decode(str(part['body']['data']))
+    try:
+      return data.decode(UTF8)
+    except UnicodeDecodeError:
+      for header in part.get('headers', []):
+        if header['name'].lower() == 'content-type':
+          mg = CHARSET_NAME_PATTERN.match(header['value'])
+          if mg:
+            try:
+              return data.decode(mg.group(1))
+            except (LookupError, UnicodeError):
+              break
+      return data.decode(UTF8, errors='replace')
+
   def _getBodyData(payload, getOrigMsg):
     data = headers = ''
     for part in payload.get('parts', []):
@@ -77728,13 +78415,13 @@ def printShowMessagesThreads(users, entityType):
           data = Ind.INDENT_SPACES_PER_LEVEL
       if part['mimeType'] == 'text/plain':
         if 'data' in part['body']:
-          data += base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n'
+          data += _decodeBodyData(part)+'\n'
       elif show_html and part['mimeType'] == 'text/html':
         if 'data' in part['body']:
-          data += base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n'
+          data += _decodeBodyData(part)+'\n'
       elif part['mimeType'] == 'text/rfc822-headers':
         if 'data' in part['body']:
-          data += _decodeHeader(base64.urlsafe_b64decode(str(part['body']['data'])).decode(UTF8)+'\n')
+          data += _decodeHeader(_decodeBodyData(part)+'\n')
       else:
         data += _getBodyData(part, part['mimeType'] == 'message/rfc822')
     if getOrigMsg:
@@ -77743,7 +78430,7 @@ def printShowMessagesThreads(users, entityType):
 
   def _getMessageBody(payload):
     if 'attachmentId' not in payload.get('body', {}) and 'data' in payload.get('body', {}):
-      return base64.urlsafe_b64decode(str(payload['body']['data'])).decode(UTF8)
+      return _decodeBodyData(payload)
     data = _getBodyData(payload, False)
     if data:
       return data
@@ -77751,6 +78438,13 @@ def printShowMessagesThreads(users, entityType):
 
   ATTACHMENT_NAME_PATTERN = re.compile(r'^.*name="?(.*?)(?:"|;|$)')
   CHARSET_NAME_PATTERN = re.compile(r'^.*charset="?(.*?)(?:"|;|$)')
+
+  def _getAttachmentName(part, header):
+# Gmail's filename field is complete and decoded; a name cut from the header stops at a ';' or '"' inside it
+    if part.get('filename'):
+      return part['filename']
+    mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
+    return mg.group(1) if mg else None
 
   def _showAttachmentMimeTypeSizeCharset(part, charset):
     printKeyValueList(['mimeType', part['mimeType']])
@@ -77762,11 +78456,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             if (not attachmentNamePattern) or attachmentNamePattern.match(attachmentName):
               charset = ''
               if part['mimeType'] == 'text/plain':
@@ -77828,8 +78521,8 @@ def printShowMessagesThreads(users, entityType):
                       except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
                         userDriveServiceNotEnabledWarning(user, str(e), i, count)
                       Act.Set(action)
-                except (GAPI.serviceNotAvailable, GAPI.notFound):
-                  pass
+                except (GAPI.serviceNotAvailable, GAPI.notFound) as e:
+                  entityActionFailedWarning([Ent.ATTACHMENT, attachmentName], str(e))
               elif show_attachments:
                 printKeyValueList(['Attachment', attachmentName])
                 Ind.Increment()
@@ -77952,11 +78645,10 @@ def printShowMessagesThreads(users, entityType):
     for part in payload.get('parts', []):
       if 'attachmentId' in part['body']:
         for header in part['headers']:
-          if header['name'] in {'Content-Type', 'Content-Disposition'}:
-            mg = ATTACHMENT_NAME_PATTERN.match(header['value'])
-            if not mg:
+          if header['name'].lower() in {'content-type', 'content-disposition'}:
+            attachmentName = _getAttachmentName(part, header)
+            if attachmentName is None:
               continue
-            attachmentName = mg.group(1)
             charset = ''
             if part['mimeType'] == 'text/plain':
               mg = CHARSET_NAME_PATTERN.match(header['value'])
@@ -78288,6 +78980,9 @@ def printShowMessagesThreads(users, entityType):
         dateHeaderFormat = IS08601_TIME_FORMAT
       elif dateHeaderFormat == 'rfc2822':
         dateHeaderFormat = RFC2822_TIME_FORMAT
+      elif not validTimeFormat(dateHeaderFormat):
+        Cmd.Backup()
+        invalidArgumentExit(Cmd.OB_STRING)
     elif myarg == 'dateheaderconverttimezone':
       dateHeaderConvertTimezone = getBoolean()
       if not dateHeaderFormat:
@@ -78684,7 +79379,7 @@ def processDelegates(users):
                    userId='me', delegateEmail=delegateEmail)
           entityActionPerformed(kvList, j, jcount)
       except (GAPI.alreadyExists, GAPI.failedPrecondition, GAPI.invalid,
-              GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
+              GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied, GAPI.invalidInput) as e:
         entityActionFailedWarning(kvList, str(e), j, jcount)
       except GAPI.serviceNotAvailable:
         userGmailServiceNotEnabledWarning(user, i, count)
@@ -79244,8 +79939,9 @@ def printShowFilters(users):
     csvPF.writeCSVfile('Filters')
 
 def findFormRequest(field, newRequest, ubody):
+# Requests read from JSON have a string updateMask and are left as supplied; only merge into requests built from options
   for request in ubody['requests']:
-    if field in request:
+    if field in request and isinstance(request[field].get('updateMask'), list):
       return request
   ubody['requests'].append(newRequest)
   return ubody['requests'][-1]
@@ -79268,7 +79964,8 @@ def updateFormRequestUpdateMasks(ubody):
   for request in ubody['requests']:
     for k, v in request.items():
       if k in {'updateFormInfo', 'updateSettings'}:
-        v['updateMask'] = ','.join(v['updateMask'])
+        if isinstance(v.get('updateMask'), list):
+          v['updateMask'] = ','.join(v['updateMask'])
         break
 
 def _initPublishSettings():
@@ -79289,6 +79986,22 @@ def _getPublishSettings(myarg, pbody):
     return False
   pbody['updateMask'] = 'publishState'
   return True
+
+def _setFormPublishSettings(gform, formId, pbody):
+# The whole publishState is replaced, an omitted value is taken as False; keep the current value of an omitted setting
+  publishState = pbody['publishSettings']['publishState']
+  if 'isPublished' not in publishState or 'isAcceptingResponses' not in publishState:
+    form = callGAPI(gform.forms(), 'get',
+                    throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
+                    formId=formId, fields='publishSettings')
+    current = form.get('publishSettings', {}).get('publishState', {})
+    publishState = {'isPublished': current.get('isPublished', False),
+                    'isAcceptingResponses': current.get('isAcceptingResponses', False),
+                    **publishState}
+    pbody = {'publishSettings': {'publishState': publishState}, 'updateMask': pbody['updateMask']}
+  callGAPI(gform.forms(), 'setPublishSettings',
+           throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
+           formId=formId, body=pbody)
 
 # gam <UserTypeEntity> create form
 #	title <String> [description <String>] [isquiz [<Boolean>]] [<JSONData>]
@@ -79347,7 +80060,7 @@ def createForm(users):
       continue
     try:
       result = callGAPI(drive.files(), 'create',
-                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
+                        throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS, GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                     GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.CANNOT_ADD_PARENT,
                                                                     GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR, GAPI.STORAGE_QUOTA_EXCEEDED,
                                                                     GAPI.TEAMDRIVES_SHARING_RESTRICTION_NOT_ALLOWED,
@@ -79358,9 +80071,7 @@ def createForm(users):
                       throwReasons=[GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                       formId=formId, body=ubody)
       if pbody['updateMask']:
-        callGAPI(gform.forms(), 'setPublishSettings',
-                 throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
-                 formId=formId, body=pbody)
+        _setFormPublishSettings(gform, formId, pbody)
       if returnIdOnly:
         writeStdout(f'{formId}\n')
       elif not csvPF:
@@ -79374,7 +80085,7 @@ def createForm(users):
     except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
             GAPI.invalid, GAPI.badRequest, GAPI.cannotAddParent,
             GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-            GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.invalidArgument) as e:
+            GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.invalidArgument, GAPI.insufficientPermissions) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.FORM, title, Ent.DRIVE_FILE, body['name']], str(e), i, count)
     except GAPI.permissionDenied:
       SvcAcctAPIDisabledExit()
@@ -79427,11 +80138,9 @@ def updateForm(users):
                    throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
                    formId=formId, body=ubody)
         if pbody['updateMask']:
-          callGAPI(gform.forms(), 'setPublishSettings',
-                   throwReasons=[GAPI.NOT_FOUND, GAPI.INVALID_ARGUMENT, GAPI.PERMISSION_DENIED],
-                   formId=formId, body=pbody)
+          _setFormPublishSettings(gform, formId, pbody)
         entityActionPerformed([Ent.USER, user, Ent.FORM, formId], j, jcount)
-      except (GAPI.notFound, GAPI.invalidArgument) as e:
+      except (GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
 
@@ -79501,7 +80210,7 @@ def printShowForms(users):
             result['info'] = info
             baserow['JSON'] = json.dumps(cleanJSON(result), ensure_ascii=False, sort_keys=True)
             csvPF.WriteRowNoFilter(baserow)
-      except GAPI.notFound as e:
+      except (GAPI.notFound, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
   if csvPF:
@@ -79544,6 +80253,7 @@ def printShowFormResponses(users):
       frfilter = frfilter.replace(f'#{filterTimeName}#', filterTimeValue)
   if csvPF:
     if countsOnly:
+      FJQC.SetFormatJSON(False)
       csvPF.SetTitles(['User', 'formId', 'responses'])
     if addCSVData:
       csvPF.AddTitles(sorted(addCSVData.keys()))
@@ -79613,7 +80323,7 @@ def printShowFormResponses(users):
                           'JSON': json.dumps(cleanJSON(response, timeObjects=FORM_RESPONSE_TIME_OBJECTS),
                                              ensure_ascii=False, sort_keys=True)})
               csvPF.WriteRowNoFilter(row)
-      except GAPI.notFound as e:
+      except (GAPI.notFound, GAPI.permissionDenied) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.FORM, formId], str(e), j, jcount)
     Ind.Decrement()
   if csvPF:
@@ -79770,7 +80480,7 @@ def _processForwardingAddress(user, i, count, emailAddress, j, jcount, gmail, fu
                                                              GAPI.INVALID_ARGUMENT, GAPI.FAILED_PRECONDITION, GAPI.PERMISSION_DENIED],
                       userId='me', **kwargs)
     if function == 'get':
-      _showForwardingAddress(j, count, result)
+      _showForwardingAddress(j, jcount, result)
     else:
       entityActionPerformed([Ent.USER, user, Ent.FORWARDING_ADDRESS, emailAddress], j, jcount)
   except (GAPI.notFound, GAPI.alreadyExists, GAPI.duplicate, GAPI.invalidArgument, GAPI.failedPrecondition, GAPI.permissionDenied) as e:
@@ -80242,7 +80952,8 @@ def createUpdateSendAs(users):
     if not gmail:
       continue
     if signature is not None and tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       kwargs['body']['signature'] = _processSignature(tagReplacements, signature, html)
     _processSendAs(user, i, count, Ent.SENDAS_ADDRESS, emailAddress, i, count, gmail, ['create', 'patch'][updateCmd], False, **kwargs)
 
@@ -80466,7 +81177,7 @@ def createSmime(users):
                  throwReasons=GAPI.GMAIL_SMIME_THROW_REASONS,
                  userId='me', sendAsEmail=sendAsEmail, id=smimeId)
         entityActionPerformedMessage([Ent.USER, user, Ent.SENDAS_ADDRESS, sendAsEmail, Ent.SMIME_ID, smimeId], Msg.DEFAULT_SMIME, i, count)
-    except (GAPI.forbidden, GAPI.invalidArgument, GAPI.permissionDenied) as e:
+    except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.USER, user], str(e), i, count)
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
@@ -80494,7 +81205,7 @@ def _getSmimeIds(gmail, user, i, count, sendAsEmail, function):
       Ind.Decrement()
     else:
       return smimes[0]['id']
-  except GAPI.forbidden as e:
+  except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
     entityActionFailedWarning([Ent.USER, user], str(e), i, count)
   except GAPI.serviceNotAvailable:
     userGmailServiceNotEnabledWarning(user, i, count)
@@ -80656,7 +81367,7 @@ def printShowSmimes(users):
             csvPF.WriteRowNoFilter({'User': user})
       elif csvPF and GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'User': user})
-    except (GAPI.forbidden, GAPI.invalidArgument) as e:
+    except (GAPI.forbidden, GAPI.notFound, GAPI.invalidArgument, GAPI.permissionDenied) as e:
       entityActionFailedWarning([Ent.USER, user], str(e), i, count)
     except GAPI.serviceNotAvailable:
       userGmailServiceNotEnabledWarning(user, i, count)
@@ -81055,7 +81766,8 @@ def setSignature(users):
     if not gmail:
       continue
     if tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       body['signature'] = _processSignature(tagReplacements, signature, html)
     if primary:
       try:
@@ -81166,7 +81878,7 @@ def setVacation(users):
     if tagReplacements['tags'] and not tagReplacements['subs']:
       message = _processTagReplacements(tagReplacements, message)
     body[responseBodyType] = message
-  if subject:
+  if subject is not None:
     if tagReplacements['tags'] and not tagReplacements['subs']:
       subject = _processTagReplacements(tagReplacements, subject)
     body['responseSubject'] = subject
@@ -81177,7 +81889,8 @@ def setVacation(users):
     if not gmail:
       continue
     if (message or subject) and tagReplacements['subs']:
-      _getTagReplacementFieldValues(user, i, count, tagReplacements)
+      if not _getTagReplacementFieldValues(user, i, count, tagReplacements):
+        continue
       if message:
         body[responseBodyType] = _processTagReplacements(tagReplacements, message)
       if subject:
@@ -81356,7 +82069,7 @@ def _showNote(note, j=0, jcount=0, FJQC=None, compact=False):
   printEntity([Ent.NOTE, note['name']], j, jcount)
   Ind.Increment()
   printKeyValueList(['title', note.get('title', None)])
-  for field in NOTES_TIME_OBJECTS:
+  for field in ['createTime', 'updateTime', 'trashTime']:
     if field in note:
       printKeyValueList([field, formatLocalTime(note[field])])
   if 'trashed' in note:
@@ -81490,15 +82203,14 @@ def createNote(users):
           note = callGAPI(keep.notes(), 'get',
                           throwReasons=GAPI.KEEP_THROW_REASONS,
                           name=name)
-        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound):
-          pass
-        except GAPI.serviceNotAvailable:
-          pass
+        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound, GAPI.serviceNotAvailable) as e:
+# The note exists but none of the requested ACLs were added
+          entityActionFailedWarning([Ent.USER, user, Ent.NOTE, name, Ent.NOTE_ACL, None], str(e), i, count)
       if showDetails:
         _showNote(note, FJQC=FJQC, compact=compact)
       else:
         entityActionPerformed(entityKVList, i, count)
-    except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+    except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.NOTE, body['title']], str(e), i, count)
     except GAPI.authError:
       userKeepServiceNotEnabledWarning(user, i, count)
@@ -81566,7 +82278,7 @@ def deleteInfoNotes(users):
                    throwReasons=GAPI.KEEP_THROW_REASONS,
                    name=name)
           entityActionPerformed([Ent.USER, user, Ent.NOTE, name], j, jcount)
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.NOTE, name], str(e), j, jcount)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
@@ -81710,7 +82422,7 @@ def printShowNotes(users):
               csvPF.WriteRowNoFilter(row)
       elif GC.Values[GC.CSV_OUTPUT_USERS_AUDIT]:
         csvPF.WriteRowNoFilter({'User': user})
-    except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+    except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
       entityActionFailedWarning([Ent.USER, user, Ent.NOTE, None], str(e), i, count)
     except GAPI.authError:
       userKeepServiceNotEnabledWarning(user, i, count)
@@ -81794,7 +82506,7 @@ def getNoteAttachments(users):
           downloadOK = False
           try:
             while not done:
-              status, done = downloader.next_chunk()
+              status, done = downloader.next_chunk(num_retries=DOWNLOAD_CHUNK_RETRIES)
               if status.progress() < 1.0:
                 entityActionPerformedMessage(entityValueList, f'{status.progress():>7.2%}', k, kcount)
             entityModifierNewValueActionPerformed(entityValueList, Act.MODIFIER_TO, localFilename, k, kcount)
@@ -81807,15 +82519,18 @@ def getNoteAttachments(users):
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, mg.group(1), k, kcount)
             else:
               entityModifierNewValueActionFailedWarning(entityValueList, Act.MODIFIER_TO, localFilename, str(e), k, kcount)
-          closeFile(f, True)
+          if downloadOK:
+            closeFile(f, True)
+          else:
+            _removePartialDownload(f, localFilename)
           if downloadOK and parentSpecified:
             body['name'] = filename
             body['mimeType'] = mimeType
-            media_body = googleapiclient.http.MediaFileUpload(filename, mimetype=mimeType, resumable=True)
+            media_body = googleapiclient.http.MediaFileUpload(localFilename, mimetype=mimeType, resumable=True)
             Act.Set(Act.CREATE)
             try:
               result = callGAPI(drive.files(), 'create',
-                                throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS,
+                                throwReasons=GAPI.DRIVE_USER_THROW_REASONS+[GAPI.FORBIDDEN, GAPI.INSUFFICIENT_PERMISSIONS, GAPI.INSUFFICIENT_FILE_PERMISSIONS,
                                                                             GAPI.INSUFFICIENT_PARENT_PERMISSIONS,
                                                                             GAPI.INVALID, GAPI.BAD_REQUEST, GAPI.CANNOT_ADD_PARENT,
                                                                             GAPI.FILE_NOT_FOUND, GAPI.UNKNOWN_ERROR, GAPI.STORAGE_QUOTA_EXCEEDED,
@@ -81827,7 +82542,7 @@ def getNoteAttachments(users):
             except (GAPI.forbidden, GAPI.insufficientFilePermissions, GAPI.insufficientParentPermissions,
                     GAPI.invalid, GAPI.badRequest, GAPI.cannotAddParent,
                     GAPI.fileNotFound, GAPI.unknownError, GAPI.storageQuotaExceeded, GAPI.teamDrivesSharingRestrictionNotAllowed,
-                    GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep) as e:
+                    GAPI.teamDriveFileLimitExceeded, GAPI.teamDriveHierarchyTooDeep, GAPI.insufficientPermissions) as e:
               entityActionFailedWarning([Ent.USER, user, Ent.DRIVE_FILE, body['name']], str(e), k, kcount)
             except (GAPI.serviceNotAvailable, GAPI.authError, GAPI.domainPolicy) as e:
               userDriveServiceNotEnabledWarning(user, str(e), i, count)
@@ -81892,11 +82607,12 @@ def createNotesACLs(users):
           Ind.Increment()
           _showNotePermissions(permissions['permissions'])
           Ind.Decrement()
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound, GAPI.failedPrecondition) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound, GAPI.failedPrecondition) as e:
         entityActionFailedWarning(entityKVList, str(e), i, count)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
         break
+    Ind.Decrement()
 
 # gam <UserTypeEntity> delete noteacl <NotesNameEntity>
 #	(user|group <EmailAddress>)+
@@ -81928,7 +82644,7 @@ def deleteNotesACLs(users):
     for name in noteNames:
       j += 1
       name = normalizeNoteName(name)
-      rbody = body.copy()
+      rbody = {'names': list(body['names'])}
       if emails['user'] or emails['group']:
         try:
           note = callGAPI(keep.notes(), 'get',
@@ -81959,11 +82675,12 @@ def deleteNotesACLs(users):
                  throwReasons=GAPI.KEEP_THROW_REASONS,
                  parent=name, body=rbody)
         entityNumItemsActionPerformed(entityKVList, kcount, Ent.NOTE_ACL, j, jcount)
-      except (GAPI.badRequest, GAPI.invalidArgument, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalidArgument, GAPI.notFound) as e:
         entityActionFailedWarning(entityKVList, str(e), i, count)
       except GAPI.authError:
         userKeepServiceNotEnabledWarning(user, i, count)
         break
+    Ind.Decrement()
 
 def verifyTasksServiceEnabled(svc, user, i, count):
   try:
@@ -82069,6 +82786,7 @@ def processTasks(users):
     tasklistTaskEntity = getUserObjectEntity(Cmd.OB_TASKLIST_ID_TASK_ID_ENTITY, Ent.TASK, shlexSplit=True)
   else:
     tasklistTaskEntity = getUserObjectEntity(Cmd.OB_TASKLIST_ID_ENTITY, Ent.TASK, shlexSplit=True)
+  returnIdOnly = False
   if action in {Act.DELETE, Act.CLEAR}:
     FJQC = None
     checkForExtraneousArguments()
@@ -82076,7 +82794,7 @@ def processTasks(users):
     FJQC = FormatJSONQuoteChar()
     body = {}
     kwargs = {}
-    compact = returnIdOnly = False
+    compact = False
     while Cmd.ArgumentsRemaining():
       myarg = getArgument()
       if action in {Act.CREATE, Act.UPDATE} and getTaskAttribute(myarg, body):
@@ -82092,8 +82810,9 @@ def processTasks(users):
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
+    # returnidonly must write nothing but the task ID to stdout, so the action line is not shown for it
     user, svc, tasklistTasks, jcount = _validateUserGetObjectList(user, i, count, tasklistTaskEntity,
-                                                                  api=API.TASKS, showAction=FJQC is None or not FJQC.formatJSON)
+                                                                  api=API.TASKS, showAction=not returnIdOnly and (FJQC is None or not FJQC.formatJSON))
     if jcount == 0 or not verifyTasksServiceEnabled(svc, user, i, count):
       continue
     userTasklists = None
@@ -82149,7 +82868,6 @@ def processTasks(users):
       except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist, Ent.TASK, task], str(e), j, jcount)
       except GAPI.serviceNotAvailable:
-        Ind.Decrement()
         userTasksServiceNotEnabledWarning(user, i, count)
         break
     Ind.Decrement()
@@ -82274,7 +82992,7 @@ def printShowTasks(users):
     else:
       userTasklists = None
       user, svc, tasklists, jcount = _validateUserGetObjectList(user, i, count, tasklistEntity, api=API.TASKS,
-                                                                showAction=FJQC is None or not FJQC.formatJSON)
+                                                                showAction=not csvPF and not FJQC.formatJSON)
       if jcount == 0:
         continue
     taskCount = 0
@@ -82334,7 +83052,7 @@ def printShowTasks(users):
           for parent in taskParents.values():
             for task in parent:
               _printTaskAndChildren(tasklist, task['taskId'])
-      except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist, Ent.TASK, None], str(e), i, count)
       except GAPI.serviceNotAvailable:
         userTasksServiceNotEnabledWarning(user, i, count)
@@ -82446,10 +83164,9 @@ def processTasklists(users):
           Ind.Increment()
           _showTasklist(result, j, jcount, FJQC)
           Ind.Decrement()
-      except (GAPI.badRequest, GAPI.invalid, GAPI.notFound) as e:
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound) as e:
         entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist], str(e), j, jcount)
       except GAPI.serviceNotAvailable:
-        Ind.Decrement()
         userTasksServiceNotEnabledWarning(user, i, count)
         break
     Ind.Decrement()
@@ -82552,21 +83269,29 @@ def importTasklist(users):
       continue
     if not verifyTasksServiceEnabled(svc, user, i, count):
       continue
+    parentIdMap = {}
     for tasklist in cleanData['items']:
       body = {'title': tasklist['title']}
-      result = callGAPI(svc.tasklists(), 'insert',
-                        throwReasons=GAPI.TASK_THROW_REASONS,
-                        body=body)
+      try:
+        result = callGAPI(svc.tasklists(), 'insert',
+                          throwReasons=GAPI.TASK_THROW_REASONS,
+                          body=body)
+      except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound, GAPI.accessNotConfigured) as e:
+        entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist['title']], str(e), i, count)
+        continue
       tasklistId = result['id']
       for task in tasklist['items']:
-        taskId = task.pop('id')
-        if 'parent' in task:
-          parent = parentIdMap[task.pop('parent')]
-        else:
-          parent = None
-        result = callGAPI(svc.tasks(), 'insert',
-                          throwReasons=GAPI.TASK_THROW_REASONS,
-                          tasklist=tasklistId, parent=parent, body=task)
+# Copy the task, the same data is imported for every user
+        body = task.copy()
+        taskId = body.pop('id')
+        parent = parentIdMap.get(body.pop('parent', None))
+        try:
+          result = callGAPI(svc.tasks(), 'insert',
+                            throwReasons=GAPI.TASK_THROW_REASONS,
+                            tasklist=tasklistId, parent=parent, body=body)
+        except (GAPI.badRequest, GAPI.permissionDenied, GAPI.invalid, GAPI.notFound, GAPI.accessNotConfigured) as e:
+          entityActionFailedWarning([Ent.USER, user, Ent.TASKLIST, tasklist['title'], Ent.TASK, taskId], str(e), i, count)
+          continue
         parentIdMap[taskId] = result['id']
 
 TAGMANAGER_PARAMETERS = {
@@ -82605,6 +83330,8 @@ def printShowTagManagerObjects(users, entityType):
       kwargs['includeGoogleTags'] = getBoolean()
     else:
       FJQC.GetFormatJSONQuoteChar(myarg, True)
+  if csvPF and FJQC.formatJSON:
+    csvPF.SetJSONTitles(['User', parameters['name'], 'path', 'JSON'])
   i, count, users = getEntityArgument(users)
   for user in users:
     i += 1
@@ -82795,7 +83522,7 @@ def CAABuildDevicePolicy():
   while Cmd.ArgumentsRemaining():
     myarg = getArgument()
     if myarg == 'requirescreenlock':
-      device_policy['requireScreenLock'] = getBoolean()
+      device_policy['requireScreenlock'] = getBoolean()
     elif myarg == 'allowedencryptionstatuses':
       device_policy['allowedEncryptionStatuses'] = []
       for status in getString(Cmd.OB_STRING).lower().split(','):
@@ -85023,7 +85750,7 @@ def ProcessGAMCommand(args, processGamCfg=True, inLoop=False, closeSTD=True):
     setSysExitRC(KEYBOARD_INTERRUPT_RC)
     showAPICallsRetryData()
     adjustRedirectedSTDFilesIfNotMultiprocessing()
-  except OSError as e:
+  except (OSError, http.client.HTTPException, httplib2.HttpLib2Error, google.auth.exceptions.TransportError) as e:
     printErrorMessage(SOCKET_ERROR_RC, str(e))
     showAPICallsRetryData()
     adjustRedirectedSTDFilesIfNotMultiprocessing()

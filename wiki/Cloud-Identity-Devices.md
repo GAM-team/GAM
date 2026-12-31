@@ -198,7 +198,7 @@ If `preview` is specified, the operations that would be performed are previewed 
 ```
 gam sync devices
         [(query <QueryDevice>)|(queries <QueryDeviceList>) (querytime<String> <Time>)*]
-        csvfile <FileName>
+        csvfile ((<FileName>|-)|(gsheet <UserGoogleSheet>)|(gdoc <UserGoogleDoc>)|(gcsdoc|gcscsv <StorageBucketObjectName>)) [charset <Charset>]
         (devicetype_column <String>)|(static_devicetype <DeviceType>)
         (serialnumber_column <String>)
         [assettag_column <String>]

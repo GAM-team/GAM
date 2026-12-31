@@ -239,6 +239,7 @@ By default, the user, file name and id values are displayed on stdout.
 Alternatively, you can direct the output to a CSV file:
 * `csv [todrive <ToDriveAttribute>*]` - Write user, file name and id values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 To retrieve the file ID with `returnidonly`:
 ```
@@ -336,6 +337,7 @@ By default, the user, folder names and id values are displayed on stdout.
 Alternatively, you can direct the output to a CSV file:
 * `csv [todrive <ToDriveAttribute>*]` - Write user, folder name and id values to a CSV file.
   * `addcsvdata <FieldName> <String>` - Add additional columns of data from the command line to the output
+    * If `<String>` is `currenttime`, it will be replaced with the time that the command was initiated.
 
 ### Examples
 Specify path, parent is My Drive

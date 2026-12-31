@@ -164,7 +164,7 @@ release_json=$(curl \
 curl_exit_code=$?
 if [ $curl_exit_code -ne 0 ]; then
   echo_red "ERROR retrieving URL: ${release_json}"
-  exit
+  exit 1
 else
   echo_green "done"
 fi
@@ -217,7 +217,7 @@ $pycmd -V >/dev/null 2>&1
 rc=$?
 if (( $rc != 0 )); then
   echo_red "ERROR: No version of python installed."
-  exit
+  exit 1
 fi
 # also sort the URLs once so we're evaluating newest OS version first
 download_urls=$(echo "$release_json" | \
@@ -225,7 +225,7 @@ download_urls=$(echo "$release_json" | \
 	        sort --version-sort --reverse)
 if [[ ${download_urls:0:5} = "ERROR" ]]; then
   echo_red "${download_urls}"
-  exit
+  exit 1
 fi
 
 case $gamos in
@@ -281,7 +281,7 @@ case $gamos in
 	;;
       *)
         echo_red "ERROR: this installer currently only supports x86_64 and arm64 Linux. Looks like you're running on $gamarch. Exiting."
-        exit
+        exit 1
     esac
     ;;
   [Mm]ac[Oo][sS]|[Dd]arwin)
@@ -300,7 +300,7 @@ case $gamos in
         ;;
       *)
         echo_red "ERROR: this installer currently only supports x86_64 and arm64 macOS. Looks like you're running on ${gamarch}. Exiting."
-        exit
+        exit 1
 	;;
     esac
     gam_macos_urls=$(echo -e "$download_urls" | \
@@ -321,7 +321,7 @@ case $gamos in
             done
         if [ -z ${download_url+x} ]; then
 	    echo_red "Sorry, you are running macOS ${osversion} but GAM on ${gamarch} requires macOS ${gam_mac_ver} or newer. Exiting."
-            exit
+            exit 1
 	fi
     else
         # versions 7.00.38 and older don't include version info
@@ -338,11 +338,11 @@ case $gamos in
             echo_green "You are running macOS ${osversion}, good. Downloading GAM from ${download_url}."
         else
           echo_red "Sorry, you are running macOS ${osversion} but GAM on ${gamarch} requires macOS ${minimum_version}. Exiting."
-          exit
+          exit 1
         fi 
         if [ -z ${download_url+x} ]; then
           echo_red "Sorry, you are running macOS ${currentversion} but GAM on ${gamarch} requires macOS ${minimum_version}. Exiting."
-          exit
+          exit 1
         fi
     fi
     ;;
@@ -355,7 +355,7 @@ case $gamos in
     ;;
   *)
     echo_red "Sorry, this installer currently only supports Linux and macOS. Looks like you're running on ${gamos}. Exiting."
-    exit
+    exit 1
     ;;
 esac
 
@@ -370,7 +370,15 @@ name=$(echo -e "$download_url" | rev | cut -f1 -d "/" | rev)
 
 echo_yellow "Downloading ${download_url} to $temp_archive_dir ($check_type)..."
 # Save archive to temp w/o losing our path
-(cd "$temp_archive_dir" && curl -O -L -s "${curl_opts[@]}" "$download_url")
+if [ -z "$download_url" ]; then
+  echo_red "ERROR: no GAM download was found for this system. Nothing was changed."
+  exit 1
+fi
+# Stop here if the download fails, so the existing installation is left as it was
+if ! (cd "$temp_archive_dir" && curl -f -O -L -s "${curl_opts[@]}" "$download_url"); then
+  echo_red "ERROR: downloading ${download_url} failed. Nothing was changed."
+  exit 1
+fi
 
 mkdir -p "$target_folder"
 echo_yellow "Deleting contents of $target_folder/lib"
@@ -388,7 +396,7 @@ fi
 rc=$?
 if (( $rc != 0 )); then
   echo_red "ERROR: extracting the GAM archive with tar failed with error $rc. Exiting."
-  exit
+  exit 1
 else
   echo_green "Finished extracting GAM archive."
 fi
@@ -413,7 +421,7 @@ if [ "$upgrade_only" = true ]; then
   rc=$?
   if (( $rc != 0 )); then
     echo_red "ERROR: Failed running GAM for the first time with return code $rc. Please report this error to GAM mailing list. Exiting."
-    exit
+    exit 1
   fi
 
   echo_green "GAM upgrade complete!"
@@ -525,7 +533,7 @@ echo_green "Here's information about your new GAM installation:"
 rc=$?
 if (( $rc != 0 )); then
   echo_red "ERROR: Failed running GAM for the first time with $rc. Please report this error to GAM mailing list. Exiting."
-  exit
+  exit 1
 fi
 
 echo_green "GAM installation and setup complete!"

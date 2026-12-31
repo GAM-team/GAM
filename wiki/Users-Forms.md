@@ -33,7 +33,7 @@ gam user user@domain.com update serviceaccount
         (teamdriveparentid <DriveFolderID>)|
         (teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
-        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>))|
+        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)|
         (teamdriveparentid <DriveFolderID>)|(teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
         (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)
@@ -48,7 +48,7 @@ gam user user@domain.com update serviceaccount
 ## Create a Form
 ```
 gam <UserTypeEntity> create form
-        title <String> [description <String>] [isquiz [Boolean>]] [<JSONData>]
+        title <String> [description <String>] [isquiz [<Boolean>]] [<JSONData>]
         [ispublished [<Boolean>] isacceptingresponses [<Boolean>]]
         [drivefilename <DriveFileName>] [<DriveFileParentAttribute>]
         [(csv [todrive <ToDriveAttribute>*]) | returnidonly]
@@ -87,7 +87,7 @@ Select forms with `<DriveFileEntity>`:
 * `my_forms` - Update all forms owned by the user
 ```
 gam <UserTypeEntity> update form <DriveFileEntity>
-        [title <String>] [description <String>] [isquiz [Boolean>]] [<JSONData>]
+        [title <String>] [description <String>] [isquiz [<Boolean>]] [<JSONData>]
         [ispublished [<Boolean>] isacceptingresponses [<Boolean>]]
 ```
 
@@ -247,7 +247,7 @@ $ gam redirect stdout ./UpdateForms.txt multiprocess redirect stderr stdout csv 
 
 Update selected forms; put an `x` in the `update` column of the rows to be updated.
 ```
-$ gam config csv_input_row_filter "update:text=x' redirect stdout ./UpdateForms.txt multiprocess redirect stderr stdout csv UpdateForms.csv quotechar "'" gam user "~User" update form "~formId" json "~JSON"
+$ gam config csv_input_row_filter "update:text=x" redirect stdout ./UpdateForms.txt multiprocess redirect stderr stdout csv UpdateForms.csv quotechar "'" gam user "~User" update form "~formId" json "~JSON"
 2025-01-05T10:07:00.037-08:00,0/1,Using 1 process...
 2025-01-05T10:07:00.037-08:00,0,Processing item 1/1
 2025-01-05T10:07:03.110-08:00,0/1,Processing complete

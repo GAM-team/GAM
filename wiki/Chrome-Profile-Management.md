@@ -46,8 +46,8 @@ Follow instructions at: Turn on managed profile reporting
         annotatedlocation|
         annotateduser|
         attestationcredential|
-        profilechannel|
-        profileversion|
+        browserchannel|
+        browserversion|
         deviceinfo|
         displayname|
         extensioncount|
@@ -71,8 +71,8 @@ Follow instructions at: Turn on managed profile reporting
 
 <ChromeProfileOrderByFieldName> ::=
         affiliationstate|
-        profilechannel|
-        profileversion|
+        browserchannel|
+        browserversion|
         displayname|
         extensioncount|
         firstenrollmenttime|

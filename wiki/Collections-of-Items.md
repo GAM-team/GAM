@@ -271,7 +271,7 @@ Data fields identified in a `csvkmd` argument.
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 <DriveFilePermissionEntity> ::=
         <DriveFilePermissionList> |
         <JSONData> |

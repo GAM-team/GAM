@@ -44,7 +44,7 @@
             [typelist|nottypelist <DriveFileACLTypeList>] [rolelist|notrolelist <DriveFileACLRoleList>]
             [allowfilediscovery|withlink <Boolean>]
             [emailaddress <REMatchPattern>] [emailaddressList <EmailAddressList>]
-            [permissionidlist <PermissionIDList>
+            [permissionidlist <PermissionIDList>]
             [name|displayname <String>]
             [domain|notdomain <REMatchPattern>] [domainlist|notdomainlist <DomainNameList>]
             [expirationstart <Time>] [expirationend <Time>]

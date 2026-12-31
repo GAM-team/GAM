@@ -20,14 +20,17 @@
 | Product Name | Product ID |
 |--------------|------------|
 | AppSheet | 101038 |
+| AppSheet User Pass | 101054 |
 | Assured Controls | 101039 |
-| Chrome Enterprise | 101040 |
+| Chrome Enterprise Premium | 101040 |
 | Cloud Identity | 101001 |
 | Cloud Identity Premium | 101005 |
 | Cloud Search | 101035 |
 | Colab | 101050 |
 | Education Endpoint Management | 101049 |
 | Gemini | 101047 |
+| Gemini Team | 101068 |
+| Google Chat Interoperability | 101052 |
 | Google Chrome Device Management | Google-Chrome-Device-Management |
 | Google Drive Storage | Google-Drive-storage |
 | Google Meet Global Dialing | 101036 |
@@ -47,11 +50,13 @@
 | AppSheet Core | 1010380001 | appsheetcore |
 | AppSheet Enterprise Standard | 1010380002 | appsheetstandard |
 | AppSheet Enterprise Plus | 1010380003 | appsheetplus |
+| AppSheet User Pass | 1010540001 | appsheetuserpass |
 | Assured Controls | 1010390001 | assuredcontrols |
 | Assured Controls Plus | 1010390002 | assuredcontrolsplus |
 | Chrome Enterprise Premium | 1010400001 | cep | chromeenterprisepremium |
 | Cloud Identity Free | 1010010001 | cloudidentity |
 | Cloud Identity Premium | 1010050001 | cloudidentitypremium |
+| Google Chat Interoperability | 1010520001 | chatinterop |
 | Cloud Search | 1010350001 | cloudsearch |
 | Colab Pro | 1010500001 | colabpro |
 | Colab Pro+ | 1010500002 | colabpro+ | colabproplus |
@@ -62,11 +67,15 @@
 | G Suite Lite | Google-Apps-Lite | gsuitelite |
 | Gemini Business | 1010470003 | geminibiz
 | Gemini Education Premium | 1010470005 | geminiedupremium |
-| Gemini Enterprise - Legacy | 1010470001 | geminient | duetai |
+| Gemini Enterprise - Legacy | 1010470001 | geminient |
+| Gemini Team Premium | 1010680005 | geminiteampremium |
+| Gemini Team Standard | 1010680001 | geminiteamstandard |
 | Google AI Pro for Education | 1010470004 | gaiproedu |
 | Google AI Ultra for Business | 1010470008 | geminiultra |
 | Google Apps Message Security | Google-Apps-For-Postini | postini |
 | Google Chrome Device Management | Google-Chrome-Device-Management | cdm |
+| ChromeOS Upgrade (Perpetual) | Google-Chrome-Device-Management-Perpetual | cdmperpetual |
+| Chrome Enterprise - Microsoft Active Directory Integration | Chrome-Active-Directory | cad |
 | Google Drive Storage 16TB | Google-Drive-storage-16TB | 16tb |
 | Google Drive Storage 1TB | Google-Drive-storage-1TB | 1tb |
 | Google Drive Storage 200GB | Google-Drive-storage-200GB | 200gb |
@@ -81,6 +90,8 @@
 | Google Vault | Google-Vault | vault |
 | Google Voice Premier | 1010330002 | voicepremier |
 | Google Voice Standard | 1010330004 | voicestandard |
+| Google Voice SIP Link Standard | 1010330005 | gvsiplinkstandard |
+| Google Voice SIP Link Premier | 1010330006 | gvsiplinkpremier |
 | Google Voice Starter | 1010330003 | voicestarter |
 | Google Workspace Additional Storage 10TB | 1010430001 | gwas10tb |
 | Google Workspace Additional Storage 100GB | 1010430002 | gwas100gb |
@@ -116,7 +127,10 @@
 | Google Workspace Frontline Starter | 1010020030 | wsflw |
 | Google Workspace Frontline Standard | 1010020031 | wsflwstan |
 | Google Workspace Frontline Plus | 1010020034 | wsflwplus |
+| Google Workspace Business Continuity | 1010020035 | wsbc |
+| Google Workspace Business Continuity Plus | 1010020036 | wsbcplus |
 | Google Workspace Government | Google-Apps-For-Government | gsuitegov |
+| Google Workspace for Nonprofits | Google-Apps-For-Nonprofits | gafn |
 | Google Workspace Labs | 1010470002 | gwlabs | workspacelabs |
 
 ## Definitions
@@ -138,6 +152,9 @@
         101047 |
         101049 |
         101050 |
+        101052 |
+        101054 |
+        101068 |
         Google-Apps |
         Google-Chrome-Device-Management |
         Google-Drive-storage |
@@ -161,12 +178,16 @@
         appsheetcore | 1010380001 | AppSheet Core |
         appsheetstandard | appsheetenterprisestandard | 1010380002 | AppSheet Enterprise Standard |
         appsheetplus | appsheetenterpriseplus | 1010380003 | AppSheet Enterprise Plus |
+        appsheetuserpass | 1010540001 | AppSheet User Pass |
         assuredcontrols | 1010390001 | Assured Controls |
         assuredcontrolsplus | 1010390002 | Assured Controls Plus |
         bce | beyondcorp | beyondcorpenterprise | cep | chromeenterprisepremium | 1010400001 | Chrome Enterprise Premium |
         cdm | chrome | googlechromedevicemanagement | Google-Chrome-Device-Management |
+        cad | chromeactivedirectory | Chrome-Active-Directory |
+        cdmperpetual | chromeosupgradeperpetual | Google-Chrome-Device-Management-Perpetual |
         cloudidentityfree | cloudidentity | identity | 1010010001 | Cloud Identity Free |
         cloudidentitypremium | identitypremium | 1010050001 | Cloud Identity Premium |
+        chatinterop | chatinteroperability | 1010520001 | Google Chat Interoperability |
         cloudsearch | 1010350001 | Cloud Search |
         colabpro | 1010500001 | Colab Pro |
         colabpro+ | colabproplus | 1010500002 | Colab Pro+ |
@@ -184,7 +205,10 @@
         gsuiteenterpriseeducation | gsefe | e4e | 1010310002 | Google Workspace for Education Plus - Legacy |
         gsuiteenterpriseeducationstudent | gsefes | e4es | 1010310003 | Google Workspace for Education Plus - Legacy (Student) |
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
+        gafn | gsuitenonprofits | Google-Apps-For-Nonprofits |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
+        gtp | geminiteampremium | 1010680005 | Gemini Team Premium | 
+        gts | geminiteamstandard | 1010680001 | Gemini Team Standard | 
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
         gwegmo | workspaceeducationgmailonly | 1010070004 | Google Workspace for Education Gmail Only |
@@ -203,14 +227,16 @@
         vfe | googlevaultformeremployee | Google-Vault-Former-Employee |
         voicepremier | gvpremier | googlevoicepremier | 1010330002 | Google Voice Premier 
         voicestandard | gvstandard | googlevoicestandard | 1010330004 | Google Voice Standard |
+        gvsiplinkstandard | voicesiplinkstandard | googlevoicesiplinkstandard | 1010330005 | Google Voice SIP Link Standard |
+        gvsiplinkpremier | voicesiplinkpremier | googlevoicesiplinkpremier | 1010330006 | Google Voice SIP Link Premier |
         voicestarter | gvstarter | googlevoicestarter | 1010330003 | Google Voice Starter |
-        wsas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
-        wsas100gb | plusstorage10gb | 1010430002 | Google Workspace Additional Storage 100GB |
-        wsas1tb | plusstorage1tb | 1010430003 | Google Workspace Additional Storage 1TB |
+        gwas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
+        gwas100gb | plusstorage100gb | 1010430002 | Google Workspace Additional Storage 100GB |
+        gwas1tb | plusstorage1tb | 1010430003 | Google Workspace Additional Storage 1TB |
         wsbizplus | workspacebusinessplus | 1010020025 | Google Workspace Business Plus |
         wsbizplusarchived | workspacebusinessplusarchived | 1010340003 | Google Workspace Business Plus - Archived User |
-        wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard }
-        wsbizstanarchived | workspacebusinessstandardarchived | 1010340006 | Google Workspace Business Standard - Archived User |
+        wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard |
+        wsbizstanarchived | workspacebusinessstanarchived | 1010340006 | Google Workspace Business Standard - Archived User |
         wsbizstarter | workspacebusinessstarter | wsbizstart | 1010020027 | Google Workspace Business Starter |
         wsbizstarterarchived | workspacebusinessstarterarchived | 1010340005 | Google Workspace Business Starter - Archived User |
         wsentess | workspaceenterpriseessentials | 1010060003 | Google Workspace Enterprise Essentials |
@@ -222,7 +248,9 @@
         wsessplus | workspaceessentialsplus | 1010060005 | Google Workspace Enterprise Essentials Plus |
         wsflw | workspacefrontline | workspacefrontlineworker | 1010020030 | Google Workspace Frontline Starter |
         wsflwstan | workspacefrontlinestan | workspacefrontlineworkerstan | 1010020031 | Google Workspace Frontline Standard |
-        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus
+        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus |
+        wsbc | workspacebusinesscontinuity | 1010020035 | Google Workspace Business Continuity |
+        wsbcplus | workspacebusinesscontinuityplus | 1010020036 | Google Workspace Business Continuity Plus
 <SKUIDList> ::= "<SKUID>(,<SKUID>)*"
 ```
 ## Notes

@@ -37,7 +37,6 @@
         reply.modifieddate|modifiedtime
 
 <CommentsFieldName> ::=
-        action|
         anchor|
         assigneeemailaddress|
         author|

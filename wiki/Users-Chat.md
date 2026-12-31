@@ -480,7 +480,7 @@ The `quotechar <Character>` option allows you to choose an alternate quote chara
 ### Update a user's chat availability.
 ```
 gam <UserTypeEntity> update chatavailability
-        [(active (expiretime <Time>)|(ttl <Integer>) |
+        [(active (expiretime <Time>)|(ttl <Integer>)) |
          away |
          (dnd (expiretime <Time>)|(ttl <Integer>))]
         [(custom <Text> <EmojiString> (customexpiretime <Time>)|(customttl <Integer>)) |
@@ -979,7 +979,7 @@ gam <UserTypeEntity> show chatmessages
         <ChatSpace>+
         [showdeleted [<Boolean>]]
         [([start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>])|(range <Date>|<Time> <Date>|<Time>)]
-        [thread <ChatThread>])
+        [thread <ChatThread>]
         [fields <ChatMessageFieldNameList>]
         [orderby createtime [ascending|descending]]
         [formatjson]
@@ -992,7 +992,7 @@ gam <UserTypeEntity> print chatmessages [todrive <ToDriveAttribute>*]
         <ChatSpace>+
         [showdeleted [<Boolean>]]
         [([start|starttime <Date>|<Time>] [end|endtime <Date>|<Time>])|(range <Date>|<Time> <Date>|<Time>)]
-        [thread <ChatThread>])
+        [thread <ChatThread>]
         [fields <ChatMessageFieldNameList>]
         [orderby createtime [ascending|descending]]
         [formatjson [quotechar <Character>]]

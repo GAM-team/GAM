@@ -228,7 +228,7 @@ User: 123406166545652215678, Delete from 2 Groups
 For each user in `<UserTypeEntity>` update their current group role and delivery settings.
 ```
 gam <UserTypeEntity> update group|groups
-        [(domain <DomainName>)|(customerid <CustomerID>)]) [<GroupRole>] [[delivery] <DeliverySetting>]
+        [(domain <DomainName>)|(customerid <CustomerID>)] [<GroupRole>] [[delivery] <DeliverySetting>]
         ([<GroupRole>] [[delivery] <DeliverySetting>] [<GroupEntity>])*
 ```
 By default, update user roles and delivery settings for all groups of which they are a member, these options allow selection of subsets of groups:
@@ -285,7 +285,7 @@ If `<GroupRole>` is not specified, `member` is assumed.
 ```
 gam <UserTypeEntity> sync group|groups
         [(domain <DomainName>)|(customerid <CustomerID>)]
-        [<GroupRole>] [[delivery] <DeliverySetting>] <GroupEntity>)*
+        ([<GroupRole>] [[delivery] <DeliverySetting>] <GroupEntity>)*
 ```
 By default, users will be synchronized with all groups of which they are a member, these options allow selection of subsets of groups:
 * `domain <DomainName>` - Synchronize with all groups in the domain `<DomainName>` of which they are a member

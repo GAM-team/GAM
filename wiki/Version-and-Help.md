@@ -4,10 +4,10 @@
 Print the current version of Gam with details
 ```
 gam version
-GAM 7.57.01 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.57.06 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -18,10 +18,10 @@ By default, Gam checks the time offset to `admin.googleapis.com`, use `location 
 the time offset to `<HostName>`.
 ```
 gam version timeoffset
-GAM 7.57.01 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.57.06 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/admin/GAMConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Your system time differs from www.googleapis.com by less than 1 second
@@ -32,10 +32,10 @@ By default, Gam checks the time offset to `admin.googleapis.com`, use `location 
 the time offset to `<HostName>`.
 ```
 gam version extended
-GAM 7.57.01 - https://github.com/GAM-team/GAM - pyinstaller
+GAM 7.57.06 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
@@ -44,14 +44,14 @@ BoringSSL 20261202-20687c7c5016 (API v45)
 arrow 1.4.0
 chardet 7.7.0
 charset_normalizer 3.5.3
-cryptography 51.0.0
-filelock 4.3.2
-google-api-python-client 2.203.0
+cryptography 51.0.1
+filelock 4.6.1
+google-api-python-client 2.204.1
 google-auth-httplib2 0.4.4
 google-auth-oauthlib 1.5.0
-google-auth 2.63.3
+google-auth 2.63.6
 lxml 6.2.1
-modern-httplib2 1.32.1-3
+modern-httplib2 1.32.1.post4
 passlib 1.9.6
 pathvalidate 3.3.1
 pyscard 2.3.2
@@ -75,7 +75,7 @@ MacOS High Sierra 10.13.6 x86_64
 Path: /Users/gamteam/bin/gam7
 Version Check:
   Current: 5.35.08
-   Latest: 7.57.01
+   Latest: 7.57.06
 echo $?
 1
 ```
@@ -95,15 +95,15 @@ gam version update
 GAM 7.52.01 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
 Version Check:
   Current: 7.52.01
-   Latest: 7.57.01
-Downloading: https://github.com/GAM-team/GAM/releases/download/v7.57.01/gam-7.57.01-macos27.0-arm64.tar.xz
-GAM updated to version 7.57.01: /Users/gamteam/bin/gam7
+   Latest: 7.57.06
+Downloading: https://github.com/GAM-team/GAM/releases/download/v7.57.06/gam-7.57.06-macos27.0-arm64.tar.xz
+GAM updated to version 7.57.06: /Users/gamteam/bin/gam7
 ```
 
 Print the current and latest versions of Gam and download the latest version and install it in `<Path>`.
@@ -115,21 +115,21 @@ gam version install <Path> [<quiet>]
 GAM 7.52.01 - https://github.com/GAM-team/GAM - pyinstaller
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00
 Version Check:
   Current: None
-   Latest: 7.57.01
-Downloading: https://github.com/GAM-team/GAM/releases/download/v7.57.01/gam-7.57.01-macos27.0-arm64.tar.xz
-GAM 7.57.01 installed: <Path>
+   Latest: 7.57.06
+Downloading: https://github.com/GAM-team/GAM/releases/download/v7.57.06/gam-7.57.06-macos27.0-arm64.tar.xz
+GAM 7.57.06 installed: <Path>
 ```
 
 Print the current version number without details
 ```
 gam version simple
-7.57.01
+7.57.06
 ```
 In Linux/MacOS you can do:
 ```
@@ -139,10 +139,10 @@ echo $VER
 Print the current version of Gam and address of this Wiki
 ```
 gam help
-GAM 7.57.01 - https://github.com/GAM-team/GAM
+GAM 7.57.06 - https://github.com/GAM-team/GAM
 GAM Team <google-apps-manager@googlegroups.com>
 Python 3.15.2 64-bit final
-macOS Golden Gate 27.2.1 arm64
+macOS Golden Gate 27.3.1 arm64
 Path: /Users/gamteam/bin/gam7
 Config File: /Users/gamteam/GamConfig/gam.cfg, Section: DEFAULT, customer_id: my_customer, domain: domain.com
 Time: 2026-11-11T07:51:00-08:00

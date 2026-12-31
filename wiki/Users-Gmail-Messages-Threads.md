@@ -206,7 +206,7 @@ This table and other suggestions came from:
         (file|textfile|htmlfile <FileName> [charset <Charset>])|
         (gdoc|ghtml <UserGoogleDoc>)|
         (gcsdoc|gcshtml <StorageBucketObjectName>)|
-        (emlfile <FileName> [charset <Charset>]))
+        (emlfile <FileName> [charset <Charset>])
 
 <DriveFolderID> ::= <String>
 <DriveFolderName> ::= <String>
@@ -422,11 +422,11 @@ You must still specify `doit` to perform the operation.
 By default, the command results are displayed as indented keys and values. Use the `csv` option
 to display the command results in CSV form.
 ```
-$ gam user user@domain.com archive messages ids 18e9fc6581b9acab,18e9fc58c5491f4c    
+$ gam user user@domain.com archive messages group@domain.com ids 18e9fc6581b9acab,18e9fc58c5491f4c    
 User: user@domain.com, Archive 2 Messages
   User: user@domain.com, Message: 18e9fc6581b9acab, Archived (1/2)
   User: user@domain.com, Message: 18e9fc58c5491f4c, Archived (2/2)
-$ gam user user@domain.com archive messages ids 18e9fc6581b9acab,18e9fc58c5491f4c csv
+$ gam user user@domain.com archive messages group@domain.com ids 18e9fc6581b9acab,18e9fc58c5491f4c csv
 User: user@domain.com, Archive 2 Messages
 User,id,action,error
 user@domain.com,18e9fc6581b9acab,Archived,

@@ -119,7 +119,7 @@
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector>) | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 ```
 ## Introduction
 Many Gam commands operate on Google Drive files, there are multiple ways to specify the file on which to operate.
@@ -326,7 +326,7 @@ gam user testuser show fileinfo root
 You can select a list of file IDs by referencing files that contain file IDs.
 ```
 <DriveFileEntity> ::=
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector>) | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
         See: https://github.com/GAM-team/GAM/wiki/Collections-of-Items
 ```
 * [Collections of Items](Collections-of-Items)

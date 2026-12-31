@@ -33,11 +33,15 @@ class GamEntity():
   ROLE_ALL = ROLE_MANAGER_MEMBER_OWNER
 
   TYPE_CBCM_BROWSER = 'CBCM_BROWSER'
+  TYPE_CHROME_OS_DEVICE = 'CHROME_OS_DEVICE'
+  TYPE_COWORKER_AGENT = 'COWORKER_AGENT'
   TYPE_CUSTOMER = 'CUSTOMER'
   TYPE_EXTERNAL = 'EXTERNAL'
   TYPE_OTHER = 'OTHER'
+  TYPE_PERSONAL_AGENT = 'PERSONAL_AGENT'
   TYPE_GROUP = 'GROUP'
   TYPE_SERVICE_ACCOUNT = 'SERVICE_ACCOUNT'
+  TYPE_SHARED_DRIVE = 'SHARED_DRIVE'
   TYPE_USER = 'USER'
 
 # Keys into NAMES; arbitrary values but must be unique
@@ -608,7 +612,7 @@ class GamEntity():
     END_TIME: ['End Times', 'End Time'],
     ENTITY: ['Entities', 'Entity'],
     EVENT: ['Events', 'Event'],
-    EVENT_BIRTHDAY: ['Borthday Events', 'Birthday Event'],
+    EVENT_BIRTHDAY: ['Birthday Events', 'Birthday Event'],
     EVENT_FOCUSTIME: ['Focus Time Events', 'Focus Time Event'],
     EVENT_OUTOFOFFICE: ['Out of Office Events', 'Out of Office Event'],
     EVENT_WORKINGLOCATION: ['Working Location Events', 'Working Location Event'],

@@ -298,7 +298,7 @@ gam create project [admin <EmailAddress>] [project <ProjectID>]
         [(algorithm KEY_ALG_RSA_2048)|
          (localkeysize 2048|3072|4096 [validityhours <Number>])|
          (yubikey yubikey_pin yubikey_slot AUTHENTICATION|SIGNATURE yubikey_serialnumber <Number>)|
-         nokey}
+         nokey]
 ```
 * `admin <EmailAddress>` - Google Workspace admin/GCP project manager; if omitted, you will be prompted for the address
 * `appname <String>` - Application name, defaults to `GAM`
@@ -410,7 +410,7 @@ Display Google API projects as columns of fields.
 ```
 gam print projects [[admin] <EmailAddress>] [all|<ProjectIDEntity>] [todrive <ToDriveAttribute>*]
         [states all|active|deleterequested] [showiampolicies 0|1|3 [onememberperrow]]
-        [delimiter <Character>]] [[formatjson [quotechar <Character>]]
+        [delimiter <Character>] [formatjson [quotechar <Character>]]
 ```
 * `<EmailAddress>` - A Google Workspace admin/GCP project manager; if omitted, you will be prompted for the address
 

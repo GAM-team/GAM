@@ -54,6 +54,8 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
         assuredcontrolsplus | 1010390002 | Assured Controls Plus |
         bce | beyondcorp | beyondcorpenterprise | cep | chromeenterprisepremium | 1010400001 | Chrome Enterprise Premium |
         cdm | chrome | googlechromedevicemanagement | Google-Chrome-Device-Management |
+        cad | chromeactivedirectory | Chrome-Active-Directory |
+        cdmperpetual | chromeosupgradeperpetual | Google-Chrome-Device-Management-Perpetual |
         cloudidentityfree | cloudidentity | identity | 1010010001 | Cloud Identity Free |
         cloudidentitypremium | identitypremium | 1010050001 | Cloud Identity Premium |
         cloudsearch | 1010350001 | Cloud Search |
@@ -73,6 +75,7 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
         gsuiteenterpriseeducation | gsefe | e4e | 1010310002 | Google Workspace for Education Plus - Legacy |
         gsuiteenterpriseeducationstudent | gsefes | e4es | 1010310003 | Google Workspace for Education Plus - Legacy (Student) |
         gsuitegov | gafg | gsuitegovernment | Google-Apps-For-Government |
+        gafn | gsuitenonprofits | Google-Apps-For-Nonprofits |
         gsuitelite | gal | gsl | lite | Google-Apps-Lite |
         gwef | workspaceeducationfundamentals | 1010070001 | Google Workspace for Education Fundamentals |
         gwefau | gwefarchived | workspaceeducationfundamentalsarchived | 1010340007 | Google Workspace for Education Fundamentals - Archived User |
@@ -92,6 +95,8 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
         vfe | googlevaultformeremployee | Google-Vault-Former-Employee |
         voicepremier | gvpremier | googlevoicepremier | 1010330002 | Google Voice Premier 
         voicestandard | gvstandard | googlevoicestandard | 1010330004 | Google Voice Standard |
+        gvsiplinkstandard | voicesiplinkstandard | googlevoicesiplinkstandard | 1010330005 | Google Voice SIP Link Standard |
+        gvsiplinkpremier | voicesiplinkpremier | googlevoicesiplinkpremier | 1010330006 | Google Voice SIP Link Premier |
         voicestarter | gvstarter | googlevoicestarter | 1010330003 | Google Voice Starter |
         wsas10tb | plusstorage10tb | 1010430001 | Google Workspace Additional Storage 10TB |
         wsas100gb | plusstorage10gb | 1010430002 | Google Workspace Additional Storage 100GB |
@@ -99,7 +104,7 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
         wsbizplus | workspacebusinessplus | 1010020025 | Google Workspace Business Plus |
         wsbizplusarchived | workspacebusinessplusarchived | 1010340003 | Google Workspace Business Plus - Archived User |
         wsbizstan | workspacebusinessstandard | 1010020028 | Google Workspace Business Standard }
-        wsbizstanarchived | workspacebusinessstandardarchived | 1010340006 | Google Workspace Business Standard - Archived User |
+        wsbizstanarchived | workspacebusinessstanarchived | 1010340006 | Google Workspace Business Standard - Archived User |
         wsbizstarter | workspacebusinessstarter | wsbizstart | 1010020027 | Google Workspace Business Starter |
         wsbizstarterarchived | workspacebusinessstarterarchived | 1010340005 | Google Workspace Business Starter - Archived User |
         wsentess | workspaceenterpriseessentials | 1010060003 | Google Workspace Enterprise Essentials |
@@ -111,7 +116,9 @@ Thanks to Duncan Isaksen-Loxton for a script to help manage multiple domains.
         wsessplus | workspaceessentialsplus | 1010060005 | Google Workspace Enterprise Essentials Plus |
         wsflw | workspacefrontline | workspacefrontlineworker | 1010020030 | Google Workspace Frontline Starter |
         wsflwstan | workspacefrontlinestan | workspacefrontlineworkerstan | 1010020031 | Google Workspace Frontline Standard |
-        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus
+        wsflwplus | workspacefrontlineplus | workspacefrontlineworkerplus | 1010020034 | Google Workspace Frontline Plus |
+        wsbc | workspacebusinesscontinuity | 1010020035 | Google Workspace Business Continuity |
+        wsbcplus | workspacebusinesscontinuityplus | 1010020036 | Google Workspace Business Continuity Plus
 ```
 ## Manage Resold Customers
 ```

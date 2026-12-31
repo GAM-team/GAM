@@ -188,4 +188,3 @@ GamUpdate.txt
 LICENSE
 ```
 If there are, move them to some other folder and then delete C:\GAMADV-XTD3.
-```

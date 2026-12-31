@@ -189,7 +189,7 @@ ous_and_children_na_ns
         (datafile
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName> [charset <Charset>])|
@@ -199,7 +199,7 @@ ous_and_children_na_ns
         (csvdatafile
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName>(:<FieldName>)+ [charset <Charset>] )|
@@ -214,7 +214,7 @@ ous_and_children_na_ns
         (csvkmd
             users|
                 groups|groups_na|groups_arch|groups_ns|groups_susp|groups_na_ns|groups_inde|
-                ous|ous_na|ous_arch|ous_ns|ous_susps|ous_na_ns|
+                ous|ous_na|ous_arch|ous_ns|ous_susp|ous_na_ns|
                 ous_and_children|ous_and_children_na|ous_and_children_arch|ous_and_children_ns|ous_and_children_susp|ous_and_children_na_ns|
                 courseparticipants|students|teachers
             ((<FileName>|

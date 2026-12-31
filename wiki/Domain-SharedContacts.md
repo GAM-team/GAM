@@ -188,7 +188,7 @@
 ## Create domain shared contacts
 ```
 gam create contact <ContactAttribute>+
-        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*))| returnidonly]
+        [(csv [todrive <ToDriveAttribute>*] (addcsvdata <FieldName> <String>)*)| returnidonly]
 ```
 By default, the domain name and contact ID are displayed on stdout.
 * `csv [todrive <ToDriveAttribute>*]` - Write domain name and contact ID values to a CSV file.

@@ -31,4 +31,4 @@ After inspecting NOSC_Summary.csv, you can delete the calendars if desired.
 * Replace `admin@domain.com` with the super admin specified in the previous step
 ```
 gam config num_threads 10 redirect stdout ./Delete_NOSC.txt multiprocess redirect stderr stdout csv NoOwnerSecCals.csv gam user admin@domain.com remove calendar "~Secondary calendar email"
-``
+```

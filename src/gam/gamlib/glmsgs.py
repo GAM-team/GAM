@@ -23,6 +23,7 @@
 CREATING_PROJECT = 'Creating project "{0}"...\n'
 CHECK_INTERRUPTED = 'Check interrupted'
 CHECKING_PROJECT_CREATION_STATUS = 'Checking project creation status...\n'
+NO_INPUT_AVAILABLE = 'This command needs to ask a question and there is no input to read the answer from'
 NO_RIGHTS_GOOGLE_CLOUD_ORGANIZATION = 'Looks like you have no rights to your Google Cloud Organization.\nAttempting to fix that...\n'
 YOUR_ORGANIZATION_NAME_IS = 'Your organization name is {0}\n'
 YOU_HAVE_NO_RIGHTS_TO_CREATE_PROJECTS_AND_YOU_ARE_NOT_A_SUPER_ADMIN = 'You have no rights to create projects for your organization and you don\'t seem to be a super admin! Sorry, there\'s nothing more I can do.'

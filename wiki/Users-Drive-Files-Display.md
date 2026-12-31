@@ -163,11 +163,11 @@
   downloadrestrictions.effectivedownloadrestrictionwithcontext
 
 <ClassificationLabelInfoSubfieldName> ::=
-        labels.id|              # modifiedByMe
-        labels.revisionid|      # copyRequiresWriterPermission
-        labels.fields           # viewedByMe
+        labelinfo.id|
+        labelinfo.revisionid|
+        labelinfo.fields
 
-<ClassificationLabelsSubfieldName~> ::=
+<ClassificationLabelsSubfieldName> ::=
         labels.modified|        # modifiedByMe
         labels.restricted|      # copyRequiresWriterPermission
         labels.starred|         # starred
@@ -236,8 +236,8 @@
 
 <DriveShortcutDetailsSubfieldName> ::=
         shortcutdetails.targetid|
-        shortcutdetails.targetmimetype
-        shortcutdetails.resourcekey
+        shortcutdetails.targetmimetype|
+        shortcutdetails.resourcekey|shortcutdetails.targetresourcekey
 ```
 ```
 <DriveFieldName> ::=
@@ -609,7 +609,7 @@ See: [Drive File Selection](Drive-File-Selection) for details of `<DriveFileName
         <SharedDriveNameEntity> [<SharedDriveFileQueryShortcut>] |
         <SharedDriveFileNameEntity> |
         <SharedDriveFileQueryEntity> |
-        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector>) | <CSVDataSelector>)
+        <FileSelector> | <CSVFileSelector> | <CSVkmdSelector> | <CSVSubkeySelector> | <CSVDataSelector>
 ```
 
 ## File selection defaults
@@ -1252,7 +1252,7 @@ By default, only the fields `id` and `webViewLink` are displayed.
 * `<DriveFieldName>*` - Select individual fields for display
 * `fields <DriveFieldNameList>` - Select a list of fields for display
 * `orderby <DriveFileOrderByFieldName> [ascending|descending])*` - Select the order in which the files are displayed
-* `delimiter <Character>` - Specifiy the `<Character>` to separate items in the fields: `parentsIds, permissionIds, spaces`; the default value is `csv_output_field_delimiter` from `gam.cfg`.
+* `delimiter <Character>` - Specify the `<Character>` to separate items in the fields: `parentsIds, permissionIds, spaces`; the default value is `csv_output_field_delimiter` from `gam.cfg`.
 
 When `allfields` is specified, use `showdrivename` to display Shared(Team) Drive names.
 An additional API call is required to get each Shared(Team) Drive name; the names are cached so there is only one additional

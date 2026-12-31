@@ -35,6 +35,8 @@ _PRODUCTS = {
   '101047': 'Gemini',
   '101049': 'Education Endpoint Management',
   '101050': 'Colab',
+  '101052': 'Google Chat Interoperability',
+  '101054': 'AppSheet User Pass',
   '101068': 'Gemini Team',
   'Google-Apps': 'Google Workspace',
   'Google-Chrome-Device-Management': 'Google Chrome Device Management',
@@ -72,6 +74,10 @@ _SKUS = {
     'product': '101033', 'aliases': ['gvstarter', 'voicestarter', 'googlevoicestarter'], 'displayName': 'Google Voice Starter'},
   '1010330004': {
     'product': '101033', 'aliases': ['gvstandard', 'voicestandard', 'googlevoicestandard'], 'displayName': 'Google Voice Standard'},
+  '1010330005': {
+    'product': '101033', 'aliases': ['gvsiplinkstandard', 'voicesiplinkstandard', 'googlevoicesiplinkstandard'], 'displayName': 'Google Voice SIP Link Standard'},
+  '1010330006': {
+    'product': '101033', 'aliases': ['gvsiplinkpremier', 'voicesiplinkpremier', 'googlevoicesiplinkpremier'], 'displayName': 'Google Voice SIP Link Premier'},
   '1010350001': {
     'product': '101035', 'aliases': ['cloudsearch'], 'displayName': 'Cloud Search'},
   '1010360001': {
@@ -120,6 +126,10 @@ _SKUS = {
     'product': '101050', 'aliases': ['colabpro'], 'displayName': 'Colab Pro'},
   '1010500002': {
     'product': '101050', 'aliases': ['colabpro+', 'colabproplus'], 'displayName': 'Colab Pro+'},
+  '1010520001': {
+    'product': '101052', 'aliases': ['chatinterop', 'chatinteroperability'], 'displayName': 'Google Chat Interoperability'},
+  '1010540001': {
+    'product': '101054', 'aliases': ['appsheetuserpass'], 'displayName': 'AppSheet User Pass'},
   '1010680001': {
     'product': '101068', 'aliases': ['geminiteamstandard', 'gts'], 'displayName': 'Gemini Team Standard'},
   '1010680005': {
@@ -132,6 +142,8 @@ _SKUS = {
     'product': 'Google-Apps', 'aliases': ['gafe', 'gsuiteeducation', 'gsuiteedu'], 'displayName': 'Google Workspace for Education - Fundamentals'},
   'Google-Apps-For-Government': {
     'product': 'Google-Apps', 'aliases': ['gafg', 'gsuitegovernment', 'gsuitegov'], 'displayName': 'Google Workspace Government'},
+  'Google-Apps-For-Nonprofits': {
+    'product': 'Google-Apps', 'aliases': ['gafn', 'gsuitenonprofits'], 'displayName': 'Google Workspace for Nonprofits'},
   'Google-Apps-For-Postini': {
     'product': 'Google-Apps', 'aliases': ['gams', 'postini', 'gsuitegams', 'gsuitepostini', 'gsuitemessagesecurity'], 'displayName': 'Google Apps Message Security'},
   'Google-Apps-Lite': {
@@ -157,6 +169,10 @@ _SKUS = {
     'product': 'Google-Apps', 'aliases': ['wsflwstan', 'workspacefrontlinestan', 'workspacefrontlineworkerstan'], 'displayName': 'Google Workspace Frontline Standard'},
   '1010020034': {
     'product': 'Google-Apps', 'aliases': ['wsflwplus', 'workspacefrontlineplus', 'workspacefrontlineworkerplus'], 'displayName': 'Google Workspace Frontline Plus'},
+  '1010020035': {
+    'product': 'Google-Apps', 'aliases': ['wsbc', 'workspacebusinesscontinuity'], 'displayName': 'Google Workspace Business Continuity'},
+  '1010020036': {
+    'product': 'Google-Apps', 'aliases': ['wsbcplus', 'workspacebusinesscontinuityplus'], 'displayName': 'Google Workspace Business Continuity Plus'},
   '1010340001': {
     'product': '101034', 'aliases': ['gseau', 'enterprisearchived', 'gsuiteenterprisearchived'], 'displayName': 'Google Workspace Enterprise Plus - Archived User'},
   '1010340002': {
@@ -172,7 +188,7 @@ _SKUS = {
   '1010340007': {
     'product': '101034', 'aliases': ['gwefau', 'gwefarchived', 'workspaceeducationfundamentalsarchived'], 'displayName': 'Google Workspace for Education Fundamentals - Archived User'},
   '1010060001': {
-    'product': '101006', 'aliases': ['gsuiteessentials', 'essentials',
+    'product': 'Google-Apps', 'aliases': ['gsuiteessentials', 'essentials',
                                      'd4e', 'driveenterprise', 'drive4enterprise',
                                      'wsess', 'workspaceesentials'], 'displayName': 'Google Workspace Essentials (formerly G Suite Essentials)'},
   '1010060003': {
@@ -202,7 +218,11 @@ _SKUS = {
   'Google-Vault-Former-Employee': {
     'product': 'Google-Vault', 'aliases': ['vfe', 'googlevaultformeremployee'], 'displayName': 'Google Vault - Former Employee'},
   'Google-Chrome-Device-Management': {
-    'product': 'Google-Chrome-Device-Management', 'aliases': ['chrome', 'cdm', 'googlechromedevicemanagement'], 'displayName': 'Google Chrome Device Management'}
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['chrome', 'cdm', 'googlechromedevicemanagement'], 'displayName': 'Google Chrome Device Management'},
+  'Chrome-Active-Directory': {
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['cad', 'chromeactivedirectory'], 'displayName': 'Chrome Enterprise - Microsoft Active Directory Integration'},
+  'Google-Chrome-Device-Management-Perpetual': {
+    'product': 'Google-Chrome-Device-Management', 'aliases': ['cdmperpetual', 'chromeosupgradeperpetual'], 'displayName': 'ChromeOS Upgrade (Perpetual)'}
   }
 
 ARCHIVABLE_SKUS = {'1010020020', '1010020025', '1010020026', '1010020027', '1010020028', 'Google-Apps-Unlimited'}
@@ -216,7 +236,7 @@ def getProductAndSKU(sku):
   for a_sku, sku_values in list(_SKUS.items()):
     if ((l_sku == a_sku.lower().replace('-', '')) or
         (l_sku in sku_values['aliases']) or
-        (l_sku == sku_values['displayName'].lower().replace(' ', ''))):
+        (l_sku == sku_values['displayName'].lower().replace('-', '').replace(' ', ''))):
       return (sku_values['product'], a_sku)
   return (None, sku)
 
@@ -237,7 +257,7 @@ def normalizeProductId(product):
     if ((l_product == sku_values['product'].lower().replace('-', '')) or
         (l_product == a_sku.lower().replace('-', '')) or
         (l_product in sku_values['aliases']) or
-        (l_product == sku_values['displayName'].lower().replace(' ', ''))):
+        (l_product == sku_values['displayName'].lower().replace('-', '').replace(' ', ''))):
       return (True, sku_values['product'])
   return (False, product)
 

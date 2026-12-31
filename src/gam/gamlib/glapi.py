@@ -260,8 +260,8 @@ _INFO = {
   CHROMEMANAGEMENT_APPDETAILS: {'name': 'Chrome Management API - AppDetails readonly', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
   CHROMEMANAGEMENT_CHROMEBROWSERS: {'name': 'Chrome Management API - Browsers', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
   CHROMEMANAGEMENT_CHROMEPROFILES: {'name': 'Chrome Management API - Profiles', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
-  CHROMEMANAGEMENT_ENROLLMENTTOKENS: {'name': 'Chrome Management API - Enrollmnent Tokens', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
-  CHROMEMANAGEMENT_REPORTS: {'name': 'Chrome Management API - Reoorts readonly', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
+  CHROMEMANAGEMENT_ENROLLMENTTOKENS: {'name': 'Chrome Management API - Enrollment Tokens', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
+  CHROMEMANAGEMENT_REPORTS: {'name': 'Chrome Management API - Reports readonly', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
   CHROMEMANAGEMENT_TELEMETRY: {'name': 'Chrome Management API - Telemetry readonly', 'version': 'v1', 'v2discovery': True, 'mappedAPI': CHROMEMANAGEMENT},
   CHROMEPOLICY: {'name': 'Chrome Policy API', 'version': 'v1', 'v2discovery': True},
   CHROMEVERSIONHISTORY: {'name': 'Chrome Version History API', 'version': 'v1', 'v2discovery': True},
@@ -830,7 +830,7 @@ def getClientScopesURLs(commanddataClientAccess, todriveClientAccess):
     caScopes.extend(_COMMANDDATA_CLIENT_SCOPES)
   if todriveClientAccess:
     caScopes.extend(_TODRIVE_CLIENT_SCOPES)
-  return sorted({scope['scope'] for scope in _CLIENT_SCOPES})
+  return sorted({scope['scope'] for scope in caScopes})
 
 def getSvcAcctScopeAPI(uscope, userServiceAccountAccessOnly=False, svcAcctSpecialScopes=False):
   for scope in getSvcAcctScopesList(userServiceAccountAccessOnly, svcAcctSpecialScopes):
@@ -840,7 +840,7 @@ def getSvcAcctScopeAPI(uscope, userServiceAccountAccessOnly=False, svcAcctSpecia
         return scope['api']
     elif (uscope == scope_val or
           uscope == scope.get('roscope') or
-          (uscope.endswith('.readonly') and 'readonly' in scope.get('subscopes', []))):
+          (uscope == f'{scope_val}.readonly' and 'readonly' in scope.get('subscopes', []))):
       return scope['api']
   return None
 

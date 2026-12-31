@@ -43,7 +43,7 @@
         (teamdriveparentid <DriveFolderID>)|
         (teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
-        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>))|
+        (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)|
         (teamdriveparentid <DriveFolderID>)|(teamdriveparent <SharedDriveName>)|
         (teamdriveparentid <SharedDriveID> teamdriveparentname <DriveFolderName>)|
         (teamdriveparent <SharedDriveName> teamdriveparentname <DriveFolderName>)
@@ -107,7 +107,7 @@ For JSON data without double quotes, surround entire argument in double quotes.
 ```
 gam redirect stdout SheetData.json user testuser@domain.com show sheetrange name TestSheet range "Sheet1!A1:B2" formatjson valuerangesonly
 ```
-For JSON data with double quotes, surround entire argument in single quotes; guard double quotes with backslah.
+For JSON data with double quotes, surround entire argument in single quotes; guard double quotes with backslash.
 ```
 gam user testuser@domain.com update sheetranges drivefilename TestSheet json '[{\"range\": \"A1:C1\", \"values\": [[1, 2, 3]], \"majorDimension\": \"ROWS\"}, {\"range\": \"A3:C3\", \"values\": [[\"10/01/2017 10:30:00\", true, 6]], \"majorDimension\": \"ROWS\"}]' userentered includevaluesinresponse
 ```
@@ -116,7 +116,7 @@ For JSON data without double quotes, surround entire argument in double quotes.
 ```
 gam redirect stdout SheetData.json user testuser@domain.com show sheetrange name TestSheet range "Sheet1!A1:B2" formatjson valuerangesonly
 ```
-For JSON data with double quotes, surround entire argument in double quotes; guard double quotes with backslah.
+For JSON data with double quotes, surround entire argument in double quotes; guard double quotes with backslash.
 ```
 gam user testuser@domain.com update sheetranges drivefilename TestSheet json "[{\"range\": \"A1:C1\", \"values\": [[1, 2, 3]], \"majorDimension\": \"ROWS\"}, {\"range\": \"A3:C3\", \"values\": [[\"10/01/2017 10:30:00\", true, 6]], \"majorDimension\": \"ROWS\"}]" userentered includevaluesinresponse
 ```
@@ -324,27 +324,27 @@ For Windows, see [JSON data quoting](#json-data-quoting)
 gam user testuser@domain.com show sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson 
 Getting all Drive Files/Folders that match query ('me' in owners and name = 'TestSheet') for testuser@domain.com
 Got 1 Drive File/Folder that matched query ('me' in owners and name = 'TestSheet') for testuser@domain.com...
-{"User": "testuser@domain.com", "spreadsheetId": "111-Ca4obeBiojvhWFfMH12lHz71GTwBmJGbL-KnYzzz", "JSON": {"valueRanges": [{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]}}
+{"User": "testuser@domain.com", "spreadsheetId": "111-Ca4obeBiojvhWFfMH12lHz71GTwBmJGbL-KnYzzz", "JSON": {"valueRanges": [{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]}}
 gam redirect stdout SheetData.json user testuser@domain.com show sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson 
 
 gam user testuser@domain.com show sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson valuerangesonly
 Getting all Drive Files/Folders that match query ('me' in owners and name = 'TestSheet') for testuser@domain.com
 Got 1 Drive File/Folder that matched query ('me' in owners and name = 'TestSheet') for testuser@domain.com...
-[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]
+[{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]
 gam redirect stdout SheetData.json user testuser@domain.com show sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson valuerangesonly
 
 gam user testuser@domain.com print sheetrange name "TestSheet" range 'Sheet1!A1:B2' formatjson quotechar "'"
 Getting all Drive Files/Folders that match query ('me' in owners and name = 'TestSheet') for testuser@domain.com
 Got 1 Drive File/Folder that matched query ('me' in owners and name = 'TestSheet') for testuser@domain.com...
 User,spreadsheetId,JSON
-testuser@domain.com,1uK-Ca4obeBiojvhWFfMH12lHz71GTwBmJGbL-KnY2tM,'{"valueRanges": [{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]}'
+testuser@domain.com,1uK-Ca4obeBiojvhWFfMH12lHz71GTwBmJGbL-KnY2tM,'{"valueRanges": [{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]}'
 gam redirect csv SheetData.csv user testuser@domain.com print sheetrange name "TestSheet" range 'Sheet1!A1:B2' formatjson quotechar "'"
 
 gam user testuser@domain.com print sheetrange name "TestSheet" range 'Sheet1!A1:B2' formatjson quotechar "'" valuerangesonly
 Getting all Drive Files/Folders that match query ('me' in owners and name = 'TestSheet') for testuser@domain.com
 Got 1 Drive File/Folder that matched query ('me' in owners and name = 'TestSheet') for testuser@domain.com...
 JSON
-'[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
+'[{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
 gam redirect csv SheetData.csv user testuser@domain.com print sheetrange name "TestSheet" range 'Sheet1!A1:B2' formatjson quotechar "'" valuerangesonly
 ```
 
@@ -395,7 +395,7 @@ For Windows, see [JSON data quoting](#json-data-quoting)
 
 Update a spreadsheet with JSON data from the command line. All of the data must be on one line.
 ```
-gam user user@domain.com update sheetrange name TestSheet json '[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
+gam user user@domain.com update sheetrange name TestSheet json '[{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
 ```
 Update a spreadsheet with JSON data from a file.
 
@@ -421,7 +421,7 @@ Increment values in a sheet with local data; repeat these steps as required.
 ```
 gam redirect stdout SheetData.json user testuser@domain.com show sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson valuerangesonly
 more SheetData.json
-[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]
+[{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]
 ```
 - Edit SheetData.json
 - Update the sheet data
@@ -450,7 +450,7 @@ Increment values in a sheet with local data; repeat these steps as required.
 gam redirect csv SheetData.csv user testuser@domain.com print sheetrange name TestSheet range 'Sheet1!A1:B2' formatjson quotechar "'" valuerangesonly
 more SheetData.csv
 JSON
-'[{"range": 'Sheet1!A1:B2', "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
+'[{"range": "Sheet1!A1:B2", "majorDimension": "ROWS", "values": [["11", "12"], ["21", "22"]]}]'
 ```
 - Edit SheetData.csv
 - Update the sheet data
