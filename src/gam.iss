@@ -741,7 +741,10 @@ begin
       begin
         ShownNames.Add(Items[I]);
         J := ChoiceNames.IndexOf(Items[I]);
-        if J >= 0 then
+        // gam.cfg never moves, so it must not be listed or counted with the items that do
+        if IsPinnedItem(Items[I]) then
+          ShownCodes.Add('0')
+        else if J >= 0 then
           ShownCodes.Add(ChoiceCodes[J])
         else
           ShownCodes.Add(IntToStr(SilentCode));
